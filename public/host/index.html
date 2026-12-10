@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>H Village Wrap — Screen</title>
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/host/host.css">
+</head>
+<body class="host">
+  <div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+  <main id="stage"></main>
+  <div id="corner-join" hidden><div id="corner-qr"></div><div id="corner-url"></div></div>
+  <div id="hud"><span id="hud-step"></span><span id="hud-players"></span><span id="hud-conn" class="dot"></span></div>
+  <div id="help" hidden>
+    <h3>Keys</h3>
+    <p><b>→ / Space</b> next (reveal on quiz) · <b>←</b> back · <b>F</b> fullscreen · <b>Q</b> corner QR</p>
+    <p><b>L</b> lock answers · <b>T</b> +10s · <b>R</b> replay this question · <b>H</b> this help</p>
+  </div>
+  <div id="auth-error" hidden>Host key is wrong. Open the URL printed in the terminal.</div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/common.js"></script>
+  <script src="/host/host.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+{
+  "title": "H Village Wrap 2026 (demo)",
+  "steps": [
+    {
+      "type": "lobby",
+      "kicker": { "ja": "スマホでQRを読んで参加しよう", "en": "Scan the QR to join" },
+      "title": { "ja": "H Village Wrap 2026", "en": "H Village Wrap 2026" }
+    },
+    {
+      "type": "title",
+      "kicker": { "ja": "2026.03.29 → 2026.12.10", "en": "Mar 29 → Dec 10, 2026" },
+      "title": { "ja": "H Village の1年、\n振り返ろう。", "en": "Our year at H Village, wrapped." },
+      "theme": "green"
+    },
+    {
+      "type": "stat",
+      "label": { "ja": "「自由広場」に集まった人", "en": "People in the Free Plaza chat" },
+      "value": 135,
+      "unit": { "ja": "人", "en": "people" },
+      "theme": "pink"
+    },
+    {
+      "type": "stat",
+      "label": { "ja": "みんなが送ったメッセージ", "en": "Messages we sent" },
+      "value": 1722,
+      "unit": { "ja": "件", "en": "msgs" },
+      "caption": { "ja": "写真 272枚・動画 39本", "en": "272 photos · 39 videos" },
+      "theme": "yellow"
+    },
+    {
+      "type": "quiz",
+      "kicker": { "ja": "Q1. いちばん盛り上がった日", "en": "Q1. The busiest day" },
+      "question": { "ja": "1年でいちばんメッセージが多かった日は？", "en": "Which day had the most messages?" },
+      "choices": [
+        { "ja": "4/1 エイプリルフール", "en": "Apr 1 – April Fools'" },
+        { "ja": "6/3 ローソン半額", "en": "Jun 3 – Lawson half-price" },
+        { "ja": "7/10 子猫事件", "en": "Jul 10 – the kitten" },
+        { "ja": "10/30 ハロウィン", "en": "Oct 30 – Halloween" }
+      ],
+      "answer": 3,
+      "time": 20,
+      "explain": { "ja": "73件！熱海でクロムツ8匹 → 夜はハロウィンランウェイ", "en": "73 messages! 8 fish from Atami, then the Halloween runway" }
+    },
+    {
+      "type": "chat",
+      "kicker": { "ja": "名場面 #1", "en": "Scene #1" },
+      "title": { "ja": "6/3 ローソン半額パニック", "en": "Jun 3: The Lawson half-price panic" },
+      "messages": [
+        { "from": "IYU ゆうすけ", "time": "11:05", "text": { "ja": "ローソンを救おう‼️", "en": "Let's save Lawson!!" } },
+        { "from": "sato tsubasa", "time": "11:05", "text": { "ja": "行くしかない", "en": "We have to go" } },
+        { "from": "絹谷健斗", "time": "11:13", "text": { "ja": "買い占めろ買い占めろ", "en": "Buy it all, buy it all" } },
+        { "from": "Naoki", "time": "11:27", "text": { "ja": "店ごといけ", "en": "Take the whole store" } },
+        { "from": "nR マリ", "time": "11:50", "text": { "ja": "カロリーメイト10個でいかがでしょうか？", "en": "How about 10 boxes of CalorieMate?" } },
+        { "from": "ななお", "time": "11:57", "text": { "ja": "カロリーメイトか…大食いでもするんか？その量", "en": "CalorieMate…? Is this an eating contest?" } },
+        { "from": "nR マリ", "time": "12:09", "text": { "ja": "え毎日の昼ごはんです", "en": "Uh, that's my lunch. Every day." } },
+        { "from": "ななお", "time": "12:09", "text": { "ja": "こわぁ", "en": "Scary…" } }
+      ],
+      "interval": 1.6,
+      "theme": "blue"
+    },
+    {
+      "type": "quiz",
+      "kicker": { "ja": "Q2. 送信取消王", "en": "Q2. King of Unsend" },
+      "question": { "ja": "メッセージの「送信取消」が一番多かったのは誰？", "en": "Who unsent the most messages?" },
+      "choices": [
+        { "ja": "だいり", "en": "Dairi" },
+        { "ja": "よーへー", "en": "Yohei" },
+        { "ja": "Naoki", "en": "Naoki" },
+        { "ja": "直承", "en": "Jikisho" }
+      ],
+      "answer": 1,
+      "time": 15,
+      "explain": { "ja": "30回！2位（8回）の4倍近く", "en": "30 times! Almost 4× the runner-up (8)" }
+    },
+    {
+      "type": "poll",
+      "kicker": { "ja": "未解決事件", "en": "Unsolved case" },
+      "question": { "ja": "6/15 朝4時〜9時、動画が連投されていた。何があった？", "en": "Jun 15, 4–9 AM: videos kept coming. What happened?" },
+      "choices": [
+        { "ja": "知ってる、現場にいた", "en": "I know, I was there" },
+        { "ja": "聞いたことある", "en": "I heard about it" },
+        { "ja": "全く知らない", "en": "No idea" }
+      ],
+      "time": 15
+    },
+    { "type": "leaderboard", "top": 10, "reveal": "bottom-up" },
+    { "type": "buildings" },
+    { "type": "end" }
+  ]
+}

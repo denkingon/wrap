@@ -1,0 +1,93 @@
+# H Village Wrap
+
+寮「H Village」の1年を振り返る、プロジェクター＋スマホ参加型のライブショー。
+A live "wrapped"-style show for the projector, with phones for quizzes and polls.
+
+- **Screen** (`/host`): Wrapped-style visuals on the projector. Japanese and English shown together.
+- **Phones** (`/`): scan the QR, enter a nickname, pick your building, answer quizzes. JA / EN toggle.
+- **Remote** (`/remote`): control the show from your phone (next/back, lock, reveal, +10s, jump to step).
+- **Building battle**: パプリカ / バジル / ローズマリー / ターメリック, ranked by average score per member.
+
+## Quick start
+
+Needs Node.js 20+.
+
+```bash
+npm install
+npm start
+```
+
+The terminal prints the URLs:
+
+```
+Projector screen : http://192.168.x.x:3000/host?key=xxxx
+Remote control   : http://192.168.x.x:3000/remote?key=xxxx
+Players join at  : http://192.168.x.x:3000/
+```
+
+Set a fixed key with `HOST_KEY=yourkey npm start` so the URLs don't change between restarts.
+
+## On the day: getting phones connected
+
+Phones must be able to reach the laptop. Two options:
+
+1. **Same Wi-Fi** (simplest): works if the venue Wi-Fi lets devices see each other. Test this beforehand; dorm/university Wi-Fi often blocks it.
+2. **Public tunnel** (works on any network, incl. mobile data): install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and run
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ```
+   It prints an `https://….trycloudflare.com` URL. Open **`<that URL>/host?key=…`** on the projector; the QR code then points to the tunnel automatically. (Or start the server with `PUBLIC_URL=https://….trycloudflare.com`.)
+
+## Controls (projector keyboard)
+
+| Key | Action |
+| --- | --- |
+| → / Space / Enter | Next. On a quiz: first press reveals the answer |
+| ← | Back |
+| F | Fullscreen |
+| L | Close answers now |
+| T | +10 seconds |
+| R | Replay this question (undo its points) |
+| Q | Show/hide the small corner QR |
+| H | Help |
+
+Answers close automatically when time runs out or everyone has answered. Reveal is always manual, for the drama.
+
+## Writing the show
+
+Edit `content/show.json` (or create `content/show.local.json`, which is git-ignored and takes priority). Reload from the remote ("台本再読込") without restarting.
+
+Every text can be a plain string or `{ "ja": "…", "en": "…" }`.
+
+| type | fields |
+| --- | --- |
+| `lobby` | `kicker`, `title` — big QR and join counter by building |
+| `title` | `kicker`, `title`, `subtitle` |
+| `stat` | `label`, `value` (number counts up), `unit`, `caption` |
+| `ranking` | `title`, `items: [{name, note, value}]`, `reveal: "bottom-up"` |
+| `chat` | LINE-style replay: `title`, `messages: [{from, time, text}]`, `interval` (sec) |
+| `media` | `src` (`/media/file.jpg` from `content/media/`, or https URL), `caption`, `loop`, `muted` |
+| `quiz` | `question`, `choices` (2–6), `answer` (index from 0), `time` (sec), `explain` |
+| `poll` | `question`, `choices`, `time` — no correct answer, no points |
+| `leaderboard` | `top`, `reveal` |
+| `buildings` | building battle result |
+| `end` | thanks + MVP + winning building |
+
+Any step can set `theme`: `green`, `pink`, `yellow`, `blue`, `purple`, `red`.
+
+Photos/videos go in `content/media/` (git-ignored, so private photos never get pushed).
+
+Scoring: correct = 500 + up to 500 speed bonus.
+
+## Results
+
+`/api/results?key=…` (or "結果DL" on the remote) downloads every player and answer as JSON.
+
+## Development
+
+```bash
+npm test          # unit tests + 120-player end-to-end test
+npm run dev       # auto-restart on change
+```
+
+Code map: `src/game.js` (all game rules, no I/O), `src/server.js` (Express + Socket.IO), `public/host`, `public/play`, `public/remote`.

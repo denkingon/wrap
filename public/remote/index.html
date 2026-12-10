@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>H Village Wrap — Remote</title>
+  <link rel="stylesheet" href="/shared/base.css">
+  <style>
+    body { padding: 14px; }
+    .now { background: var(--card); border-radius: 16px; padding: 14px; }
+    .now .idx { color: var(--muted); font-size: 13px; }
+    .now .label { font-size: 20px; font-weight: 800; margin: 4px 0; }
+    .now .meta { color: var(--muted); font-size: 14px; }
+    .nav { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 12px 0; }
+    .nav button { border-radius: 16px; padding: 28px 0; font-size: 22px; font-weight: 900; background: var(--card); }
+    .nav .next { background: var(--accent); color: #032; }
+    .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .tools button { background: var(--card); border-radius: 12px; padding: 12px 4px; font-size: 13px; font-weight: 700; }
+    h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); }
+    ol { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+    ol li button { width: 100%; text-align: left; background: transparent; padding: 8px 10px; border-radius: 10px; font-size: 14px; }
+    ol li button.cur { background: rgba(30, 215, 96, 0.25); font-weight: 800; }
+    ol li .type { color: var(--muted); font-size: 11px; margin-right: 6px; text-transform: uppercase; }
+    .players { font-size: 13px; color: var(--muted); }
+    .players span { display: inline-block; margin: 2px 6px 2px 0; }
+    .danger { background: #5a1020 !important; }
+    #err { color: #f77; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div id="err"></div>
+  <div class="now"><div class="idx" id="idx"></div><div class="label" id="label"></div><div class="meta" id="meta"></div></div>
+  <div class="nav"><button id="prev">◀</button><button id="next" class="next">NEXT ▶</button></div>
+  <div class="tools">
+    <button data-cmd="lock">締切<br>Lock</button>
+    <button data-cmd="reveal">発表<br>Reveal</button>
+    <button data-cmd="addTime" data-arg="10">+10秒<br>+10s</button>
+    <button data-cmd="replay">やり直し<br>Replay</button>
+  </div>
+  <h3>STEPS</h3>
+  <ol id="steps"></ol>
+  <h3>PLAYERS <span id="pc"></span></h3>
+  <div class="players" id="players"></div>
+  <h3>ADMIN</h3>
+  <div class="tools">
+    <button data-cmd="reloadShow" data-confirm="show.json を読み直す？ Reload show file?">台本再読込<br>Reload</button>
+    <button data-cmd="restartShow" data-confirm="点数を0にして最初から？ Restart show, keep players?">最初から<br>Restart</button>
+    <button data-cmd="resetAll" class="danger" data-confirm="参加者も全部消す？ Remove ALL players and scores?">全リセット<br>Reset all</button>
+    <button id="results">結果DL<br>Results</button>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/common.js"></script>
+  <script>
+  (function () {
+    const { el, now, syncClock } = HV;
+    const params = new URLSearchParams(location.search);
+    const key = params.get('key') || localStorage.getItem('hv.hostKey') || '';
+    if (params.get('key')) localStorage.setItem('hv.hostKey', key);
+    const socket = io({ auth: { role: 'host', key } });
+    let state = null;
+    socket.on('auth_error', () => (document.getElementById('err').textContent = 'Host key is wrong.'));
+    socket.on('state', (s) => { syncClock(s.serverNow); state = s; render(); });
+    const send = (c, a) => socket.emit('cmd', c, a, (r) => { if (!r.ok) document.getElementById('err').textContent = r.reason; else document.getElementById('err').textContent = ''; });
+    document.getElementById('next').onclick = () => send('next');
+    document.getElementById('prev').onclick = () => send('prev');
+    document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+      send(b.dataset.cmd, b.dataset.arg ? Number(b.dataset.arg) : undefined);
+    }));
+    document.getElementById('results').onclick = () => window.open('/api/results?key=' + encodeURIComponent(key));
+    let lastSteps = '';
+    function render() {
+      document.getElementById('idx').textContent = `STEP ${state.stepIndex + 1} / ${state.stepCount} · ${state.step.type}`;
+      document.getElementById('label').textContent = state.steps[state.stepIndex].label;
+      const bits = [`👥 ${state.connected}/${state.players}`];
+      if (state.phase) bits.push(`phase: ${state.phase}`, `answers: ${state.answered}`);
+      document.getElementById('meta').textContent = bits.join(' · ');
+      const sig = state.stepIndex + JSON.stringify(state.steps);
+      if (sig !== lastSteps) {
+        lastSteps = sig;
+        document.getElementById('steps').replaceChildren(...state.steps.map((s) => el('li', {},
+          el('button', { class: s.i === state.stepIndex ? 'cur' : '', onclick: () => send('goto', s.i) },
+            el('span', { class: 'type' }, s.type), `${s.i + 1}. ${s.label}`))));
+      }
+      document.getElementById('pc').textContent = `(${state.players})`;
+      socket.emit('players', (list) => {
+        document.getElementById('players').replaceChildren(...list.map((p) => el('span', {}, `${p.connected ? '🟢' : '⚪️'} ${p.name}`)));
+      });
+    }
+    setInterval(() => {
+      if (state && state.phase === 'open') {
+        document.getElementById('meta').textContent = `👥 ${state.connected}/${state.players} · ⏱ ${Math.max(0, Math.ceil((state.deadline - now()) / 1000))}s · answers: ${state.answered}`;
+      }
+    }, 250);
+  })();
+  </script>
+</body>
+</html>
