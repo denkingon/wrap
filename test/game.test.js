@@ -101,3 +101,21 @@ test('bundled show.json is valid', () => {
   const show = require('../content/show.json');
   assert.doesNotThrow(() => new Game(show));
 });
+
+test('snapshot/restore keeps players, scores and answers', () => {
+  const { Game } = require('../src/game');
+  const show = { steps: [{ type: 'lobby' }, { type: 'quiz', question: 'Q', choices: ['a', 'b'], answer: 0, time: 30 }] };
+  const g = new Game(show);
+  const p = g.join({ name: 'A', building: 'basil' }).player;
+  g.next();
+  g.answer(p.id, 0);
+  g.reveal();
+  const snap = JSON.parse(JSON.stringify(g.snapshot()));
+  const g2 = new Game(show);
+  assert.ok(g2.restore(snap));
+  assert.equal(g2.players.get(p.id).score, g.players.get(p.id).score);
+  assert.equal(g2.players.get(p.id).connected, false);
+  assert.equal(g2.stepIndex, 1);
+  assert.equal(g2.stepState.phase, 'revealed');
+  assert.equal(g2.stepState.answers.get(p.id).choice, 0);
+});

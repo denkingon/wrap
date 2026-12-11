@@ -5,3 +5,5 @@ content/show.local.json
 content/media/*
 !content/media/.gitkeep
 private/
+.dev.vars
+.wrangler/

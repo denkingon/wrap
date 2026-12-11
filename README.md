@@ -8,7 +8,22 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 - **Remote** (`/remote`): control the show from your phone (next/back, lock, reveal, +10s, jump to step).
 - **Building battle**: パプリカ / バジル / ローズマリー / ターメリック, ranked by average score per member.
 
-## Quick start
+## 本番: Cloudflare で動かす / Run on Cloudflare (no laptop server needed)
+
+The app runs on Cloudflare Workers. All realtime state lives in one Durable Object (`ShowRoom`), static pages are served from `public/`.
+
+- Code: `worker/index.js` (Worker + Durable Object), `wrangler.jsonc` (config).
+- Deploys automatically on every push to `main` (Cloudflare Workers Builds connected to this repo).
+- **Secret `HOST_KEY`** must be set in the Cloudflare dashboard (Worker → Settings → Variables and Secrets). Projector: `https://<worker-url>/host?key=<HOST_KEY>`, remote: `/remote?key=<HOST_KEY>`.
+- Players, scores and the current step are saved to Durable Object storage, so a redeploy mid-show does not lose them (phones reconnect by themselves).
+- The show script is `content/show.json`, bundled at deploy time: edit it, push to `main`, wait ~1 min.
+- `content/media/` is not uploaded (kept private). For photos/videos on Cloudflare, use `https://` URLs in `src`.
+
+Manual deploy from a computer: `npm install && npx wrangler login && npx wrangler deploy` (then `npx wrangler secret put HOST_KEY`).
+
+Load test a deployed copy: `node scripts/loadtest.js https://<worker-url> <HOST_KEY> 120 --reset` (resets the show!).
+
+## Local (laptop) quick start
 
 Needs Node.js 20+.
 
@@ -90,4 +105,6 @@ npm test          # unit tests + 120-player end-to-end test
 npm run dev       # auto-restart on change
 ```
 
-Code map: `src/game.js` (all game rules, no I/O), `src/server.js` (Express + Socket.IO), `public/host`, `public/play`, `public/remote`.
+Code map: `src/game.js` (all game rules, no I/O), `src/hub.js` (realtime protocol, shared by both servers), `src/server.js` (local Node server: Express + ws), `worker/index.js` (Cloudflare), `public/shared/socket.js` (browser client), `public/host`, `public/play`, `public/remote`.
+
+`npx wrangler dev` runs the Cloudflare version locally (put `HOST_KEY=devkey` in `.dev.vars`).

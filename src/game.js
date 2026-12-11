@@ -340,6 +340,33 @@ class Game {
     return view;
   }
 
+  // ---------- persistence (survive a server restart / redeploy) ----------
+
+  snapshot() {
+    return {
+      v: 1,
+      players: [...this.players.values()],
+      stepIndex: this.stepIndex,
+      stepStates: [...this.stepStates.entries()].map(([i, st]) => [i, { ...st, answers: [...st.answers.values()] }]),
+      version: this.version,
+    };
+  }
+
+  restore(snap) {
+    if (!snap || snap.v !== 1) return false;
+    const steps = this.show.steps;
+    this.players = new Map((snap.players || []).map((p) => [p.id, { ...p, connected: false }]));
+    this.stepStates = new Map();
+    for (const [i, st] of snap.stepStates || []) {
+      if (!steps[i] || !ANSWERABLE.has(steps[i].type)) continue;
+      this.stepStates.set(i, { ...st, answers: new Map(st.answers.map((a) => [a.playerId, a])) });
+    }
+    this.stepIndex = Math.max(0, Math.min(snap.stepIndex | 0, steps.length - 1));
+    this.version = (snap.version | 0) + 1;
+    this.enterStep(this.stepIndex);
+    return true;
+  }
+
   // Answer log for later analysis / backup.
   exportResults() {
     return {
