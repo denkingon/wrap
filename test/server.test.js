@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { io } = require('socket.io-client');
+const { io } = require('./helpers/client');
 const { createServer } = require('../src/server');
 const { Game } = require('../src/game');
 
@@ -87,7 +87,7 @@ test('host + many players play a quiz end to end', async () => {
     const results = await (await fetch(url + '/api/results?key=secret')).json();
     assert.equal(results.players.length, N);
 
-    for (const p of ['/', '/host?key=secret', '/remote?key=secret', '/socket.io/socket.io.js']) {
+    for (const p of ['/', '/host?key=secret', '/remote?key=secret', '/shared/socket.js']) {
       const res = await fetch(url + p);
       assert.equal(res.status, 200, p);
     }
