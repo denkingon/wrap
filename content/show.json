@@ -14,7 +14,7 @@
     },
     {
       "type": "stat",
-      "label": { "ja": "「自由広場」に集まった人", "en": "People in the Free Plaza chat" },
+      "label": { "ja": "「自由広場」で発言した人", "en": "People who posted in the Free Plaza chat" },
       "value": 135,
       "unit": { "ja": "人", "en": "people" },
       "theme": "pink"
@@ -39,15 +39,15 @@
       ],
       "answer": 3,
       "time": 20,
-      "explain": { "ja": "73件！熱海でクロムツ8匹 → 夜はハロウィンランウェイ", "en": "73 messages! 8 fish from Atami, then the Halloween runway" }
+      "explain": { "ja": "73件！熱海で釣った魚8匹 → 夜はハロウィンランウェイ", "en": "73 messages! 8 fish from Atami, then the Halloween runway" }
     },
     {
       "type": "chat",
       "kicker": { "ja": "名場面 #1", "en": "Scene #1" },
       "title": { "ja": "6/3 ローソン半額パニック", "en": "Jun 3: The Lawson half-price panic" },
       "messages": [
-        { "from": "IYU ゆうすけ", "time": "11:05", "text": { "ja": "ローソンを救おう‼️", "en": "Let's save Lawson!!" } },
         { "from": "sato tsubasa", "time": "11:05", "text": { "ja": "行くしかない", "en": "We have to go" } },
+        { "from": "IYU ゆうすけ", "time": "11:05", "text": { "ja": "ローソンを救おう‼️", "en": "Let's save Lawson!!" } },
         { "from": "絹谷健斗", "time": "11:13", "text": { "ja": "買い占めろ買い占めろ", "en": "Buy it all, buy it all" } },
         { "from": "Naoki", "time": "11:27", "text": { "ja": "店ごといけ", "en": "Take the whole store" } },
         { "from": "nR マリ", "time": "11:50", "text": { "ja": "カロリーメイト10個でいかがでしょうか？", "en": "How about 10 boxes of CalorieMate?" } },
@@ -70,7 +70,7 @@
       ],
       "answer": 1,
       "time": 15,
-      "explain": { "ja": "30回！2位（8回）の4倍近く", "en": "30 times! Almost 4× the runner-up (8)" }
+      "explain": { "ja": "30回！2位（9回）の3倍以上", "en": "30 times! Over 3× the runner-up (9)" }
     },
     {
       "type": "poll",
