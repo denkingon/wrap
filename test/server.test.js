@@ -81,7 +81,7 @@ test('host + many players play a quiz end to end', async () => {
     again.close();
 
     const info = await (await fetch(url + '/api/join-info')).json();
-    assert.equal(info.url, 'https://example.test/');
+    assert.equal(info.url, 'https://example.test/live');
     assert.ok(info.svg.startsWith('<svg'));
     assert.equal((await fetch(url + '/api/results?key=x')).status, 403);
     const results = await (await fetch(url + '/api/results?key=secret')).json();

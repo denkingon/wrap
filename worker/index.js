@@ -4,13 +4,19 @@ import { DurableObject } from 'cloudflare:workers';
 import QRCode from 'qrcode';
 import gameMod from '../src/game.js';
 import hubMod from '../src/hub.js';
+import wrapMod from '../src/wrap.js';
 import show from '../content/show.json';
+import wrapContent from '../public/wrap/content.json';
 
 const { Game } = gameMod;
 const { Hub } = hubMod;
+const { Wrap } = wrapMod;
 
 const SNAPSHOT_KEY = 'snapshot';
 const PUBLIC_URL_KEY = 'publicUrl';
+const PERSON_PREFIX = 'wrap:';
+// The self-paced Wrap lives in its own object. Rename to start again from zero votes.
+const WRAP_ROOM = 'wrap-2026';
 
 export class ShowRoom extends DurableObject {
   constructor(ctx, env) {
@@ -27,11 +33,14 @@ export class ShowRoom extends DurableObject {
       onChange: () => this.scheduleSave(),
     });
     this.ticker = null;
+    this.wrap = new Wrap(wrapContent);
     // Restore after a redeploy / restart so scores and players are not lost.
     ctx.blockConcurrencyWhile(async () => {
       const [snap, pu] = await Promise.all([ctx.storage.get(SNAPSHOT_KEY), ctx.storage.get(PUBLIC_URL_KEY)]);
       if (snap) { try { this.game.restore(snap); } catch (e) { console.error('restore failed', e); } }
       if (pu && !env.PUBLIC_URL) this.publicUrl = pu;
+      const people = await ctx.storage.list({ prefix: PERSON_PREFIX });
+      this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
   }
 
@@ -70,8 +79,21 @@ export class ShowRoom extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    if (url.pathname === '/api/wrap') {
+      const headers = { 'Cache-Control': 'no-store' };
+      if (request.method === 'GET') return Response.json(this.wrap.results(), { headers });
+      if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
+      const text = await request.text();
+      let body = null;
+      if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
+      const r = this.wrap.merge(body?.id, body?.answers);
+      if (!r.ok) return Response.json({ error: r.error }, { status: 400, headers });
+      if (r.changed) await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers);
+      return Response.json({ ...this.wrap.results(), mine: r.answers }, { headers });
+    }
+
     if (url.pathname === '/api/join-info') {
-      const join = (this.publicUrl ? this.publicUrl.replace(/\/$/, '') : url.origin) + '/';
+      const join = (this.publicUrl ? this.publicUrl.replace(/\/$/, '') : url.origin) + '/live';
       const svg = await QRCode.toString(join, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
       return Response.json({ url: join, svg });
     }
@@ -92,7 +114,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return new Response('ok');
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) {
-      const stub = env.SHOW.get(env.SHOW.idFromName('main'));
+      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' ? WRAP_ROOM : 'main'));
       return stub.fetch(request);
     }
     return env.ASSETS.fetch(request);
