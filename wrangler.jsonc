@@ -14,5 +14,13 @@
     "bindings": [{ "name": "SHOW", "class_name": "ShowRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShowRoom"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Branch builds run `wrangler preview`, which fails without this block.
+  // Each preview gets its own Durable Object data, separate from production.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "SHOW", "class_name": "ShowRoom" }]
+    },
+    "observability": { "enabled": true }
+  }
 }
