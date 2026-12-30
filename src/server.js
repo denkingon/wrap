@@ -10,6 +10,8 @@ const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
+const { Wrap } = require('./wrap');
+const wrapContent = require('../public/wrap/content.json');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -45,12 +47,21 @@ function createServer(opts = {}) {
   const isHost = (k) => safeEqual(k, hostKey);
 
   function joinUrl(req) {
-    if (publicUrl) return publicUrl.replace(/\/$/, '') + '/';
+    if (publicUrl) return publicUrl.replace(/\/$/, '') + '/live';
     // If the screen was opened through a tunnel/public host, use that same address.
     const h = req && req.get('host');
-    if (h && !/^(localhost|127\.|\[::1\])/.test(h)) return `${req.protocol}://${h}/`;
-    return `http://${lanAddress()}:${server.address() ? server.address().port : port}/`;
+    if (h && !/^(localhost|127\.|\[::1\])/.test(h)) return `${req.protocol}://${h}/live`;
+    return `http://${lanAddress()}:${server.address() ? server.address().port : port}/live`;
   }
+
+  // Votes are kept in memory here; the Cloudflare version stores them.
+  const wrap = new Wrap(wrapContent);
+  app.get('/api/wrap', (req, res) => res.json(wrap.results()));
+  app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
+    const r = wrap.merge(req.body?.id, req.body?.answers);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    res.json({ ...wrap.results(), mine: r.answers });
+  });
 
   app.get('/api/join-info', async (req, res) => {
     const url = joinUrl(req);
@@ -102,7 +113,7 @@ if (require.main === module) {
     console.log('\n  H Village Wrap is running\n');
     console.log(`  Projector screen : ${lan}/host?key=${s.hostKey}`);
     console.log(`  Remote control   : ${lan}/remote?key=${s.hostKey}`);
-    console.log(`  Players join at  : ${process.env.PUBLIC_URL || lan + '/'}`);
+    console.log(`  Players join at  : ${(process.env.PUBLIC_URL || lan).replace(/\/$/, '') + '/live'}`);
     console.log(`  Results (JSON)   : ${lan}/api/results?key=${s.hostKey}\n`);
   });
 }

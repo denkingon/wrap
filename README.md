@@ -3,8 +3,22 @@
 寮「H Village」の1年を振り返る、プロジェクター＋スマホ参加型のライブショー。
 A live "wrapped"-style show for the projector, with phones for quizzes and polls.
 
+## The Wrap (what people open from LINE)
+
+`/` is a self-paced, Spotify Wrapped-style page: tap through, answer quizzes and votes, see everyone's totals. No names, no login, JA / EN.
+
+- Text, questions and answers: `public/wrap/content.json` (every text needs `ja` and `en`). Page: `public/wrap/`.
+- Totals: `GET` / `POST /api/wrap`, logic in `src/wrap.js`. One set of answers per device; the first answer counts.
+- On Cloudflare the answers live in their own Durable Object. To start again from zero, change `WRAP_ROOM` in `worker/index.js`.
+- Every branch push gets its own preview URL (see the Cloudflare comment on the pull request). Previews do not share answers with production.
+- After changing text, run `scripts/wrap-font.sh <NotoSansJP-Black.ttf>` so the heading font has the new characters.
+
+## The live show
+
+The projector show below is still here. Phones for it join at `/live`.
+
 - **Screen** (`/host`): Wrapped-style visuals on the projector. Japanese and English shown together.
-- **Phones** (`/`): scan the QR, enter a nickname, pick your building, answer quizzes. JA / EN toggle.
+- **Phones** (`/live`): scan the QR, enter a nickname, pick your building, answer quizzes. JA / EN toggle.
 - **Remote** (`/remote`): control the show from your phone (next/back, lock, reveal, +10s, jump to step).
 - **Building battle**: パプリカ / バジル / ローズマリー / ターメリック, ranked by average score per member.
 
