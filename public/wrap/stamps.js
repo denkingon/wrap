@@ -28,6 +28,8 @@
   const SEND_EVERY = 200; // ms
   const MAX_PER_SEND = 10; // same limits as src/room.js
   const MAX_KINDS = 5;
+  const SHARE = 8; // one person: this many at once,
+  const SHARE_RATE = 3; // then this many a second (src/room.js checks it too)
   const MAX_ON_SCREEN = 60;
   const MAX_ROW = 12; // made ones kept in the row
   const FLY_MS = 2600;
@@ -114,8 +116,22 @@
     taps = none();
     more = {};
   }
+  // The row dims for a moment while the next one is on its way.
+  let left = SHARE, leftAt = 0, rest = null;
+  function refill() {
+    const now = performance.now();
+    left = Math.min(SHARE, left + ((now - leftAt) / 1000) * SHARE_RATE);
+    leftAt = now;
+    return left >= 1;
+  }
+  function spend() {
+    left--;
+    if (left >= 1 || rest) return;
+    bar.classList.add('rest');
+    rest = setTimeout(() => { rest = null; bar.classList.remove('rest'); }, ((1 - left) / SHARE_RATE) * 1000);
+  }
   function press(kind) {
-    if (!live.connected) return;
+    if (!live.connected || !refill()) return;
     const i = kind === me.b ? 0 : EXTRA.indexOf(kind) + 1;
     if (i || kind === me.b) {
       if (taps[i] >= MAX_PER_SEND) return;
@@ -124,6 +140,7 @@
       if (!made.has(kind) || more[kind] >= MAX_PER_SEND || (!more[kind] && Object.keys(more).length >= MAX_KINDS)) return;
       more[kind] = (more[kind] || 0) + 1;
     }
+    spend();
     fly(kind, me.p); // at once on this phone; the others get it from the server
     if (!timer) timer = setTimeout(flush, 0);
   }

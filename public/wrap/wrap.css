@@ -161,6 +161,8 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 #stamps .line { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
 #stamps .line::-webkit-scrollbar { display: none; }
 #stamps.off { opacity: .35; }
+#stamps .line { transition: opacity .12s; }
+#stamps.rest .line { opacity: .45; }
 #stamps button { flex: none; min-width: 48px; height: 56px; padding: 0; display: grid; place-items: center; }
 #stamps button:active { transform: scale(.85); }
 #stamps .stamp { --s: 44px; }
