@@ -114,8 +114,10 @@
   const talking = () => onPair() && now.left <= T.TALK && pair.has(); // the chat is open
   let wasTalking = false;
 
+  let newest = 0; // server time of the latest word on the show
   function clockFrom(info, sent) {
-    if (!info) return;
+    if (!info || info.now < newest) return; // a slow reply from before the start was changed
+    newest = info.now;
     if (typeof sent === 'number') {
       const trip = Date.now() - sent;
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
@@ -578,7 +580,7 @@
     const time = { duration: GROW, delay: startAt + now.to - GROW - Date.now() - offset, fill: 'both' };
     const at = `translate(${m.x - m.w / 2}px, ${m.y - m.h / 2}px)`;
     face.animate([{ transform: `${at} scale(${m.size / size})`, opacity: 0, easing: 'step-start' }, { transform: `${at} scale(${m.size / size})`, opacity: 1, offset: .001, easing: 'cubic-bezier(.55, .1, .85, .6)' }, { transform: 'none', opacity: 1 }], time);
-    from.animate([{ opacity: 1 }, { opacity: 0, offset: 0 }, { opacity: 0 }], time); // the mark itself is what grows
+    from.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, fill: 'forwards' }); // the mark itself is what grows
     disc.animate([{ clipPath: 'circle(0%)' }, { clipPath: 'circle(0%)', offset: .55, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { clipPath: 'circle(75%)' }], time);
   }
   function land(face, node) {
