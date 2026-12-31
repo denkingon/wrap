@@ -6,6 +6,7 @@
 // A text is read in several ways, so that kana, width, spaces, stretched sounds,
 // look-alike letters and a blanked-out letter don't hide a word.
 const LIST = require('./rude.json');
+const LONGEST = 12; // letters in a listed word
 
 function hash(s) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -31,13 +32,15 @@ const latin = (s) => Array.from(s, (c) => LEET[c] || c).join('').replace(/[^a-z]
 function letters(s) {
   if (!/\p{Script=Latin}|\p{Script=Cyrillic}|\p{Script=Greek}/u.test(s)) return '';
   const words = s.trim().split(/\s+/);
-  return words.some((w) => Array.from(w).length === 1) ? latin(s) : words.map(latin).join('|');
+  const one = (w) => !!w && Array.from(w).length === 1;
+  if (s.length <= 16 && words.some(one)) return latin(s);
+  return words.map((w, i) => (i && !(one(w) && one(words[i - 1])) ? '|' : '') + latin(w)).join('');
 }
 
 // The ways to read a text. Each has its own set of hashes in the list.
 function ways(text) {
   const s = hira(wide(text));
-  const blank = s.replace(/[〇○◯●◎×✕✖]/gu, '*').replace(/[\s!?.,、。/:()「」]/g, '').replace(/[^\p{L}\p{N}ー*]/gu, '*');
+  const blank = s.replace(/[〇○◯●◎×✕✖]/gu, '*').replace(/[\s!?.,、。/:()「」-]/g, '').replace(/[^\p{L}\p{N}ー*]/gu, '*');
   const cut = (x) => LIST.fine.reduce((y, w) => y.split(w).join('|'), x);
   const parts = (x, f) => x.split('|').map(f);
   return {
@@ -59,7 +62,7 @@ function rude(text) {
     for (const t of texts) {
       if (way === 'whole') { if (t && set.has(hash(t))) return true; continue; }
       const cs = Array.from(t);
-      for (let i = 0; i < cs.length; i++) for (let j = i + 1; j <= cs.length; j++) if (set.has(hash(cs.slice(i, j).join('')))) return true;
+      for (let i = 0; i < cs.length; i++) for (let j = i + 1; j <= Math.min(cs.length, i + LONGEST); j++) if (set.has(hash(cs.slice(i, j).join('')))) return true;
     }
   }
   return false;
