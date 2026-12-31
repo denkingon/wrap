@@ -200,7 +200,7 @@ export class ShowRoom extends DurableObject {
 
     if (url.pathname === '/api/wrap') {
       const headers = { 'Cache-Control': 'no-store' };
-      if (request.method === 'GET') return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
+      if (request.method === 'GET') return Response.json({ ...this.clock.totals(), balls: this.crowd.count(), live: this.clock.info() }, { headers });
       if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
       const text = await request.text();
       let body = null;

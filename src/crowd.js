@@ -77,6 +77,12 @@ class Crowd {
     for (const [p, t] of this.online()) all.set(p, t);
     return all;
   }
+  // Numbers only, for checking from outside. early: closed the page before names
+  // were stored, and have not been back.
+  count() {
+    const all = [...this.people().values()], on = [...this.online().values()];
+    return { all: all.length, named: all.filter((t) => t.name).length, online: on.length, onlineNamed: on.filter((t) => t.name).length, early: [...this.guests].filter(([, g]) => !g.t).length, off: this.off, removed: this.hidden.size };
+  }
   row(t) { return [t.p, t.b, this.off || this.hidden.has(t.p) ? '' : t.name]; }
 
   join(conn, j) {

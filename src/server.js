@@ -103,7 +103,7 @@ function createServer(opts = {}) {
     const [status, json] = await clock.admin(req.method, req.path, req.get('x-key'), new URLSearchParams(req.query), bytes);
     res.status(status).json(json);
   });
-  app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), live: clock.info() }));
+  app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), balls: crowd.count(), live: clock.info() }));
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
     if (clock.stale(req.body)) return res.json({ ...clock.totals(), live: clock.info() });
     if (req.body.leave) {
