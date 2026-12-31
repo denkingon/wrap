@@ -577,8 +577,10 @@
       later(HIT - s, () => { const n = stage.querySelector('.bigpick') || d.node, at = where(n); boom(at.x, at.y, { power: 1, shake: 6, bits: 36 }); sound('hit'); });
     },
     photos() { energy = .1; flash('#fff', .5, 260); sound('shutter'); },
-    farewell() {
+    farewell(d, s) {
       energy = 0;
+      const pic = d.node.querySelector('.left-behind img');
+      if (pic && !still) arrival(pic, s);
       if (P) Object.assign(P.look, { wind: [0, 26], fade: .6, curl: 8 });
       sound('calm');
       scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
@@ -818,6 +820,30 @@
     setTimeout(() => { if (!node.isConnected && year) return; if (mine) pinch((x + drift + w / 2) / box.w, (top + h / 2 - h) / box.h, kind, 1); if (year && (mine || now() - shot > 260)) { shot = now(); firework((x + drift + w / 2) / box.w, clamp(top / box.h * .7, .08, .5), kind < 0 ? SPICE : [SPICE[kind], '#fff'], mine ? 1.3 : .8); } }, ms * .97);
     if (mine) { buzz(12); sound('stamp'); }
   }));
+
+  // The photo beside the mark of the last line (/admin) comes like a stamp too:
+  // the crowd throws it, it pops up and lands in its place. Then more of it fly by.
+  const LANDS = 5000; // ms into the card, as in look.css
+  function arrival(pic, s) {
+    const copy = (px) => el('div', { class: 'fly thrown' + (pic.parentNode.classList.contains('shape') ? ' shape' : ''), style: `--s:${Math.round(px)}px` }, el('img', { src: pic.src, alt: '' }));
+    later(LANDS - 1150 - s, () => {
+      const r = pic.getBoundingClientRect(), n = copy(pic.offsetWidth), size = pic.offsetWidth, from = fan(-1, false);
+      const x = r.left + r.width / 2 - box.left, y = box.h - (r.top + r.height / 2 - box.top); // y: up from the bottom
+      const at = (k, up, scale, turn) => `translate(${(from + (x - from) * k - size / 2).toFixed(1)}px, ${(size / 2 - up).toFixed(1)}px) rotate(${turn}deg) scale(${scale})`;
+      n.style.left = '0';
+      n.style.animation = 'none';
+      air.append(n);
+      sound('shout', true);
+      n.animate([
+        { transform: at(0, -size / 2, .3, 0), easing: 'cubic-bezier(.1, .8, .3, 1)' },
+        { transform: at(.45, y + box.h * .17, 1.15, 16), offset: .4, easing: 'cubic-bezier(.3, 0, .6, 1)' },
+        { transform: at(.75, y + box.h * .15, .9, -10), offset: .66, easing: 'cubic-bezier(.6, 0, .9, .5)' },
+        { transform: at(1, y, 1.3, 3) },
+      ], { duration: 1150, fill: 'both' });
+      setTimeout(() => { n.remove(); if (!pic.isConnected) return; pinch(x / box.w, 1 - y / box.h, -1, 1.5); sound('stamp'); quake(4, 180); buzz(20); }, 1150);
+    });
+    for (let i = 1; i <= 12; i++) later(LANDS + i * 250 - s, () => { const n = copy(rnd(92, 138)); dispatchEvent(new CustomEvent('wrap:stamp', { detail: { node: n, color: null, mine: false } })); setTimeout(() => n.remove(), 2600); });
+  }
 
   // ---------- the audience ----------
   // Every stamp comes from someone in the crowd, holding a light in their
