@@ -78,6 +78,7 @@
   // results. By the size of the file; with another video the song begins anew.
   const CLOSING = {
     11513006: { at: 53.4, song: -19.8201, level: 1.25 }, // finale_v29
+    11831166: { at: 61, song: 32.3516, level: 1.48 }, // finale_v30, in its last, black bar
   };
   let whole = false;
   let tuneUrl = null, tuneTries = 0, tuneAt = 0, swap = null, during = false;
