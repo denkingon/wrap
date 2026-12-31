@@ -314,7 +314,7 @@ header.dark #watching::before { background: #14783f; }
 .both span { padding: 5px 11px; border-radius: 10px; background: #ffd23f; color: #111; font-weight: 800; }
 .pairbox .soon { font: 900 30px/1.35 var(--head); white-space: pre-line; }
 .meet { justify-content: center; gap: 24px; }
-.meet .person b { width: 84px; height: 84px; font-size: 44px; } .meet .person strong { font-size: 34px; } .meet .both { font-size: 17px; }
+.meet .person b { width: 84px; height: 84px; font-size: 44px; } .meet .person strong { font-size: min(6.8vw, 32px); } .meet .both { font-size: 17px; }
 .log { flex: 1; min-height: 90px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 18px; background: rgba(0, 0, 0, .22); }
 .log p { align-self: flex-start; max-width: 82%; padding: 9px 13px; border-radius: 17px 17px 17px 5px; background: #fff; color: #111; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 .log > :first-child { margin-top: auto; }
