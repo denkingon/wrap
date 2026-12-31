@@ -199,18 +199,19 @@
       g.beginPath(); g.roundRect(8, 14, 50, 32, 14); g.fill(); g.beginPath(); g.moveTo(12, 34); g.lineTo(4, 52); g.lineTo(26, 44); g.fill();
       g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(18, 24, 30, 4); g.fillRect(18, 32, 20, 4);
     }));
-    const all = []; let t = 0, made = 0;
+    const all = [], t0 = now(); let made = 0;
     behind.add((dt, g) => {
-      t += dt * 1000;
+      const t = now() - t0; // by the clock: on a slow phone too it ends in time
       const k = Math.min(1, t / ms), want = Math.round(total * k * k);
       for (; made < want; made++) { const a = rnd(0, 6.283); all.push([a, rnd(.02, .09), 1 + rnd(0, .5), pics[made % 4], rnd(.9, 1.5)]); }
-      if (k >= 1 && !all.length) return false;
+      const gone = clamp((t - ms) / 900, 0, 1); // once the number stands, the words come first
+      if (gone >= 1) return false;
       let j = 0;
       for (const b of all) {
         b[2] -= dt * b[4] * (1 + k * .8); if (b[2] < .06) continue; all[j++] = b;
         const z = 1 / b[2], d = b[1] * z * box.h * .9, X = box.w / 2 + Math.cos(b[0]) * d, Y = box.h * .45 + Math.sin(b[0]) * d, s = 13 * z;
         if (X < -s || X > box.w + s || Y < -s || Y > box.h + s) { j--; continue; }
-        g.globalAlpha = Math.min(1, (1.5 - b[2]) * 2.2); g.drawImage(b[3], X - s / 2, Y - s / 2, s, s);
+        g.globalAlpha = Math.min(1, (1.5 - b[2]) * 2.2) * (1 - gone); g.drawImage(b[3], X - s / 2, Y - s / 2, s, s);
       }
       all.length = j;
     });

@@ -130,12 +130,12 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on [data-digits="3"] .num { font-size: min(36vw, 173px); }
 .num .gone { position: absolute; clip-path: inset(50%); }
 .reels { display: flex; line-height: 1; }
-.reel { display: block; width: .84em; height: 1.08em; overflow: hidden; }
+.reel { display: block; width: .98em; margin: 0 -.07em; height: 1.08em; overflow: hidden; }
 .reel i { display: block; font-style: normal; animation: reel calc(750ms + var(--n) * 250ms) cubic-bezier(.35, .25, .2, 1.06) both; animation-delay: calc(0ms - var(--s)); }
 .reel b { display: block; height: 1.08em; line-height: 1.08; font-weight: 400; text-align: center; }
 .mark { width: .27em; }
-.on [data-digits] .num small { position: absolute; right: 0; bottom: -.8em; -webkit-text-stroke: 0; margin: 0; min-width: 2em; height: 2em; padding: 0 .3em; display: grid; place-items: center; border-radius: 1em; background: #ffe100; color: #1d1000; font-size: 30px; line-height: 1; text-shadow: none; transform: rotate(9deg); animation: sticker .45s var(--pop) both; animation-delay: calc(var(--stop) + 260ms - var(--s)); }
-.on [data-digits] h2 { margin-top: 10px; animation: punch .45s var(--pop) both; animation-delay: calc(var(--stop) + 420ms - var(--s)); }
+.on [data-digits] .num small { position: absolute; right: -4px; bottom: -1.15em; -webkit-text-stroke: 0; margin: 0; min-width: 2em; height: 2em; padding: 0 .3em; display: grid; place-items: center; border-radius: 1em; background: #ffe100; color: #1d1000; font-size: 30px; line-height: 1; text-shadow: none; transform: rotate(9deg); animation: sticker .45s var(--pop) both; animation-delay: calc(var(--stop) + 260ms - var(--s)); }
+.on [data-digits] h2 { margin-top: 18px; animation: punch .45s var(--pop) both; animation-delay: calc(var(--stop) + 420ms - var(--s)); }
 .on [data-digits] .note { animation: fadein .4s ease-out both; animation-delay: calc(var(--stop) + 750ms - var(--s)); }
 .on:not(.still) .dots i { visibility: hidden; animation: none; }
 
@@ -160,7 +160,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .t-quiz .opt svg { width: 74px; height: 74px; margin: 0; }
 .t-quiz .big .opt > span:not(.pct) { font-size: 64px; line-height: 1.15; }
 .t-quiz .opt .tag { font: 800 13px/1.3 var(--body); opacity: 1; letter-spacing: 0; }
-.lang-en .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
+html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 /* The one you took jumps out, the rest step back. */
 .t-quiz.p-ask .opt.no { opacity: .42; background: var(--k); box-shadow: 0 0 0 0 #fff; transform: scale(.93); animation: none; }
 .t-quiz.p-ask .opt.yes { z-index: 1; box-shadow: 0 0 0 5px #ffe100, 0 0 0 9px #1d1000; transform: scale(1.05) rotate(-1.5deg); animation: none; }
@@ -405,8 +405,9 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .slam span { white-space: nowrap; width: max-content; animation: smack .3s var(--slam) both; animation-delay: calc(.35s + var(--i) * .26s - var(--s)); transform-origin: 40% 50%; }
 .on .slam span:last-child { color: #ffe100; }
 .on .t-farewell .lines h2 > :not(.ch) { animation: ink .9s ease-out both; animation-delay: calc(350ms + var(--l) * 850ms + var(--k) * 45ms - var(--s)); }
-.lang-en [data-digits] .num small { font-size: 21px; bottom: -1.35em; }
-@media (max-width: 350px) { .lang-en .t-quiz.p-show .opt { font-size: 13px; line-height: 1.12; } }
+html[lang=en] [data-digits] .num small { font-size: 18px; bottom: -1.95em; padding: 0 .75em; rotate: -5deg; }
+html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
+@media (max-width: 350px) { html[lang=en] .t-quiz.p-show .opt { font-size: 13px; line-height: 1.12; } }
 
 /* ---------- the chat under a result ---------- */
 .on .shouts { animation: fadein .35s ease-out both; animation-delay: calc(var(--hit) + 700ms - var(--s)); }
