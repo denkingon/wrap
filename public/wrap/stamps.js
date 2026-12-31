@@ -80,11 +80,14 @@
     return n;
   }
 
-  function fly(kind, name) {
+  // Each one also raises "wrap:stamp" on window, with the colour of the building it came from.
+  function fly(kind, p) {
     if (sky.childElementCount >= MAX_ON_SCREEN || !kindOf(kind)) return;
+    const mine = p === me.p, name = mine ? me.name : crowd.nameOf(p);
     const n = el('div', { class: 'fly' }, face(kind), name && el('span', null, name));
     n.style.cssText = `--x:${(4 + Math.random() * 74).toFixed(1)}%;--s:${Math.round(56 + Math.random() * 30)}px;--r:${Math.round(Math.random() * 36 - 18)}deg;--dx:${Math.round(Math.random() * 60 - 30)}px`;
     sky.append(n);
+    dispatchEvent(new CustomEvent('wrap:stamp', { detail: { node: n, color: STAMPS[crowd.buildingOf(p)]?.color || null, mine } }));
     setTimeout(() => n.remove(), FLY_MS);
   }
 
@@ -107,7 +110,7 @@
       if (!made.has(kind) || more[kind] >= MAX_PER_SEND || (!more[kind] && Object.keys(more).length >= MAX_KINDS)) return;
       more[kind] = (more[kind] || 0) + 1;
     }
-    fly(kind, me.name); // at once on this phone; the others get it from the server
+    fly(kind, me.p); // at once on this phone; the others get it from the server
     if (!timer) timer = setTimeout(flush, 0);
   }
   function button(kind) {
@@ -204,7 +207,7 @@
     if (document.hidden) return;
     for (const [p, kind, n] of rows) {
       if (p === me.p || !kindOf(kind)) continue;
-      for (let k = 0; k < Math.min(n, 3); k++) setTimeout(fly, Math.random() * SEND_EVERY, kind, crowd.nameOf(p));
+      for (let k = 0; k < Math.min(n, 3); k++) setTimeout(fly, Math.random() * SEND_EVERY, kind, p);
     }
   });
 
