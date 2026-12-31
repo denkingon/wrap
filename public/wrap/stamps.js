@@ -113,14 +113,14 @@
   // When three people of one building send its stamp at about the same time, it
   // rises once more, large, on every phone. Not over the quiet cards.
   const TOGETHER = [new Map(), new Map(), new Map(), new Map()]; // by building: p -> when
-  const NEED = 3, WITHIN = 2500, REST = 5000; // people, ms, ms until the next one
-  const QUIET = ['farewell', 'finale', 'unsent', 'draw'];
+  const NEED = 3, WITHIN = 2500, REST = () => (app.dataset.mode === 'live' ? 12000 : 5000); // people, ms, ms until the next one
+  const QUIET = ['farewell', 'finale', 'unsent', 'draw', 'map', 'chart', 'dig', 'bow'];
   let rose = -Infinity;
   function together(b, p) {
     const now = performance.now(), who = TOGETHER[b];
     who.set(p, now);
     for (const [k, at] of who) if (now - at > WITHIN) who.delete(k);
-    if (who.size < NEED || now - rose < REST || QUIET.includes(app.dataset.card) || app.classList.contains('ten') || app.classList.contains('ny')) return;
+    if (who.size < NEED || now - rose < REST() || QUIET.includes(app.dataset.card) || app.classList.contains('ten') || app.classList.contains('ny')) return;
     const pic = window.WRAP_SPICE?.svg(b);
     if (!pic) return;
     rose = now;
