@@ -72,7 +72,7 @@ function createServer(opts = {}) {
   const media = new Media(store);
   const made = new Made({ room, store });
   addStamps(room, undefined, made);
-  const writes = new Writes({ room, store, cards: wrapContent.cards });
+  const writes = new Writes({ room, store, cards: (opts.wrapContent || wrapContent).cards });
   const draws = new Draws({ room, store });
   const pairs = new Pairs({
     room, crowd, store, open: () => clock.over(), startAt: () => clock.startAt,

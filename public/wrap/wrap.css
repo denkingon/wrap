@@ -281,6 +281,26 @@ header.dark #watching::before { background: #14783f; }
 .place .wall span { padding: 5px 11px; border-radius: 11px; font-size: calc(14px + 4px * var(--k)); }
 .place .wall:empty { display: none; }
 
+/* The map: as wide as the phone, or as its height allows. */
+.map { position: relative; flex: none; --w: min(100%, (100dvh - 330px) * .87); }
+.asking .map { --w: min(100%, (100dvh - 290px) * .87); }
+.map svg { display: block; width: var(--w); margin-left: auto; height: auto; overflow: visible; touch-action: manipulation; }
+.map .land, .map .dot { transform-box: fill-box; transform-origin: center; }
+.map .frame { fill: none; stroke: #626262; stroke-width: .14; }
+.map .halo { opacity: .28; }
+.map .dot.me circle:last-child { stroke: #fff; stroke-width: .3; }
+.map-places { position: absolute; left: 0; top: 0; width: 54%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.map-places button { min-height: min(26vw, 110px); padding: 10px; border-radius: 16px; background: #2c2c2c; color: #fff; text-align: left; font-size: 16px; font-weight: 800; line-height: 1.25; white-space: nowrap; display: flex; flex-direction: column; gap: 7px; }
+.map-places span { --d: 10px; display: flex; flex-wrap: wrap; gap: calc(var(--d) * .4); }
+.map-places .many { --d: 7px; }
+.map-places i { width: var(--d); height: var(--d); border-radius: 50%; }
+.map-places .me { box-shadow: 0 0 0 2px #fff; }
+
+.t-map .writebox { flex: none; }
+.t-map .writes:not(.wall) button[aria-pressed=false] { display: none; }
+.t-map .wall { gap: 6px; }
+.t-map .wall span { padding: 5px 11px; border-radius: 11px; font-size: calc(14px + 4px * var(--k)); }
+
 /* A line to write in, and what everyone wrote. */
 .line-in { display: flex; gap: 8px; }
 .line-in input { font: inherit; font-size: 17px; font-weight: 700; flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 0; border-radius: 25px; background: #fff; color: #111; }
@@ -322,7 +342,7 @@ header.dark #watching::before { background: #14783f; }
 .person .here::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #3ddc84; }
 .once { font-size: 17px; font-weight: 800; line-height: 1.45; text-wrap: balance; word-break: auto-phrase; }
 .pairbox .line-in input { scroll-margin: 10px; }
-.pairbox .line-in button { background: #ffd23f; color: #111; }
+.black .line-in button { background: #ffd23f; color: #111; }
 .pairbox .line-in button:disabled { opacity: .5; }
 .log { display: flex; flex-direction: column; gap: 9px; }
 .log p { align-self: flex-start; max-width: 88%; padding: 11px 16px; border-radius: 20px 20px 20px 5px; background: #fff; color: #111; font-size: 19px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; animation: rise .5s var(--ease) both; }
