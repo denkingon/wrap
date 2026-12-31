@@ -24,7 +24,7 @@
     correct: { ja: '正解', en: 'Answer' },
     offline: { ja: 'いま集計につながりません。答えはスマホに残っていて、つながったら送られます。', en: 'Can’t reach the tally right now. Your answers are saved and will be sent later.' },
     numAlone: { ja: 'だれともかぶっていない。', en: 'Nobody else has it.' },
-    numDup: { ja: 'ほかに{n}人、\n同じ数字を選んでいる。', en: '{n} more picked\nthe same number.' },
+    numDup: { ja: 'ほかに{n}人と被って、\n失格です。', en: '{n} more picked it.\nYou’re all out.' },
     numWinYou: { ja: '優勝です。', en: 'You won.' },
     numWin: { ja: '優勝は「{w}」。', en: 'The winner is {w}.' },
     numNone: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
@@ -311,6 +311,7 @@
   const h2 = (x) => el('h2', null, L(x));
   const kicker = (x) => x && el('p', { class: 'kicker' }, L(x));
   const slam = (x) => el('h1', { class: 'slam' }, L(x).split('\n').map((line, i) => el('span', { style: `--i:${i}` }, line)));
+  const how = (c) => c.how && el('p', { class: 'how' }, L(c.how)); // what to do, in a word
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
@@ -531,7 +532,7 @@
         places: c.places.map((p) => ({ name: L(p), at: p.at, world: p.world })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
-      return [el('div', { class: 'body' }, open && kicker(c.kicker), h2(c.title), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
+      return [el('div', { class: 'body' }, h2(c.title), open && how(c), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
     },
     // A poll: afterwards everyone is a dot in the colour of their building. Who
     // picks a choice with "write" can say it in their own words.
@@ -557,7 +558,7 @@
     },
     write(c) {
       const open = mode !== 'live' || asking();
-      if (c.also) return [el('div', { class: 'body both' + (open ? ' open' : '') }, asks(c).map((x) => el('section', null, h2(x.title), writing.box(x.id, open)))), nextBtn()];
+      if (c.also) return [el('div', { class: 'body both' + (open ? ' open' : '') }, asks(c).map((x) => el('section', null, el('div', { class: 'ask' }, h2(x.title), open && how(x)), writing.box(x.id, open)))), nextBtn()];
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
     },
     draw(c) {
@@ -578,7 +579,7 @@
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
           answer(c.id, i + 1, ev.currentTarget);
         } }, i + 1)));
-        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
+        return [el('div', { class: 'body' }, h2(c.title), note(c.note), how(c), grid, status(c))];
       }
       const a = tally(c.id);
       const iWon = w && mine && (champ.won ? champ.won.p === crowd.me.p : mine === w);

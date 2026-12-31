@@ -283,6 +283,11 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .line-in button { background: #ffe100; color: #1d1000; font: 400 18px/1 var(--head); box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
 .line-in button:active { transform: translateY(4px); box-shadow: none; }
 .writes button { min-height: 46px; border-radius: 15px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, .85); font-size: 17px; transition: transform .25s var(--pop); }
+/* What to do, in a word. */
+.how { align-self: flex-start; margin: 0; padding: 6px 14px 7px; border-radius: 12px; background: #ffe100; color: #1d1000; font-size: 17px; font-weight: 900; line-height: 1.2; rotate: -1.2deg; }
+@media (max-height: 720px) { .how { font-size: 15px; padding: 4px 12px 5px; } .t-map .how { margin: -3px 0; } }
+.both .ask { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.both .how { align-self: auto; flex: none; padding: 4px 11px 5px; font-size: 15px; }
 /* Two questions on one card, half each. */
 .both > section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
 .both .writebox { flex: 1 1 0; gap: 6px; }
@@ -591,7 +596,7 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on .card { --e: #0d0a12; }
 .on .red { --e: #7a0a04; } .on .purple { --e: #26086e; } .on .blue { --e: #06277f; } .on .navy { --e: #050f2c; } .on .night { --e: #05071a; }
 .on .green { --e: #00401f; } .on .pink { --e: #7a0038; } .on .yellow { --e: #ffe9a6; }
-.on .card:not(.t-bow) :is(.body > h2, .both h2, .body > p:not(.says), .body.reveal > div:not(.reporter, .talk) > p, .lines > h2, .crown strong, .crown p, .when, .lead, .axis, .herdbox > .num, .t-cover .left, .t-cover .stack p) {
+.on .card:not(.t-bow) :is(.body > h2, .both h2, .body > p:not(.says, .how), .body.reveal > div:not(.reporter, .talk) > p, .lines > h2, .crown strong, .crown p, .when, .lead, .axis, .herdbox > .num, .t-cover .left, .t-cover .stack p) {
   text-shadow: .07em 0 var(--e), -.07em 0 var(--e), 0 .07em var(--e), 0 -.07em var(--e), .05em .05em var(--e), -.05em .05em var(--e), .05em -.05em var(--e), -.05em -.05em var(--e), 0 0 .3em var(--e);
 }
 .on .writes button:not([aria-pressed=true]), .on .p-show.t-quiz .opt { background: var(--e); }
