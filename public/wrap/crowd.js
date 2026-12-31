@@ -13,6 +13,8 @@
     anew: { ja: 'もう一度ニックネーム入れてもらってもいいですか？', en: 'Could you enter your nickname one more time?' },
     bad: { ja: 'この名前は使えません。書き直してください。', en: "This name can't be used. Please change it." },
     you: { ja: 'あなた', en: 'You' },
+    three: { ja: '同じ棟の3人でいっしょに押すと、でかくなる。', en: 'Tap it together, three of you, and it gets huge.' },
+    why: { ja: '選んだ棟の絵と色で、みんなの画面に出ます。', en: 'You’ll appear on everyone’s screen as this.' },
     more: { ja: 'ほか{n}人', en: '+{n} more' },
     here: { ja: '{n}人', en: '{n}' },
     hereLabel: { ja: 'いま見ている人 {n}人', en: '{n} watching now' },
@@ -27,6 +29,7 @@
   const box = el('div', { id: 'crowd' });
   const mine = el('button', { class: 'chip mine', onclick: () => gate(true) });
   const more = el('span', { class: 'chip more', hidden: true });
+  const team = el('p', { class: 'team', hidden: true }); // your building, and how many of you there are
   // How many have come in altogether: next to your own name, and at the entrance.
   const sum = el('p', { class: 'total', hidden: true }), sumAtDoor = el('p', { class: 'total', hidden: true });
   let total = 0;
@@ -39,7 +42,7 @@
       if (pop) n.animate?.([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, 1.6, .35, 1)' });
     }
   }
-  box.append(mine, sum, more);
+  box.append(mine, sum, team, more);
   // As many as fit in five lines (three on a short phone); the rest become a number.
   let fitting = false;
   function fit() {
@@ -48,7 +51,7 @@
     requestAnimationFrame(() => {
       fitting = false;
       if (!box.isConnected || !opts) return;
-      const all = [...box.children].filter((n) => n !== more && n !== mine && n !== sum);
+      const all = [...box.children].filter((n) => n !== more && n !== mine && n !== sum && n !== team);
       for (const n of all) n.hidden = false;
       more.hidden = true;
       const limit = mine.offsetTop + mine.offsetHeight * (innerHeight > 640 ? 6.3 : 3.9);
@@ -84,8 +87,17 @@
     n.style.setProperty('--c', opts.buildings[x.b].color);
     n.textContent = x.name;
   }
+  const everyone = () => { const all = [...people].map(([p, x]) => ({ b: x.b, name: p === me.p ? me.name : x.name, me: p === me.p })); if (me.b !== undefined && !people.has(me.p)) all.push({ b: me.b, name: me.name, me: true }); return all; };
+  function drawTeam() {
+    if (!opts || me.b === undefined) return;
+    const n = everyone().filter((x) => x.b === me.b).length;
+    team.hidden = n < 2;
+    team.style.setProperty('--c', opts.buildings[me.b].color);
+    team.replaceChildren(...[window.WRAP_SPICE?.svg(me.b), el('b', null, L(opts.buildings[me.b])), el('span', null, L(UI.here).replace('{n}', n)), n > 2 && me.b < 4 && el('small', null, L(UI.three))].filter(Boolean));
+  }
   function drawMine() {
     if (!opts || me.b === undefined) return;
+    drawTeam();
     mine.style.setProperty('--c', opts.buildings[me.b].color);
     mine.textContent = me.name || L(UI.you);
     mine.setAttribute('aria-label', `${mine.textContent} ✎`);
@@ -101,6 +113,7 @@
       if (p !== me.p) chip(p, { b, name });
     }
     first = false;
+    drawTeam();
     fit();
   });
   live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); if (x.bad) refused(); else setTimeout(askName, 700); });
@@ -153,7 +166,7 @@
     sheet = el('form', { id: 'gate', class: 'card black' + (anew ? ' anew' : '') },
       !edit && el('button', { type: 'button', class: 'swap', lang: other, onclick: () => { keepName(input.value); shut(); opts.setLang(other); gate(); } }, other === 'en' ? 'English' : '日本語'),
       el('div', { class: 'body' },
-        !edit && el('h2', null, L(opts.title)), !edit && sumAtDoor, list,
+        !edit && el('h2', null, L(opts.title), el('small', null, L(UI.why))), !edit && sumAtDoor, list,
         anew && el('p', { class: 'anew' }, L(anew)),
         el('div', { class: 'nick' }, el('label', { for: 'nick' }, L(UI.name)), input, el('p', { class: 'note', id: 'nickhint' }, L(UI.hint)))),
       go);
@@ -180,6 +193,8 @@
 
   window.WRAP_CROWD = {
     me, box,
+    everyone, // [{ b, name, me }], whoever has come in, still there or not
+    building: (b) => L(opts.buildings[b]),
     nameOf: (p) => people.get(p)?.name || '',
     buildingOf: (p) => (p === me.p ? me.b : people.get(p)?.b),
     isHere: (p) => people.has(p),

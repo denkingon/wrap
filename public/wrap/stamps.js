@@ -53,6 +53,7 @@
   const live = window.WRAP_LIVE, crowd = window.WRAP_CROWD, me = crowd.me;
   const bar = document.getElementById('stamps');
   const sky = document.getElementById('sky');
+  const app = document.getElementById('app');
   const made = new Map(); // id -> { p, text, shape, color }
   const none = () => [0, ...EXTRA.map(() => 0)];
   let taps = none(); // own building first, then EXTRA; not sent yet
@@ -77,7 +78,8 @@
   function face(kind) {
     const s = kindOf(kind);
     if (s.shape) return draw(s);
-    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, s.letter || s.emoji || s.word.map((x) => el('b', null, x)));
+    const spice = s.letter && window.WRAP_SPICE?.svg(kind);
+    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, spice || s.letter || s.emoji || s.word.map((x) => el('b', null, x)));
     if (s.color) n.style.setProperty('--c', s.color);
     return n;
   }
@@ -105,6 +107,31 @@
     flying.push(x);
     dispatchEvent(new CustomEvent('wrap:stamp', { detail: { node: n, color: STAMPS[crowd.buildingOf(p)]?.color || null, mine } }));
     setTimeout(land, FLY_MS, x);
+    if (kind in TOGETHER) together(kind, p);
+  }
+
+  // When three people of one building send its stamp at about the same time, it
+  // rises once more, large, on every phone. Not over the quiet cards.
+  const TOGETHER = [new Map(), new Map(), new Map(), new Map()]; // by building: p -> when
+  const NEED = 3, WITHIN = 2500, REST = 5000; // people, ms, ms until the next one
+  const QUIET = ['farewell', 'finale', 'unsent', 'draw'];
+  let rose = -Infinity;
+  function together(b, p) {
+    const now = performance.now(), who = TOGETHER[b];
+    who.set(p, now);
+    for (const [k, at] of who) if (now - at > WITHIN) who.delete(k);
+    if (who.size < NEED || now - rose < REST || QUIET.includes(app.dataset.card) || app.classList.contains('ten') || app.classList.contains('ny')) return;
+    const pic = window.WRAP_SPICE?.svg(b);
+    if (!pic) return;
+    rose = now;
+    // Who joins in within the next moment is counted too.
+    setTimeout(() => {
+      const count = el('span', null, t({ ja: `${who.size}人`, en: `×${who.size}` }, document.documentElement.lang === 'en' ? 'en' : 'ja'));
+      const n = el('div', { class: 'united', style: `--c:${STAMPS[b].color}` }, pic, el('p', null, el('b', null, crowd.building(b)), count));
+      sky.append(n);
+      try { window.WRAP_SOUND?.play('choose', b); } catch { /* silent */ }
+      setTimeout(() => n.remove(), 2600);
+    }, 350);
   }
 
   function flush() {
