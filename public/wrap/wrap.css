@@ -217,9 +217,9 @@ header.dark #watching::before { background: #14783f; }
 @media (max-width: 370px) { #stamps { padding-left: 4px; padding-right: 4px; } #stamps button { min-width: 42px; } #stamps .stamp { --s: 38px; } #stamps .word { --s: 33px; } }
 @media (max-width: 350px) { .blds .opt { font-size: 14px; padding: 8px; gap: 6px; } .blds .opt b { width: 22px; height: 22px; } #lang { padding: 0 10px; margin-left: 4px; } }
 
-
 /* The waiting screen. */
 [data-mode=wait] .t-cover .body { padding-top: 0; }
 [data-mode=wait] .left { font-size: clamp(48px, 15vw, 68px); }
 [data-mode=wait] .stripes { height: 13%; }
 @media (max-height: 720px) { [data-mode=wait] h1 { font-size: 40px; } [data-mode=wait] .left { font-size: 52px; } }
+@media (max-height: 640px) { [data-mode=wait] h1 { font-size: 28px; } [data-mode=wait] h1 span { display: inline; } [data-mode=wait] h1 span + span::before { content: " "; } [data-mode=wait] .t-cover .body { gap: 9px; } }

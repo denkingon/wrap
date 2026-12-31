@@ -25,6 +25,7 @@ const PUBLIC_URL_KEY = 'publicUrl';
 const PERSON_PREFIX = 'wrap:';
 const START_KEY = 'startAt';
 const CROWD_KEY = 'crowd';
+const RUN_KEY = 'trialRun';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
 const WRAP_ROOM = 'wrap-2026';
 const WRAP_WS = '/api/wrap/ws';
@@ -74,6 +75,7 @@ export class ShowRoom extends DurableObject {
       content: wrapContent, room: this.room, crowd: this.crowd, media: this.media, results: () => this.wrap.results(),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
+      saveRun: (r) => ctx.storage.put(RUN_KEY, r),
       save: (v) => (v ? ctx.storage.put(START_KEY, v) : ctx.storage.delete(START_KEY)),
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
@@ -89,6 +91,7 @@ export class ShowRoom extends DurableObject {
       const people = await ctx.storage.list({ prefix: PERSON_PREFIX });
       this.clock.saved = (await ctx.storage.get(START_KEY)) || null;
       this.crowd.load(await ctx.storage.get(CROWD_KEY));
+      this.clock.run = await ctx.storage.get(RUN_KEY);
       await this.media.load();
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
