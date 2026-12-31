@@ -89,6 +89,9 @@ test('after the show people are matched and can send one text each, which nobody
     assert.equal(b.got.pair[0].with[0].name, 'あ');
     assert.equal(c.got.pair[0].with[0].p, d.p);
 
+    a.send('say', 'S.E.X しよ');
+    await nap(50);
+    assert.ok(a.got.unsaid && !b.got.unsaid && !b.got.said, 'refused, and the one text is still there');
     a.send('say', ' パプリカの\u202e3階 ');
     await nap(50);
     assert.deepEqual(b.got.said[0].slice(0, 2), [a.p, 'パプリカの3階']);
