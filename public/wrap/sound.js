@@ -42,7 +42,7 @@
   function prepare() {
     if (loading || !on) return;
     loading = true;
-    load('fx').catch(() => {}).then(() => load('music')).then(tick).catch(() => {}).then(() => load('cheer')).catch(() => {});
+    load('fx').catch(() => {}).then(() => load('music')).then(tick).catch(() => {});
   }
 
   // ---------- on and off ----------
@@ -227,7 +227,15 @@
   // The last card (cheer.js): a few, many, the whole hall, one on top of the
   // other the wilder it gets (0 to 1), and then all in one shout (sound/sawage.py).
   const HALL = { few: [0.654, 6], many: [7.144, 6], full: [13.634, 8], peak: [21.924, 6.4] };
-  let mob = null;
+  let mob = null, sent = 0;
+  // Fetched after everything else. Says whether there is nothing left to do.
+  function hall() {
+    if (files.cheer || sent > 3) return true;
+    if (!files.fx || !files.music) return false;
+    sent++;
+    Promise.resolve(load('cheer')).then((x) => { if (x) files.cheer = x; }).catch(() => {});
+    return false;
+  }
   function uproar(h) {
     if (!files.cheer && !mob) { if (h || level) crowd(h); return; } // not loaded: the crowd of the stamps
     if (!ready() || (!mob && !h)) return;
@@ -439,11 +447,12 @@
   const api = window.WRAP_SOUND = {
     get on() { return on; },
     get loud() { return on && (asked || !(navigator.audioSession || /iP(hone|ad|od)/.test(navigator.userAgent))); }, // may a <video> be heard?
-    unlock, scene, crowd, uproar, film: soundtrack,
+    unlock, scene, crowd, film: soundtrack,
     play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
     get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
     get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
   };
+  Object.assign(api, { uproar, hall });
   offer();
   if (again && on) { build(); ctx.resume().then(tick).catch(() => {}); } // some browsers let it go on without a touch
   if (document.readyState === 'complete') prepare(); else addEventListener('load', () => setTimeout(prepare, 600));

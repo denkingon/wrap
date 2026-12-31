@@ -309,6 +309,8 @@
     write();
   });
 
+  const early = setInterval(() => { if (window.WRAP_SOUND?.hall?.()) clearInterval(early); }, 6000 + Math.random() * 6000); // its sound, well before
+
   // o: { card, L, phase, since (ms this part has been up), still }
   window.WRAP_CHEER = {
     box(o) {
