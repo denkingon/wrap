@@ -23,18 +23,17 @@
     you: { ja: 'あなた', en: 'You' },
     correct: { ja: '正解', en: 'Answer' },
     offline: { ja: 'いま集計につながりません。答えはスマホに残っていて、つながったら送られます。', en: 'Can’t reach the tally right now. Your answers are saved and will be sent later.' },
-    numAlone: { ja: 'いまのところ、\nだれともかぶっていない。', en: 'Nobody else has it.\nSo far.' },
+    numAlone: { ja: 'だれともかぶっていない。', en: 'Nobody else has it.' },
     numDup: { ja: 'ほかに{n}人、\n同じ数字を選んでいる。', en: '{n} more picked\nthe same number.' },
-    numWinYou: { ja: 'しかも、いま勝っています。', en: 'And you are winning right now.' },
-    numWin: { ja: 'いま勝っている数字は「{w}」。', en: '{w} is winning right now.' },
-    numNone: { ja: 'いまは、勝っている数字がありません。', en: 'No number is winning right now.' },
-    numLater: { ja: 'あとから答える人で、まだ変わります。', en: 'It can still change as more people play.' },
+    numWinYou: { ja: '優勝です。', en: 'You won.' },
+    numWin: { ja: '優勝は「{w}」。', en: 'The winner is {w}.' },
+    numNone: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
     share: { ja: 'LINEで結果を送る', en: 'Share on LINE' },
     results: { ja: 'みんなの結果', en: 'Everyone’s results' },
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
     of: { ja: '問中', en: 'of' },
     people: { ja: '{n}人', en: '{n}' },
-    game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
+    game: { ja: '数字の勝負：優勝は', en: 'Number game: the winner' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     remain: { ja: 'のこり', en: 'Time' },
@@ -117,7 +116,7 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && !['write', 'draw', 'champ'].includes(c.type) && answers[c.id] === undefined && !seen.has(c.id));
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && !['write', 'draw', 'champ'].includes(c.type) && !(c.type === 'number' && winner() !== undefined) && answers[c.id] === undefined && !seen.has(c.id));
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
@@ -299,12 +298,9 @@
 
   // Totals for one question. Without a connection, there is nothing to show.
   const tally = (cid) => (online && totals ? totals.q[cid] : null);
-  function winner() {
-    const a = tally('num');
-    if (a && totals.won !== undefined) return totals.won || null; // settled for the show
-    const i = a ? a.indexOf(1) : -1;
-    return i < 0 ? null : i + 1;
-  }
+  // The number game is settled once, a moment after the time to pick is up: the
+  // winning number, 0 if nobody won, undefined until then.
+  const winner = () => champ.won?.n ?? totals?.won;
 
   // ---------- pieces ----------
   const rise = (n, i) => { n.classList.add('rise'); n.style.setProperty('--i', i); return n; };
@@ -541,7 +537,8 @@
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title),
           el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
       }
-      if (mine === undefined && !showing()) {
+      const w = winner(), over = w !== undefined;
+      if (mine === undefined && !showing() && !(over && mode !== 'live')) {
         const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', style: `--i:${i}`, onclick: (ev) => {
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
           answer(c.id, i + 1, ev.currentTarget);
@@ -549,14 +546,16 @@
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
       }
       const a = tally(c.id);
-      const w = winner();
-      if (mine === undefined) return [el('div', { class: 'body' }, kicker(c.kicker), el('p', { class: 'verdict' }, u('late')), a && h2(w ? u('numWin', { w }) : u('numNone')), offlineNote())];
+      const iWon = w && mine && (champ.won ? champ.won.p === crowd.me.p : mine === w);
+      // Its place is kept until the winner is known, so that nothing moves then.
+      const who = el(mine && mode === 'live' ? 'p' : 'h2', { class: 'victor' + (over ? '' : ' yet') }, !over ? '　' : iWon ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone'));
+      if (over) who.style.setProperty('--ago', `${Math.min(0, champ.since - Date.now())}ms`);
+      if (mine === undefined) return [el('div', { class: 'body' }, kicker(c.kicker), el('p', { class: 'verdict' }, u('late')), who, offlineNote()), nextBtn()];
       const others = a ? Math.max(0, a[mine - 1] - 1) : 0;
       return [el('div', { class: 'body' }, kicker(c.kicker),
         el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)),
-        a && h2(others ? u('numDup', { n: others }) : u('numAlone')),
-        a && el('p', { class: 'note', style: 'font-weight:700;font-size:17px;opacity:1' }, w === mine ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone')),
-        a && mode !== 'live' && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
+        a && !(over && mode !== 'live') && h2(others ? u('numDup', { n: others }) : u('numAlone')),
+        who, offlineNote()), nextBtn()];
     },
     champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
@@ -609,7 +608,7 @@
       }
 
       const w = winner();
-      body.append(el('section', null, el('h3', null, u('game')), el('div', { class: 'score' }, w ?? '－'),
+      if (w !== undefined) body.append(el('section', null, el('h3', null, u('game')), w ? el('div', { class: 'score' }, w) : h2(u('numNone')),
         answers.num && el('p', { class: 'note' }, `${u('you')}: ${answers.num}`)));
 
       body.append(section(UI.quizRate, qs.map((c) => {
@@ -782,7 +781,7 @@
       writing.start({ cards, lang: () => lang });
       drawing.start({ lang: () => lang, buildings: content.buildings });
       shouting.start({ cards, lang: () => lang, buildings: content.buildings });
-      champ.start({ cards, lang: () => lang, buildings: content.buildings });
+      champ.start({ cards, lang: () => lang, buildings: content.buildings, changed: () => { if (showing() && cards[pos].type === 'number') render('live'); } });
       pair.start({ lang: () => lang, buildings: content.buildings });
       line = T.build(cards, media, content.live.secs);
       tick();
