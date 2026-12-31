@@ -37,7 +37,7 @@
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
-    shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
+    shareText: { ja: '2026イータまとめ\nクイズは{total}問中{score}問正解でした。\n', en: '2026イータまとめ\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     remain: { ja: 'のこり', en: 'Time' },
     togo: { ja: 'あと', en: 'Starts in' },
@@ -204,7 +204,7 @@
         const res = await fetch('/api/wrap/media/' + x.id);
         if (res.ok) files.set(x.id, URL.createObjectURL(await res.blob()));
       } catch { /* shown straight from the server instead */ }
-      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id);
+      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id, x.silent);
     }
     loading = false;
   }
@@ -578,7 +578,7 @@
       const from = mode === 'live' ? startAt + now.from - offset : Date.now();
       const loud = btn(u('play'), () => {}, 'solid small loud'); // any touch starts it (finale.js)
       loud.hidden = true;
-      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id);
+      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id, finale.silent);
       setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
       return [closing.video, loud, nextBtn()];
     },

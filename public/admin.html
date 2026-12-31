@@ -277,6 +277,12 @@
     await show({ action: 'check' });
     say(bad.length ? bad.join(' / ') : '追加しました。');
   });
+  // An MP4 names its sound track "soun" in one of its "hdlr" boxes.
+  async function silent(f) {
+    const b = new Uint8Array(await f.arrayBuffer()), is = (i, w) => [...w].every((c, k) => b[i + k] === c.charCodeAt(0));
+    for (let i = 0; i < b.length - 16; i++) if (b[i] === 104 && is(i, 'hdlr') && is(i + 12, 'soun')) return false;
+    return true;
+  }
   $('finfile').addEventListener('change', async () => {
     const f = $('finfile').files[0];
     if (!f) return;
@@ -284,7 +290,7 @@
     let done = 'フィナーレの動画を入れました。';
     try {
       if (f.size > 12 * 1024 * 1024) throw new Error(ERR['too big']);
-      await api('POST', 'media?' + new URLSearchParams({ finale: 1, secs: await length(f, 99) }), f);
+      await api('POST', 'media?' + new URLSearchParams({ finale: 1, secs: await length(f, 99), ...(await silent(f) && { silent: 1 }) }), f);
     } catch (e) { done = e.message; }
     $('finfile').value = '';
     await show({ action: 'check' });

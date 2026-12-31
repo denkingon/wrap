@@ -22,7 +22,7 @@ class Media {
   async load() { this.items = (await this.store.get(LIST)) || []; }
 
   // Returns { item } or { error }.
-  async add(bytes, { secs, caption, finale } = {}) {
+  async add(bytes, { secs, caption, finale, silent } = {}) {
     if (!bytes || bytes.length > MAX_BYTES) return { error: 'too big' };
     if (!finale && this.items.filter((x) => !x.finale).length >= MAX_ITEMS) return { error: 'too many' };
     const type = sniff(bytes);
@@ -36,6 +36,7 @@ class Media {
       secs: finale ? Number(secs) : video ? Math.min(MAX_VIDEO_SECS, Math.max(3, Number(secs) || 6)) : PHOTO_SECS,
       caption: String(caption || '').trim().slice(0, 60),
       ...(finale && { finale: true }),
+      ...(finale && silent && { silent: true }), // no sound in it, so nothing to switch on
     };
     for (let i = 0; i * CHUNK < bytes.length; i++) await this.store.put(`media:${id}:${i}`, bytes.slice(i * CHUNK, (i + 1) * CHUNK));
     const before = finale && this.items.find((x) => x.finale);
