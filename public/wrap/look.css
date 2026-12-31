@@ -107,8 +107,8 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .t-cover h1 span + span { margin-top: .12em; }
 [data-mode=wait] .t-cover .body { gap: 14px; }
 /* あと 5時間16分12秒: one line, the numbers big. --n is the size of a number. */
-[data-mode=wait] .t-cover .left { --n: min(13.2vw, 60px); display: flex; align-items: baseline; font-size: var(--n); font-weight: 400; letter-spacing: -.01em; white-space: nowrap; }
-[data-mode=wait] .left[data-parts="2"] { --n: min(18vw, 84px); }
+[data-mode=wait] .t-cover .left { --n: min(12.4vw, 60px); display: flex; align-items: baseline; font-size: var(--n); font-weight: 400; letter-spacing: -.01em; white-space: nowrap; }
+[data-mode=wait] .left[data-parts="2"] { --n: min(16vw, 76px); }
 [data-mode=wait] .left[data-parts="1"] { --n: min(27vw, 124px); }
 .left small { margin-right: .28em; font-size: max(.42em, 18px); }
 .left span { margin-right: .22em; font-size: max(.4em, 16px); }
