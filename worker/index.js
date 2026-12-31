@@ -14,6 +14,7 @@ import drawsMod from '../src/draws.js';
 import shoutsMod from '../src/shouts.js';
 import champMod from '../src/champ.js';
 import pairsMod from '../src/pairs.js';
+import recordMod from '../src/record.js';
 import clockMod from '../src/show-clock.js';
 import mediaMod from '../src/media.js';
 import show from '../content/show.json';
@@ -31,6 +32,7 @@ const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
 const { Shouts, PREFIX: SHOUTS_PREFIX } = shoutsMod;
 const { Champ, KEY: CHAMP_KEY } = champMod;
 const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
+const { Record, PREFIX: RECORD_PREFIX } = recordMod;
 const { ShowClock } = clockMod;
 const { Media, ranged, MAX_BYTES } = mediaMod;
 
@@ -95,7 +97,11 @@ export class ShowRoom extends DurableObject {
     // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
     this.room = new Room(() => ctx.getWebSockets());
     this.made = new Made({ room: this.room, store: ctx.storage });
-    addStamps(this.room, undefined, this.made);
+    this.record = new Record({
+      store: ctx.storage, clock: () => this.clock, people: () => this.wrap.people, here: () => this.crowd.watching(),
+      writes: () => [...this.writes.qs].flatMap(([id, q]) => [...q.people].map(([p, texts]) => [id, p, texts])), draws: () => this.draws.all,
+    });
+    addStamps(this.room, undefined, this.made, (p, kind, n) => this.record.stamp(p, kind, n));
     this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v), store: ctx.storage, moved: () => this.clock.changed() });
     this.media = new Media(ctx.storage);
     this.words = new Words({
@@ -106,13 +112,13 @@ export class ShowRoom extends DurableObject {
     this.writes = new Writes({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
     this.draws = new Draws({ room: this.room, store: ctx.storage });
     this.champ = new Champ({ room: this.room, store: ctx.storage, cards: wrapContent.cards, people: () => this.wrap.people, clock: () => this.clock });
-    this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards, first: (p) => this.champ.isWinner(p) });
+    this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards, first: (p) => this.champ.isWinner(p), said: (id, x) => this.record.shout(id, x) });
     this.pairs = new Pairs({
       room: this.room, crowd: this.crowd, store: ctx.storage, words: this.words, open: () => wrapContent.live.match !== false && this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });
     this.clock = new ShowClock({
-      content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, draws: this.draws, shouts: this.shouts, pairs: this.pairs }, media: this.media, results: () => ({ ...this.wrap.results(), won: this.champ.number() }),
+      content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, draws: this.draws, shouts: this.shouts, pairs: this.pairs, record: this.record }, media: this.media, results: () => ({ ...this.wrap.results(), won: this.champ.number() }),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
       saveRun: (r) => ctx.storage.put(RUN_KEY, r),
@@ -141,6 +147,7 @@ export class ShowRoom extends DurableObject {
       this.words.load(await rows(WORDS_PREFIX), await ctx.storage.get(WORDS_USED));
       this.draws.load(await rows(DRAW_PREFIX), await ctx.storage.get(DRAWS_HIDDEN));
       this.shouts.load(await rows(SHOUTS_PREFIX));
+      try { this.record.load(await rows(RECORD_PREFIX + 'end:').then((x) => x.map(([k, v]) => ['end:' + k, v]))); } catch (e) { console.error('record not loaded', e); }
       this.champ.load(await ctx.storage.get(CHAMP_KEY));
       this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
@@ -151,7 +158,7 @@ export class ShowRoom extends DurableObject {
   async alarm() { await this.pairs.tidy(); }
 
   // Only the Wrap's sockets arrive here; the live show's use their own listeners.
-  webSocketMessage(ws, data) { this.room.message(ws, data); }
+  webSocketMessage(ws, data) { this.record.look(); this.room.message(ws, data); }
   webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } this.room.close(ws); }
   webSocketError(ws) { this.room.close(ws); }
 
@@ -205,6 +212,7 @@ export class ShowRoom extends DurableObject {
       const text = await request.text();
       let body = null;
       if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
+      this.record.look();
       if (this.clock.stale(body)) return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       if (body.leave) {
         await this.crowd.forget(body.id);
