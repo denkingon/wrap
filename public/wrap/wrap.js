@@ -593,7 +593,7 @@
     },
     results() {
       const qs = quizzes();
-      const wish = writing.list('wish').find((x) => x.mine); // the one of yours most people want
+      const wish = writing.list('wish').filter((x) => x.mine).sort((a, b) => a.n - b.n)[0]; // yours; the one fewest others said
       const shareText = '2026イータまとめ\n' + (wish ? wish.text + '\n' : '') + location.origin + '/?2027'; // the address whose link card LINE has right
       const body = el('div', { class: 'body res' });
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
