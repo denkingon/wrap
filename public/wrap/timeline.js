@@ -9,8 +9,9 @@
   // Seconds per card. Questions have [time to answer, time to see the result].
   const SECS = {
     quiz: [18, 11], number: [24, 12], poll: [13, 10], write: [32, 12],
-    start: 3, stat: 8, people: 9, tags: 9, farewell: 9, bow: 8, pair: 25,
+    start: 4, stat: 8, people: 9, tags: 9, farewell: 9, bow: 8, pair: 25, draw: [20, 10],
   };
+  const FIXED = { start: true, draw: true }; // exactly as long as they say
   const TARGET = 480; // seconds for the whole show
   const MEDIA_SHARE = 0.21; // photos and videos take at most this much of it
 
@@ -25,8 +26,8 @@
         if (x) parts.push({ i, phase: 'show', secs: x.secs, fixed: true }); // to the end, never squeezed
       } else if (SECS[c.type]) { // cover, building and results are outside the show
         const [ask, show] = Array.isArray(SECS[c.type]) ? SECS[c.type] : [0, SECS[c.type]];
-        if (ask) parts.push({ i, phase: 'ask', secs: ask });
-        if (show) parts.push({ i, phase: 'show', secs: show });
+        if (ask) parts.push({ i, phase: 'ask', secs: ask, fixed: FIXED[c.type] });
+        if (show) parts.push({ i, phase: 'show', secs: show, fixed: FIXED[c.type] });
       }
     });
     // Whatever the number of photos, stretch or squeeze to about the target.

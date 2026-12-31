@@ -1,0 +1,57 @@
+/* The drawing card (draw.js). */
+.drawbox [hidden], #fence[hidden] { display: none; }
+.t-draw .body { padding-bottom: 4px; }
+.t-draw .open { gap: 12px; }
+.padbox { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pad { width: min(100%, 100vh - 390px); width: min(100%, 100dvh - 390px); min-width: 190px; aspect-ratio: 1; border-radius: 22px; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.undo { min-height: 44px; padding: 0 22px; border-radius: 22px; background: rgba(255, 255, 255, .2); font-weight: 800; font-size: 15px; }
+.undo:disabled { opacity: .4; }
+.t-draw .body:not(.open) { flex: 1 1 0; min-height: 0; }
+.t-draw .body:not(.open) .drawbox { flex: 1; min-height: 0; }
+.herdbox { height: 100%; display: flex; flex-direction: column; gap: 14px; }
+.herdbox .num { font-size: 60px; }
+.herd { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 7px; }
+.herd div { min-width: 0; animation: dot .4s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
+.herd svg { display: block; width: 100%; aspect-ratio: 1; border-radius: 14%; background: #fff; border-bottom: 4px solid var(--c); }
+.herd .mine svg { box-shadow: 0 0 0 4px #ffd23f; }
+.herd small { display: block; height: 18px; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.herd.small { gap: 6px; }
+.herd.small small { display: none; }
+
+/* Jumping the fence until midnight (fence.js). A strip first, then everything. */
+#fence { --h: 104px; --a: 74px; position: absolute; z-index: 3; top: calc(116px + env(safe-area-inset-top)); left: 0; right: 0; height: var(--h); overflow: hidden; pointer-events: none; background: #14783f linear-gradient(#0b1330 calc(100% - 20px), transparent 0); color: #fff; }
+.until.fence .card { padding-top: calc(232px + env(safe-area-inset-top)); }
+#fence .num, #fence .field, #fence .shut { display: none; }
+.lane { position: absolute; inset: 0 0 12px; }
+.jumper { position: absolute; left: 0; bottom: 0; width: var(--a); animation: run 3s linear var(--l) both; }
+.jumper .hop { animation: hop 3s linear var(--l) both; }
+.jumper svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
+.jumper span { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 1px 8px; border-radius: 9px; background: rgba(17, 17, 17, .82); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.posts { position: absolute; left: 50%; bottom: 8px; width: 34px; height: 30px; margin-left: -17px; display: flex; justify-content: space-between; background: linear-gradient(transparent 7px, #c98b4b 0 12px, transparent 0 19px, #c98b4b 0 24px, transparent 0); }
+.posts i { width: 6px; border-radius: 3px 3px 0 0; background: #e2a765; }
+@keyframes run { from { transform: translateX(calc(var(--a) * -1.2)); } to { transform: translateX(calc(var(--w) + var(--a) * .2)); } }
+@keyframes hop {
+  0%, 12%, 24%, 72%, 84%, 100% { transform: none; }
+  6%, 18%, 78%, 92% { transform: translateY(-7%) rotate(-3deg); }
+  32% { transform: translateY(-2%) rotate(-14deg); }
+  48% { transform: translateY(-58%) rotate(0); animation-timing-function: ease-in; }
+  64% { transform: translateY(0) rotate(9deg); }
+}
+.counting #fence { --a: min(30vw, 144px); top: 0; bottom: var(--dock); height: auto; pointer-events: auto; background: #14783f linear-gradient(#0b1330 58%, transparent 0); }
+.counting #fence .num { display: flex; position: absolute; top: calc(128px + env(safe-area-inset-top)); left: 0; right: 0; justify-content: center; font-size: min(27vw, 17vh, 130px); animation: tick .35s ease-out both; }
+.counting .lane { inset: 0 0 38%; }
+.counting .posts { bottom: 37%; width: 54px; height: 58px; margin-left: -27px; background: linear-gradient(transparent 13px, #c98b4b 0 22px, transparent 0 34px, #c98b4b 0 43px, transparent 0); }
+.counting .posts i { width: 9px; }
+.counting .jumper span { font-size: 14px; }
+.counting #fence .field { display: block; position: absolute; inset: 66% 10px 6px; }
+.field div { position: absolute; animation: dot .3s var(--ease) both; }
+.field svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
+.counting #fence .shut { display: block; position: absolute; top: calc(120px + env(safe-area-inset-top)); right: 14px; min-height: 40px; padding: 0 14px; border-radius: 20px; background: rgba(255, 255, 255, .2); font-weight: 700; font-size: 14px; }
+/* The keyboard is up: leave the room to whoever is writing. */
+.typing #fence { display: none; }
+.typing.until.fence .card { padding-top: calc(122px + env(safe-area-inset-top)); }
+@media (max-height: 640px) {
+  .pad { width: min(100%, 100vh - 340px); width: min(100%, 100dvh - 340px); }
+  .t-draw .open { gap: 8px; } .undo { min-height: 38px; }
+  #fence { --h: 80px; --a: 54px; } .until.fence .card { padding-top: calc(206px + env(safe-area-inset-top)); }
+}
