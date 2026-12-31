@@ -99,9 +99,9 @@
       "months": [
         { "m": 12, "art": "tree", "ja": "ツリーを運ぶ人、募集", "en": "Help with the tree" },
         { "m": 11, "art": "pudding", "ja": "プリン、完売", "en": "Pudding: sold out" },
-        { "m": 10, "art": "fish8", "ja": "熱海で魚8匹", "en": "8 fish from Atami" },
+        { "m": 10, "art": "water", "ja": "水、96本余ってます", "en": "96 bottles to spare" },
         { "m": 9, "art": "bbq", "ja": "中庭でBBQ", "en": "Courtyard BBQ" },
-        { "m": 8, "art": "karei", "ja": "カレイのバケモノ", "en": "Monster flatfish" } ],
+        { "m": 8, "art": "fan", "ja": "8日間、LINE 0件", "en": "8 days, 0 messages" } ],
       "rockMonth": 7,
       "rock": [ { "ja": "かたい！！", "en": "Solid rock!" }, { "ja": "絶対に諦めねえ", "en": "Never give up" } ],
       "out": { "ja": "出た！！！", "en": "WATER!" },

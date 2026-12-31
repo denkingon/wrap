@@ -17,8 +17,8 @@
   const INK = '#1d1000', YELLOW = '#ffe100';
   // The ground of each month: earth, the hole in it, what lies about (small), how large the find is.
   const GROUND = {
-    12: ['#d4e8ff', '#6f98cc', '❄️🎁🍨⛄', 150], 11: ['#ffc933', '#b87412', '🎮👠🍫🍂', 140], 10: ['#6d2fe0', '#3a1290', '🎃🚗👻💧', 186],
-    9: ['#ff5b2e', '#a82a0a', '🌽🎺🍖🔥', 168], 8: ['#0f74e0', '#083c86', '👻🍉🌻🐟', 236],
+    12: ['#d4e8ff', '#6f98cc', '❄️🎁🍨⛄', 150], 11: ['#ffc933', '#b87412', '🎮👠🍫🍂', 140], 10: ['#6d2fe0', '#3a1290', '🎃🚗👻🍁', 186],
+    9: ['#ff5b2e', '#a82a0a', '🌽🎺🍖🔥', 168], 8: ['#0f74e0', '#083c86', '👻🍉🌻🎐', 176],
   };
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const out = (x) => 1 - (1 - clamp(x)) ** 3;
