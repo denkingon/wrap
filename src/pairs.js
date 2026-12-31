@@ -77,7 +77,7 @@ class Pairs {
 
   draw() {
     if (this.off) return;
-    const here = this.crowd.people();
+    const here = this.crowd.online();
     for (const p of this.waiting) if (!here.has(p)) this.waiting.delete(p);
     const card = (p) => { const { b, name } = here.get(p); return { p, b, name }; };
     const put = (k, ps) => { this.groups[k] = ps.map(card); for (const p of ps) { this.of.set(p, k); this.waiting.delete(p); } return k; };

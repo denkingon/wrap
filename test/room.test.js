@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const WebSocket = require('ws');
 const { Room, addStamps, EXTRA } = require('../src/room');
-const { Crowd, cleanName, publicId } = require('../src/crowd');
+const { Crowd, GUEST_PREFIX, cleanName, publicId } = require('../src/crowd');
 const { Made, SHAPES, COLORS, MAX_CHARS } = require('../src/made');
 const { createServer } = require('../src/server');
 const content = require('../public/wrap/content.json');
@@ -93,8 +93,35 @@ test('crowd: arrivals, two tabs, leaving, and hiding a name for good', async () 
   await crowd.admin({ action: 'names', on: false }); await wait(20);
   assert.ok(a.last('crowd').add.every((x) => x[2] === ''));
   open = [a]; room.close(b); await wait(20);
-  assert.deepEqual(a.last('crowd').del, [q]);
+  assert.deepEqual([...crowd.people().keys()], [p, q], 'whoever closes the page stays');
+  assert.deepEqual([...crowd.online().keys()], [p]);
+  await crowd.forget(id(2)); await wait(20);
+  assert.deepEqual(a.last('crowd').del, [q], 'whoever starts over goes');
   assert.equal((await crowd.admin({ action: 'x' }))[0], 400);
+});
+
+test('crowd: stored, back after a restart, and early arrivals keep their building', async () => {
+  const kept = new Map(), store = { put: async (k, v) => { kept.set(k, structuredClone(v)); }, delete: async (k) => { kept.delete(k); } };
+  const rows = () => [...kept].map(([k, v]) => [k.slice(GUEST_PREFIX.length), v]);
+  const make = (open) => { const room = new Room(() => open); return { room, crowd: new Crowd({ room, buildings: 5, save: async () => {}, store, every: 5 }) }; };
+  const a = fake(), one = make([a]);
+  one.room.message(a, fr('join', { id: id(1), b: 0, name: 'さむ' }));
+  assert.ok(!JSON.stringify([...kept]).includes(id(1)), 'the id is not in it');
+  const b = fake(), votes = [[id(1), { bld: 0 }], [id(2), { bld: 3 }], [id(3), {}], [id(4), { bld: 9 }]];
+  const two = make([b]);
+  two.crowd.load(null, rows(), votes);
+  two.room.message(b, fr('peek'));
+  const p = publicId(id(1)), q = publicId(id(2));
+  assert.deepEqual(b.last('crowd'), { all: true, add: [[q, 3, ''], [p, 0, 'さむ']], del: [] });
+  two.room.message(b, fr('join', { id: id(2), b: 3, name: 'びー' })); await wait(20);
+  assert.deepEqual(b.last('crowd').add, [[q, 3, 'びー']], 'the name comes with the next visit');
+  assert.equal(kept.size, 2);
+  await two.crowd.admin({ action: 'remove', p });
+  assert.equal(kept.get(GUEST_PREFIX + p).name, '', 'a name can go though its phone is away');
+  two.room.message(b, fr('join', { id: id(2), b: 1, name: 'びー' })); await wait(20);
+  assert.equal(kept.get(GUEST_PREFIX + q).b, 1);
+  await two.crowd.forget(id(1));
+  assert.deepEqual([...kept.keys()], [GUEST_PREFIX + q]);
 });
 
 test('made stamps: limits, everyone can press them, and /admin takes the words away', async () => {
@@ -179,7 +206,7 @@ test('270 phones see each other and keep messages small', async () => {
     phones[0].ws.close();
     await wait(900);
     assert.equal(srv.room.size, 269);
-    assert.equal(phones[1].seen.size, 269);
+    assert.equal(phones[1].seen.size, 270, 'whoever closes the page stays');
     const old = new WebSocket(base + '/ws');
     await new Promise((r) => old.on('open', r));
     old.send('{"t":"ping"}');

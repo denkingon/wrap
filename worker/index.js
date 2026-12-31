@@ -23,7 +23,7 @@ const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
-const { Crowd } = crowdMod;
+const { Crowd, GUEST_PREFIX } = crowdMod;
 const { Made, PREFIX: MADE_PREFIX, OFF: MADE_OFF } = madeMod;
 const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
 const { Words, PREFIX: WORDS_PREFIX, USED: WORDS_USED } = wordsMod;
@@ -96,7 +96,7 @@ export class ShowRoom extends DurableObject {
     this.room = new Room(() => ctx.getWebSockets());
     this.made = new Made({ room: this.room, store: ctx.storage });
     addStamps(this.room, undefined, this.made);
-    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
+    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v), store: ctx.storage });
     this.media = new Media(ctx.storage);
     this.words = new Words({
       store: ctx.storage, cards: wrapContent.cards,
@@ -120,7 +120,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
-        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.champ.clear(), this.pairs.clear()]);
+        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.champ.clear(), this.pairs.clear(), this.crowd.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -131,10 +131,11 @@ export class ShowRoom extends DurableObject {
       if (pu && !env.PUBLIC_URL) this.publicUrl = pu;
       const people = await ctx.storage.list({ prefix: PERSON_PREFIX });
       this.clock.saved = (await ctx.storage.get(START_KEY)) || null;
-      this.crowd.load(await ctx.storage.get(CROWD_KEY));
       this.clock.run = await ctx.storage.get(RUN_KEY);
       await this.media.load();
       const rows = async (prefix) => [...await ctx.storage.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
+      const crowd = await ctx.storage.get(CROWD_KEY);
+      try { this.crowd.load(crowd, await rows(GUEST_PREFIX), await rows(PERSON_PREFIX)); } catch (e) { console.error('guests not loaded', e); this.crowd.load(crowd); }
       this.made.load(await rows(MADE_PREFIX), await ctx.storage.get(MADE_OFF));
       this.writes.load(await rows(WRITE_PREFIX), await ctx.storage.get(WRITES_HIDDEN));
       this.words.load(await rows(WORDS_PREFIX), await ctx.storage.get(WORDS_USED));
@@ -206,6 +207,7 @@ export class ShowRoom extends DurableObject {
       if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
       if (this.clock.stale(body)) return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       if (body.leave) {
+        await this.crowd.forget(body.id);
         if (this.wrap.leave(body.id)) { await this.ctx.storage.delete(PERSON_PREFIX + body.id); this.clock.changed(); }
         return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       }

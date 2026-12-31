@@ -69,9 +69,9 @@ function createServer(opts = {}) {
   const wrap = new Wrap(opts.wrapContent || wrapContent);
   const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const room = new Room(() => wrapWss.clients);
-  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {} });
   const kept = new Map();
   const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
+  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {}, store });
   const media = new Media(store);
   const made = new Made({ room, store });
   addStamps(room, undefined, made);
@@ -90,7 +90,7 @@ function createServer(opts = {}) {
   const clock = new ShowClock({
     content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => wrap.results(),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
-    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), pairs.clear()]); },
+    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), pairs.clear(), crowd.clear()]); },
   });
   app.get('/api/wrap/media/:id', async (req, res) => {
     const f = await media.read(req.params.id);
@@ -107,6 +107,7 @@ function createServer(opts = {}) {
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
     if (clock.stale(req.body)) return res.json({ ...clock.totals(), live: clock.info() });
     if (req.body.leave) {
+      crowd.forget(req.body.id);
       if (wrap.leave(req.body.id)) clock.changed();
       return res.json({ ...clock.totals(), live: clock.info() });
     }
