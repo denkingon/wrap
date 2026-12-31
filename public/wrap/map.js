@@ -1,7 +1,8 @@
 // Japan as dots, for a card of type "map": tap where you are and it lights up
 // in your building's colour. An answer is the number of a dot, about 36 km from
 // the next, and never anything finer. The card's own places (the dorm, or
-// somewhere else) count from PLACE. Shared by the page and the server.
+// somewhere else) count from PLACE; one with "at" is a pin in that dot, not a
+// button. Shared by the page and the server.
 // Land from Natural Earth (public domain).
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make();
@@ -40,6 +41,7 @@
   ];
   const FRAME = [28.1, 36.98, 13.8, 10.19]; // around Okinawa, which sits at the lower right
   const PLACE = 500;
+  const SEA = [31.6, 34.4]; // a pin's name and its people stand here, clear of the dots around Tokyo
   const W = 41.5, H = 46.8;
   const GREY = '#626262';
 
@@ -58,7 +60,13 @@
         p.x -= dx * k; q.x += dx * k; p.y -= dy * k; q.y += dy * k;
       }
     }
-    return { r: gap * 0.46, ds };
+    return ds.map((d) => ({ ...d, r: gap * 0.46 }));
+  }
+
+  // The people at a pin stand on its name, in rows.
+  function stand(people) {
+    const cols = Math.max(8, Math.ceil(Math.sqrt(people.length * 4))), gap = 9 / cols;
+    return people.map((p, k) => ({ ...p, r: gap * 0.42, x: SEA[0] + 1.8 + (k % cols) * gap, y: SEA[1] - 1.9 - gap * (0.5 + Math.floor(k / cols)) }));
   }
 
   // The map on the page. One element is reused across redraws, so that dots
@@ -68,9 +76,9 @@
     const make = (tag, at, ...kids) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) n.setAttribute(k, at[k]); n.append(...kids); return n; };
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const land = make('g', {}, ...CELLS.map(([cx, cy]) => make('circle', { cx, cy, r: 0.36, fill: GREY, class: 'land' })));
-    const who = make('g', {});
+    const pins = make('g', {}), who = make('g', {});
     const svg = make('svg', { viewBox: `-0.8 -0.8 ${W + 1.6} ${H + 2.4}`, role: 'img' },
-      land, make('rect', { x: FRAME[0], y: FRAME[1], width: FRAME[2], height: FRAME[3], rx: 1, class: 'frame' }), who);
+      land, make('rect', { x: FRAME[0], y: FRAME[1], width: FRAME[2], height: FRAME[3], rx: 1, class: 'frame' }), who, pins);
     const spots = el('div', { class: 'map-places' });
     const box = el('div', { class: 'map' }, svg, spots);
     let s = { places: [], colors: [] };
@@ -96,6 +104,19 @@
       ripple(x, y);
       onPick(at, nodes.get('me'));
     }
+    // A pin: its point in the dot, its name out at sea where a finger has room.
+    function pin({ name, at }, i) {
+      const [x, y] = CELLS[at], [sx, sy] = SEA, on = s.mine === PLACE + i, go = () => pick(PLACE + i, x, y);
+      const w = 2.6 + [...name].reduce((a, c) => a + (c > '\u2e80' ? 2.2 : 1.24), 0);
+      const g = make('g', { class: 'pin', role: 'button', tabindex: s.open ? 0 : -1, 'aria-pressed': on, 'aria-disabled': !s.open, 'aria-label': name },
+        make('path', { d: `M${x} ${y}L${sx + 1} ${sy}`, class: 'needle' }), make('circle', { cx: x, cy: y, r: 0.6, class: 'point' }),
+        make('rect', { x: sx, y: sy - 1.8, width: w, height: 3.6, rx: 1.8, class: 'name', stroke: on ? s.colors[s.b] : 'none' }),
+        make('text', { x: sx + w / 2, y: sy + 0.8, 'text-anchor': 'middle' }, name),
+        make('rect', { x: sx - 1, y: sy - 2.9, width: w + 2, height: 5.8, fill: 'transparent' }));
+      g.addEventListener('click', (ev) => { ev.stopPropagation(); go(); });
+      g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+      return g;
+    }
     svg.addEventListener('click', (ev) => {
       const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
       let best = 0, near = Infinity;
@@ -115,14 +136,16 @@
       nodes = new Map();
       const first = people.length > 3 && old.size < 2; // everyone at once, one after another
       const keep = (x, n) => { nodes.set(x.key, n); if (!old.has(x.key)) pop(n, first ? 100 + Math.random() * 1500 : 0); return n; };
-      const { r, ds } = spread(people.filter((x) => x.at < CELLS.length));
-      who.replaceChildren(...ds.map((d) => {
-        const size = d.key === 'me' ? Math.max(r, 0.62) : r, fill = s.colors[d.b];
+      const pinned = s.places.map((p, i) => (p.at === undefined ? [] : people.filter((x) => x.at === PLACE + i)));
+      pins.replaceChildren(...s.places.map((p, i) => p.at !== undefined && pin(p, i)).filter(Boolean));
+      who.replaceChildren(...[...spread(people.filter((x) => x.at < CELLS.length)), ...pinned.flatMap(stand)].map((d) => {
+        const size = d.key === 'me' ? Math.max(d.r, 0.62) : d.r, fill = s.colors[d.b];
         const n = old.get(d.key)?.ownerSVGElement ? old.get(d.key) : make('g', { class: d.key === 'me' ? 'dot me' : 'dot' }, make('circle', { class: 'halo' }), make('circle', {}));
         [...n.children].forEach((c, i) => { for (const [k, v] of Object.entries({ cx: d.x, cy: d.y, r: i ? size : size * 2.1, fill })) c.setAttribute(k, v); });
         return keep(d, n);
       }));
-      spots.replaceChildren(...s.places.map((name, i) => {
+      spots.replaceChildren(...s.places.map(({ name, at: dot }, i) => {
+        if (dot !== undefined) return null;
         const at = PLACE + i;
         const here = people.filter((x) => x.at === at);
         return el('button', { type: 'button', disabled: !s.open, 'aria-pressed': String(s.mine === at), onclick: () => pick(at, 7 + i * 12, 8) }, name,
@@ -131,9 +154,9 @@
             n.style.background = s.colors[x.b];
             return keep(x, n);
           })));
-      }));
+      }).filter(Boolean));
     }
-    // state: { open, mine, b: own building, by: { value: [people per building] }, places: [name], colors, label }
+    // state: { open, mine, b: own building, by: { value: [people per building] }, places: [{ name, at }], colors, label }
     return { box, set(state) { s = { ...s, ...state }; svg.setAttribute('aria-label', s.label); draw(); } };
   }
 

@@ -299,6 +299,14 @@ header.dark #watching::before { background: #14783f; }
 .map .frame { fill: none; stroke: #626262; stroke-width: .14; }
 .map .halo { opacity: .28; }
 .map .dot.me circle:last-child { stroke: #fff; stroke-width: .3; }
+.map .pin { cursor: pointer; }
+.map .needle { stroke: #fff; stroke-width: .4; stroke-linecap: round; pointer-events: none; }
+.map .point, .map .name { fill: #fff; }
+.map .point { stroke: #000; stroke-width: .3; }
+.map .name { stroke-width: .7; }
+.map .pin text { font-size: 2.2px; font-weight: 900; fill: #000; }
+.map .pin:focus-visible { outline: none; }
+.map .pin:focus-visible .name { stroke: #ffe100; }
 .map-places { position: absolute; left: 0; top: 0; width: 54%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .map-places button { min-height: min(26vw, 110px); padding: 10px; border-radius: 16px; background: #2c2c2c; color: #fff; text-align: left; font-size: 16px; font-weight: 800; line-height: 1.25; white-space: nowrap; display: flex; flex-direction: column; gap: 7px; }
 .map-places span { --d: 10px; display: flex; flex-wrap: wrap; gap: calc(var(--d) * .4); }
