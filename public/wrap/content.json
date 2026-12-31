@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 300 },
+  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 300, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -62,10 +62,12 @@
       "title": { "ja": "いったい何があった？", "en": "What on earth was going on?" },
       "choices": [
         { "ja": "朝から焼肉", "en": "BBQ for breakfast" }, { "ja": "大物が釣れた", "en": "A huge catch" },
-        { "ja": "足湯が熱すぎた", "en": "The foot bath was too hot" }, { "ja": "サッカーの日本戦", "en": "A Japan football match" } ],
+        { "ja": "足湯が熱すぎた", "en": "The foot bath was too hot" }, { "ja": "ワールドカップ", "en": "The World Cup" } ],
       "answer": 3,
       "explain": { "ja": "ワールドカップ初戦、日本 2-2 オランダ。\n朝4:45からコモンズに集合していました。", "en": "World Cup opener, Japan 2-2 Netherlands. The commons opened at 4:45 AM." } },
     { "type": "photos", "theme": "black", "kicker": { "ja": "みんなの一枚", "en": "From all of you" } },
+    { "type": "farewell", "theme": "navy", "kicker": { "ja": "旅立つ人が、残した言葉", "en": "Said by those who moved out" },
+      "lines": [ { "ja": "退寮します\nあざした", "en": "I’m moving out. Thanks." }, { "ja": "人生最高の１年半でした！！", "en": "Best year and a half of my life!!" }, { "ja": "ざこぶろーたちありがとう", "en": "Thank you, zako bros" }, { "ja": "またどこかで!!", "en": "See you somewhere!!" } ] },
     { "type": "farewell", "theme": "night", "kicker": { "ja": "旅立つ人に、送られた言葉", "en": "Said to those who moved out" },
       "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" }, { "ja": "足湯は託された。", "en": "The foot bath is in our hands." } ] },
     { "type": "bow", "theme": "red", "kicker": { "ja": "今年いちばん使われた絵文字", "en": "Our most used emoji of the year" },

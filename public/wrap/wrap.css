@@ -222,3 +222,23 @@ header.dark #watching::before { background: #14783f; }
 [data-mode=wait] .left { font-size: clamp(48px, 15vw, 68px); }
 [data-mode=wait] .stripes { height: 13%; }
 @media (max-height: 640px) { [data-mode=wait] h1 { font-size: 28px; } [data-mode=wait] h1 span { display: inline; } [data-mode=wait] h1 span + span::before { content: " "; } [data-mode=wait] .t-cover .body { gap: 9px; } }
+
+/* Midnight (newyear.js). */
+#until { display: none; align-items: baseline; justify-content: space-between; margin: 4px -4px 0; height: 44px; padding: 0 16px; border-radius: 14px; background: #ffd23f; color: #111; line-height: 44px; }
+.until #until { display: flex; }
+#until span { font-size: 15px; font-weight: 800; }
+#until b { font: 900 26px/44px var(--head); font-variant-numeric: tabular-nums; }
+.until .card { padding-top: calc(122px + env(safe-area-inset-top)); }
+#newyear { position: absolute; z-index: 3; inset: 0; display: none; background: #111; color: #fff; }
+#newyear.count, #newyear.hi { display: grid; place-items: center; }
+#newyear.count ~ header, .until:has(#newyear.count) #until { visibility: hidden; }
+#newyear.count b { font: 900 min(74vw, 360px)/1 var(--head); font-variant-numeric: tabular-nums; animation: tick 1s ease-out both; }
+#newyear .hello { position: relative; z-index: 1; width: 100%; padding: 0 22px 24vh; }
+#newyear strong { display: block; font: 900 min(37vw, 178px)/1 var(--head); letter-spacing: -.04em; animation: rise .5s var(--ease) both; }
+#newyear h2 { margin-top: 12px; font-size: clamp(36px, 12vw, 56px); line-height: 1.2; animation: rise .5s var(--ease) .25s both; }
+#newyear .stripes { height: 30%; }
+#newyear .shut { position: absolute; z-index: 2; top: calc(66px + env(safe-area-inset-top)); right: 14px; min-width: 44px; height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(255, 255, 255, .2); font-weight: 700; font-size: 15px; }
+.confetti { position: absolute; inset: 0; overflow: hidden; }
+.confetti i { position: absolute; top: -20px; left: var(--x); width: 9px; height: 15px; background: var(--c); animation: fall var(--w) linear var(--l) 4 both; }
+@keyframes tick { from { transform: scale(1.25); } 30% { transform: none; } }
+@keyframes fall { to { transform: translateY(105vh) rotate(var(--r)); } }

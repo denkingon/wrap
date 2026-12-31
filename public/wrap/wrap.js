@@ -181,9 +181,18 @@
       if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
       else { pos = 0; render('live'); }
     }
-    keepAwake(mode === 'live' || (mode === 'wait' && now.left < 600000));
+    midnight();
+    keepAwake(mode === 'live' || (mode === 'wait' && now.left < 600000) || window.WRAP_NEWYEAR.near());
     showClock();
     if (now.left) timer = setTimeout(tick, Math.min(now.left, (now.left % 1000) || 1000) + 5);
+  }
+
+  // Midnight (newyear.js). A trial has its own, soon after the show, to try it out.
+  function midnight() {
+    window.WRAP_NEWYEAR.set({
+      at: !trial ? Date.parse(content.live.newYear) || 0 : now.k === 'none' ? 0 : startAt + line.total + 40000,
+      now: () => Date.now() + offset, ready: mode !== 'live', bar: now.k === 'end', lang, colors: content.buildings.map((b) => b.color),
+    });
   }
 
   // Time left to answer. Only shown while an answer is possible.
@@ -529,7 +538,7 @@
   const go = (d) => jump(pos + d);
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); render('live'); crowd.relang(); }
+  function setLang(k) { lang = k; store.set('lang', k); render('live'); crowd.relang(); if (line) midnight(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   (async function boot() {
