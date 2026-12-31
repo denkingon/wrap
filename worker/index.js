@@ -50,17 +50,32 @@ const MEDIA_PATH = '/api/wrap/media/';
 // Everyone fetches the same photos within a few minutes. Keeping them here for
 // a while spares the one object that also runs the show.
 const kept = new Map(); // id -> { type, bytes, until }
+const coming = new Map(); // id -> the one read that everybody waits for
+async function read(stub, request, id) {
+  const res = await stub.fetch(new Request(request.url));
+  if (!res.ok) { await res.body?.cancel(); return null; }
+  const f = { type: res.headers.get('Content-Type'), bytes: new Uint8Array(await res.arrayBuffer()), until: Date.now() + 600000 };
+  kept.delete(id);
+  let size = f.bytes.length;
+  for (const x of kept.values()) size += x.bytes.length;
+  for (const [k, x] of kept) { if (size < 50e6) break; kept.delete(k); size -= x.bytes.length; }
+  kept.set(id, f);
+  return f;
+}
 async function media(stub, request, id) {
   let f = kept.get(id);
   if (!f || f.until < Date.now()) {
-    const res = await stub.fetch(new Request(request.url));
-    if (!res.ok) return res;
-    f = { type: res.headers.get('Content-Type'), bytes: new Uint8Array(await res.arrayBuffer()), until: Date.now() + 600000 };
-    kept.delete(id);
-    let size = f.bytes.length;
-    for (const x of kept.values()) size += x.bytes.length;
-    for (const [k, x] of kept) { if (size < 50e6) break; kept.delete(k); size -= x.bytes.length; }
-    kept.set(id, f);
+    // A read belongs to the request that began it. If that phone goes away, begin again.
+    let p = coming.get(id);
+    if (!p) {
+      p = read(stub, request, id).finally(() => coming.delete(id));
+      coming.set(id, p);
+      f = await p;
+    } else {
+      f = await Promise.race([p.catch(() => null), new Promise((r) => setTimeout(r, 4000))]);
+      if (!f) { coming.delete(id); f = await read(stub, request, id); }
+    }
+    if (!f) return new Response('not found', { status: 404 });
   }
   const r = ranged(f.bytes, f.type, request.headers.get('Range'));
   return new Response(r.body, { status: r.status, headers: r.headers });
