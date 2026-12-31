@@ -83,7 +83,7 @@ function createServer(opts = {}) {
   const draws = new Draws({ room, store });
   const shouts = new Shouts({ room, store, words, cards: wrapContent.cards });
   const pairs = new Pairs({
-    room, crowd, store, words, open: () => clock.over(), startAt: () => clock.startAt,
+    room, crowd, store, words, open: () => (opts.wrapContent || wrapContent).live.match !== false && clock.over(), startAt: () => clock.startAt,
   });
   const clock = new ShowClock({
     content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => wrap.results(),

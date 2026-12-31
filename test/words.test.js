@@ -65,7 +65,7 @@ test('an obscene translation is dropped, and so is a repeated lead', async () =>
 });
 
 test('translations reach the wish, the chat and the match, and are deleted with them', async () => {
-  const srv = createServer({ port: 0, hostKey: 'k', trial: true, translate: model });
+  const srv = createServer({ port: 0, hostKey: 'k', trial: true, translate: model, wrapContent: { ...content, live: { ...content.live, match: true } } });
   srv.pairs.gather = 60;
   srv.words.every = 20;
   const base = `http://localhost:${await srv.listen()}`;

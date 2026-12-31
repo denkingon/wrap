@@ -168,7 +168,7 @@
   setInterval(() => { if (!document.hidden) names({ action: 'list' }); }, 5000);
 
   let writes = '', titles = {}, chat = null;
-  fetch('/wrap/content.json').then((r) => r.json()).then((c) => { for (const x of c.cards) if (x.id) titles[x.id] = x.title.ja; }).catch(() => {});
+  fetch('/wrap/content.json').then((r) => r.json()).then((c) => { for (const x of c.cards) if (x.id) titles[x.id] = x.title.ja; if (c.live.match === false) $('pairs').parentNode.style.display = 'none'; }).catch(() => {});
   async function words(o, done) {
     try {
       const all = await api('POST', 'writes', JSON.stringify(o));
