@@ -53,7 +53,8 @@
   let id = store.get('id');
   if (!id) store.set('id', id = newId());
   const answers = store.get('answers') || {};
-  let lang = store.get('lang') || (/^ja/i.test(navigator.language) ? 'ja' : 'en');
+  // Japanese unless the person picks English, whatever the phone is set to.
+  let lang = store.get('lang') === 'en' ? 'en' : 'ja';
 
   const stage = document.getElementById('stage');
   const bar = document.getElementById('bar');
@@ -165,7 +166,9 @@
         el('div', { class: 'body' },
           rise(el('h1', null, el('span', null, 'H Village'), el('span', null, 'Wrap 2026')), 0),
           rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, u('cover')), 2),
-          n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 3)),
+          rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
+            el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
+          n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4)),
         el('div', { class: 'stack' },
           finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(Math.max(1, saved))),
@@ -338,7 +341,8 @@
     back.hidden = pos === 0;
     document.documentElement.lang = lang;
     bar.parentNode.classList.toggle('dark', c.theme === 'yellow');
-    langBtn.textContent = lang === 'ja' ? 'EN' : '日本語';
+    langBtn.textContent = lang === 'ja' ? 'English' : '日本語';
+    langBtn.hidden = pos === 0; // the cover has its own switch
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(node).backgroundColor;
     clearInterval(poll);
     if (c.type === 'results') {
@@ -357,7 +361,8 @@
   const go = (d) => jump(pos + d);
 
   back.addEventListener('click', () => { if (picks.length) { picks.pop(); render('back'); } else go(-1); });
-  langBtn.addEventListener('click', () => { lang = lang === 'ja' ? 'en' : 'ja'; store.set('lang', lang); render('live'); });
+  function setLang(k) { lang = k; store.set('lang', k); render('live'); }
+  langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   (async function boot() {
     try {
