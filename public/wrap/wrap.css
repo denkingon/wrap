@@ -19,6 +19,7 @@ header.dark { color: #1a1406; }
 header.dark #bar i { background: rgba(26, 20, 6, .25); }
 header.dark #bar i.on { background: #1a1406; }
 #back { font-size: 22px; }
+#back::before { content: "←"; }
 #lang { height: 34px; margin: 5px 8px 0 0; padding: 0 14px; border-radius: 17px; background: rgba(255, 255, 255, .2); font-size: 14px; }
 header.dark #lang { background: rgba(26, 20, 6, .14); }
 [data-mode=live] #back { display: none; }

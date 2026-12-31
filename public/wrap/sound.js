@@ -157,6 +157,7 @@
     roll: (secs = 1) => hit('roll', 0.8, { rate: 1 / secs }),
     win: () => { hit('win', 0.95, { keep: true }); hit('waa2', 0.8, { at: 0.1, to: 'crowd', keep: true }); },
     lose: () => hit('lose', 0.85, { keep: true }),
+    silence: (ms) => { stopMusic(0.06); clearTimeout(timer); timer = setTimeout(() => { if (piece) play(...piece); }, ms); }, // and then on with the music
     hold: () => { stopMusic(0.06); hit('whoosh', 0.9, { rate: 0.6, keep: true }); hit('reel', 0.9, { rate: 0.5 }); },
     whoosh: () => hit('whoosh', 0.35, { rate: rnd(0.9, 1.15) }),
     shutter: () => hit('shutter', 0.9),
@@ -250,12 +251,12 @@
     if (mode !== 'live') return ['wait', 0.4];
     return ['main', 0.55];
   }
-  let timer = null, calmer = null;
+  let timer = null, calmer = null, piece = null;
   function scene(d) {
     zero = d.zero ?? zero;
     clearTimeout(timer);
     clearTimeout(calmer);
-    const p = pick(d);
+    const p = piece = pick(d);
     const go = () => (p ? play(...p) : stopMusic(0.4));
     starts = d.mode === 'wait' && d.left > 0 ? Date.now() + d.left : 0;
     if (starts) return waiting();
