@@ -8,6 +8,7 @@
 //          wrote   server -> that phone  question, [texts]
 //          writes  server -> phones  { question: [[text, people]] }, in the order they appeared
 const { clean, keyOf } = require('./text');
+const { rude } = require('./rude');
 
 const PREFIX = 'write:'; // write:<question>:<p>
 const HIDDEN = 'writesHidden';
@@ -64,7 +65,7 @@ class Writes {
     if (!p || !q) return;
     if (Array.isArray(texts) && texts.length <= MAX_EACH && (q.people.has(p) || q.people.size < this.maxPeople)) {
       const mine = new Map();
-      for (const x of texts) { const s = clean(x, MAX_CHARS); if (s && !q.hidden.has(keyOf(s))) mine.set(keyOf(s), s); }
+      for (const x of texts) { const s = clean(x, MAX_CHARS); if (s && !q.hidden.has(keyOf(s)) && !rude(s)) mine.set(keyOf(s), s); }
       const list = [...mine.values()].map((t) => q.note(t));
       q.people.set(p, list);
       this.store.put(PREFIX + id + ':' + p, list);

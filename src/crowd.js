@@ -9,6 +9,8 @@
 // p is a short public number for a phone. The id itself is never sent out,
 // because votes are kept under it.
 
+const { rude } = require('./rude');
+
 const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 const NAME_MAX = 10;
 const JOIN_MAX = 20; // name changes per connection
@@ -63,7 +65,8 @@ class Crowd {
     const old = conn.tag;
     if (old && old.n >= JOIN_MAX) return;
     const p = publicId(j.id);
-    const name = this.hidden.has(p) ? '' : cleanName(j.name);
+    const typed = cleanName(j.name);
+    const name = this.hidden.has(p) || rude(typed) ? '' : typed;
     conn.tag = { p, b: j.b, name, n: (old?.n || 0) + 1 };
     conn.emit('me', { p, name });
     if (!old) conn.emit('crowd', { all: true, add: [...this.people().values()].map((t) => this.row(t)), del: [] });

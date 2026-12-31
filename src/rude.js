@@ -1,5 +1,5 @@
 'use strict';
-// Keeps obscene words off the stamps people make. This repository is public, so
+// Keeps obscene words off the stamps, nicknames and answers people write. This repository is public, so
 // the words are kept as hashes (src/rude.json, made by scripts/rude-words.js from
 // a list outside the repository) and only what must stay allowed is readable.
 //

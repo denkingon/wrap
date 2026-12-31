@@ -24,6 +24,27 @@ test('everyday words are not blocked, and the list is not readable', () => {
   for (const way of Object.values(LIST.words)) { assert.ok(way.length); assert.ok(way.every((h) => /^[0-9a-z]{6,12}$/.test(h))); }
 });
 
+test('a nickname and a written answer with a blocked word are left out', async () => {
+  const { Room } = require('../src/room');
+  const { Crowd } = require('../src/crowd');
+  const { Writes } = require('../src/writes');
+  const got = [];
+  const room = new Room(() => []);
+  const crowd = new Crowd({ room, buildings: 5, save: async () => {} });
+  const writes = new Writes({ room, store: { put: async () => {} }, cards: [{ id: 'q', type: 'write', ideas: [] }] });
+  const conn = { tag: null, emit: (...a) => got.push(a) };
+  room.handlers.get('join')(conn, { id: 'device-0000-0000-0001', b: 0, name: 'S e x' });
+  assert.equal(conn.tag.name, '');
+  room.handlers.get('join')(conn, { id: 'device-0000-0000-0001', b: 0, name: 'ひなた' });
+  assert.equal(conn.tag.name, 'ひなた');
+  room.handlers.get('write')(conn, 'q', ['こたつ', 'sex']);
+  assert.deepEqual(got.at(-1), ['wrote', 'q', ['こたつ']]);
+  crowd.stop(); writes.stop();
+  const content = require('../public/wrap/content.json');
+  const { rude } = require('../src/rude');
+  for (const c of content.cards) for (const x of c.ideas || []) assert.equal(rude(x.ja), false, x.ja);
+});
+
 test('the stamp maker refuses a blocked word', () => {
   const { Made } = require('../src/made');
   const { Room } = require('../src/room');
