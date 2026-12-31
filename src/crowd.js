@@ -1,9 +1,10 @@
 'use strict';
-// Who is here: each phone's building and optional nickname. They ride on the
-// phone's own connection (conn.tag) and are gone when it closes. Only what the
-// organiser hid is stored.
+// Who has come in: each phone's building and optional nickname. They ride on the
+// phone's own connection (conn.tag) and are stored too, so someone who closes
+// the page stays on everyone's screen. forget() takes one person out again.
 //
 // Events:  join   phone -> server  { id, b, name }
+//          peek   phone -> server  who is in, for someone who has not come in yet
 //          me     server -> that phone  { p, name }
 //          crowd  server -> phones  { all?, add: [[p, b, name]], del: [p] }
 // p is a short public number for a phone. The id itself is never sent out,
@@ -14,6 +15,8 @@ const { rude } = require('./rude');
 const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 const NAME_MAX = 10;
 const JOIN_MAX = 20; // name changes per connection
+const GUEST_PREFIX = 'guest:'; // + p -> { b, name, t }
+const GUESTS_MAX = 600; // more than the village; past it people show only while connected
 
 function cleanName(v) {
   if (typeof v !== 'string') return '';
@@ -35,26 +38,43 @@ function publicId(id) {
 }
 
 class Crowd {
-  // opts: { room, buildings: how many, save({ off, hidden }), every }
-  constructor({ room, buildings, save, every = 500 }) {
-    Object.assign(this, { room, buildings, save, every });
+  // opts: { room, buildings: how many, save({ off, hidden }), store, every }
+  constructor({ room, buildings, save, store, every = 500 }) {
+    Object.assign(this, { room, buildings, save, store, every });
+    this.guests = new Map(); // p -> { b, name, t }
     this.off = false; // all names hidden
     this.hidden = new Set(); // phones that may not show a name
     this.touched = new Set();
     this.timer = null;
     room.on('join', (conn, j) => this.join(conn, j));
-    room.onClose((conn) => { if (conn.tag) this.touch(conn.tag.p); });
+    room.on('peek', (conn) => { if (!conn.tag) this.show(conn); });
+    room.onClose((conn) => { if (conn.tag && !this.guests.has(conn.tag.p)) this.touch(conn.tag.p); });
   }
 
-  load(saved) {
+  // guests: [[p, { b, name, t }]]. votes: [[id, answers]], for those who came in
+  // before guests were stored: their building is known, their name is not.
+  load(saved, guests = [], votes = []) {
     this.off = !!saved?.off;
     this.hidden = new Set(saved?.hidden || []);
+    const known = new Set(guests.map(([p]) => p));
+    for (const [id, a] of votes) {
+      const p = publicId(id);
+      if (!known.has(p) && Number.isInteger(a?.bld) && a.bld >= 0 && a.bld < this.buildings) this.guests.set(p, { b: a.bld, name: '', t: 0 });
+    }
+    for (const [p, g] of [...guests].sort((x, y) => x[1].t - y[1].t)) this.guests.set(p, g);
   }
 
-  // Phones that have come in, one entry each even with two tabs open.
-  people() {
+  // Phones connected right now, one entry each even with two tabs open.
+  online() {
     const all = new Map();
     for (const c of this.room.conns()) { const t = c.tag; if (t) all.set(t.p, t); }
+    return all;
+  }
+  // Everyone who has come in, connected or not.
+  people() {
+    const all = new Map();
+    for (const [p, g] of this.guests) all.set(p, { p, b: g.b, name: g.name });
+    for (const [p, t] of this.online()) all.set(p, t);
     return all;
   }
   row(t) { return [t.p, t.b, this.off || this.hidden.has(t.p) ? '' : t.name]; }
@@ -69,9 +89,33 @@ class Crowd {
     const name = this.hidden.has(p) || rude(typed) ? '' : typed;
     conn.tag = { p, b: j.b, name, n: (old?.n || 0) + 1 };
     conn.emit('me', { p, name });
-    if (!old) conn.emit('crowd', { all: true, add: [...this.people().values()].map((t) => this.row(t)), del: [] });
+    this.keep(p, j.b, name);
+    if (!old) this.show(conn);
     this.touch(p);
   }
+  keep(p, b, name) {
+    const g = this.guests.get(p);
+    if (g ? g.t && g.b === b && g.name === name : this.guests.size >= GUESTS_MAX) return;
+    const next = { b, name, t: g?.t || Date.now() };
+    this.guests.set(p, next);
+    this.store?.put(GUEST_PREFIX + p, next);
+  }
+  // One phone starts over (/?again): its entry goes, on every screen.
+  async forget(id) {
+    if (typeof id !== 'string' || !ID_RE.test(id)) return;
+    const p = publicId(id);
+    for (const c of this.room.conns()) if (c.tag?.p === p) c.tag = null;
+    this.guests.delete(p);
+    this.touch(p);
+    await this.store?.delete(GUEST_PREFIX + p);
+  }
+  // Trial only: whoever is not connected goes.
+  async clear() {
+    const here = this.online(), gone = [...this.guests.keys()].filter((p) => !here.has(p));
+    for (const p of gone) { this.guests.delete(p); this.touch(p); }
+    await Promise.all(gone.map((p) => this.store?.delete(GUEST_PREFIX + p)));
+  }
+  show(conn) { conn.emit('crowd', { all: true, add: [...this.people().values()].map((t) => this.row(t)), del: [] }); }
 
   // Many arrivals become one message.
   touch(p) {
@@ -96,6 +140,8 @@ class Crowd {
         const t = c.tag;
         if (t?.p === b.p) { c.tag = { ...t, name: '' }; c.emit('me', { p: t.p, name: '' }); }
       }
+      const g = this.guests.get(b.p);
+      if (g) this.keep(b.p, g.b, '');
       this.touch(b.p);
     } else if (b?.action === 'names' && typeof b.on === 'boolean') {
       this.off = !b.on;
@@ -106,4 +152,4 @@ class Crowd {
   }
 }
 
-module.exports = { Crowd, cleanName, publicId, NAME_MAX };
+module.exports = { Crowd, GUEST_PREFIX, cleanName, publicId, NAME_MAX };

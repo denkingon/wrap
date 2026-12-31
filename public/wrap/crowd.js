@@ -89,7 +89,9 @@
     fit();
   });
   live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); });
-  live.on('connect', join);
+  // Who is at the door already sees who is in.
+  const peek = () => { if (opts && me.b === undefined && live.connected) live.emit('peek'); };
+  live.on('connect', () => { join(); peek(); });
 
   function drawHere() {
     count.hidden = !here;
@@ -149,7 +151,7 @@
     start(o) {
       opts = o;
       me.b = o.b;
-      if (me.b === undefined) gate(); else join();
+      if (me.b === undefined) { gate(); peek(); } else join();
       changed();
     },
   };
