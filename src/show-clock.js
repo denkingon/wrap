@@ -33,8 +33,12 @@ class ShowClock {
   info() {
     return { now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items, run: this.run };
   }
-  at(time = Date.now()) {
-    return T.at(T.build(this.content.cards, this.media.items, this.content.live?.secs), this.startAt, time);
+  line() { return T.build(this.content.cards, this.media.items, this.content.live?.secs); }
+  at(time = Date.now()) { return T.at(this.line(), this.startAt, time); }
+  // When pairs can talk: [from, to] in server time.
+  talk() {
+    const s = this.line().steps.find((x) => this.content.cards[x.i].type === 'pair');
+    return s ? [this.startAt + s.to - T.TALK, this.startAt + s.to] : [0, 0];
   }
   running() { return this.at().k === 'live'; }
   // Has this card come up (or the show ended)? Phones can be a moment ahead.

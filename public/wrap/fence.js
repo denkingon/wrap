@@ -15,8 +15,8 @@
   const app = document.getElementById('app');
   const count = el('div', { class: 'num' });
   const lane = el('div', { class: 'lane' });
-  const field = el('div', { class: 'field' });
-  const shut = el('button', { class: 'shut', onclick: () => { closed = s.at; draw(); } });
+  const field = el('div', { class: 'meadow' });
+  const shut = el('button', { class: 'skipout', onclick: () => { closed = s.at; draw(); } });
   const box = el('div', { id: 'fence', hidden: true }, count, lane, el('div', { class: 'posts' }, el('i'), el('i'), el('i'), el('i')), field, shut);
   app.append(box);
 
@@ -77,6 +77,7 @@
       box.hidden = false;
       app.classList.add('fence');
       app.classList.toggle('counting', big);
+      box.classList.toggle('fast', pace < 500); // too close together to read the names
       shut.textContent = t(UI.close, s.lang);
     }
     if (big) {

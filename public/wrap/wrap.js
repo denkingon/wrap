@@ -50,7 +50,8 @@
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
     done: { ja: 'できた', en: 'Done' },
-    toPair: { ja: 'ペアと話す', en: 'Talk to your match' },
+    toPair: { ja: 'ペアとのチャットを見る', en: 'See your chat' },
+    prefs: { ja: '都道府県', en: 'prefectures' },
     sound: { ja: '音を出す', en: 'Turn on sound' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
@@ -107,12 +108,16 @@
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
+  const JAPAN = window.WRAP_JAPAN;
   const sock = window.WRAP_LIVE;
   let mode = 'self'; // 'self', 'wait' or 'live'
   let now = { k: 'none' }; // where the show is
   let line = null, media = [], photos = [], finale = null, shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
   const asking = () => mode === 'live' && now.phase === 'ask';
   const showing = () => mode === 'live' && now.phase === 'show';
+  const onPair = () => mode === 'live' && now.k === 'live' && cards[now.i].type === 'pair';
+  const talking = () => onPair() && now.left <= T.TALK && pair.has(); // the chat is open
+  let wasTalking = false;
 
   function clockFrom(info, sent) {
     if (!info) return;
@@ -166,8 +171,8 @@
     }
     loading = false;
   }
-  // After the show there is a pair for a day, also for those who come in late.
-  const pairOpen = () => mode === 'live' || (now.k === 'end' && !!sock && Date.now() + offset < startAt + 24 * 3600e3);
+  // After the show, those who had a pair can still read what was said.
+  const pairOpen = () => mode === 'live' || (now.k === 'end' && pair.has() && Date.now() + offset < startAt + 24 * 3600e3);
   const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (c.type === 'start' && mode !== 'live') || (c.type === 'pair' && !pairOpen());
 
   let awake = null;
@@ -199,7 +204,7 @@
     } else if (mode !== 'self') {
       mode = 'self';
       if (now.k === 'end' && wasMode === 'live' && cards[pos].type === 'pair') {
-        // The show ends here, the talking goes on: leave the card as it is.
+        // The show ends here. Leave the card, so the last messages can be read.
         store.set('card', 'pair');
         store.set('done', true);
         const node = stage.lastElementChild;
@@ -209,6 +214,8 @@
       } else if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
       else { pos = 0; render('live'); }
     }
+    pair.at(!onPair() ? 'over' : now.left > T.TALK ? 'meet' : 'talk', T.TALK);
+    if (talking() !== wasTalking) chrome();
     midnight();
     keepAwake(mode === 'live' || (mode === 'wait' && now.left < 600000) || window.WRAP_NEWYEAR.near());
     showClock();
@@ -229,10 +236,11 @@
   // Time left to answer. Only shown while an answer is possible.
   function showClock() {
     const s = Math.ceil((now.left || 0) / 1000);
-    app.classList.toggle('asking', asking());
+    const timed = asking() || talking();
+    app.classList.toggle('asking', timed);
     clock.lastChild.textContent = s;
     clock.classList.toggle('soon', s <= 5);
-    const last = asking() && s <= 5 && s > 0 ? String(s) : '';
+    const last = timed && s <= 5 && s > 0 ? String(s) : '';
     if (final.textContent !== last) final.replaceChildren(last && el('b', null, last));
     const n = document.getElementById('left');
     if (!n) return;
@@ -272,7 +280,7 @@
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
   const resultsBtn = () => btn(u('toResults'), () => jump(cards.length - 1), 'ghost small');
-  const pairBtn = () => pairOpen() && pair.has() && btn(u('toPair') + (pair.unread ? ` (${pair.unread})` : ''), () => jump(cards.findIndex((c) => c.type === 'pair')));
+  const pairBtn = () => pairOpen() && pair.has() && btn(u('toPair'), () => jump(cards.findIndex((c) => c.type === 'pair')));
   function icon(k) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 200 200');
@@ -438,6 +446,36 @@
       });
       return [el('div', { class: 'body' + (r.total > 90 ? ' many' : '') }, h2(c.title), places, offlineNote()), nextBtn()];
     },
+    // Prefectures: a list to tap, then a map with a dot for every person.
+    map(c) {
+      const mine = answers[c.id];
+      const open = mode === 'live' ? asking() : mine === undefined && !seen.has(c.id);
+      const all = JAPAN.choices(c), k = JAPAN.PREFS.length;
+      if (open) {
+        const buttons = all.map((x, i) => el('button', {
+          class: i === mine ? 'yes' : mine !== undefined ? 'no' : null, disabled: mine !== undefined,
+          style: i < k ? `--c:var(--r${JAPAN.REGIONS.filter((r) => r <= i).length - 1})` : null,
+          onclick: () => { buttons.forEach((b, j) => { b.disabled = true; b.className = i === j ? 'yes' : 'no'; }); answer(c.id, i, buttons[i]); },
+        }, L(x)));
+        // The card's own places (the dorm, abroad) come first.
+        const list = el('div', { class: 'prefs ' + lang }, el('div', null, buttons.slice(k)), buttons.slice(0, k));
+        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), list, status(c))];
+      }
+      const counts = tally(c.id);
+      if (!counts) return [el('div', { class: 'body' }, h2(c.title), offlineNote()), nextBtn()];
+      const inJapan = counts.slice(0, k);
+      const { size, all: spots } = JAPAN.dots(inJapan);
+      const at = (x, y, w, h) => `left:${x / JAPAN.COLS * 100}%;top:${y / JAPAN.ROWS * 100}%;width:${w / JAPAN.COLS * 100}%;height:${h / JAPAN.ROWS * 100}%`;
+      const me = spots.findIndex((d) => d.p === mine);
+      const top = counts.map((n, i) => [n, i]).filter(([n, i]) => n && i < k).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 5);
+      const people = (n, i) => el('span', { class: i === mine ? 'mine' : null }, L(all[i]), el('b', null, u('people', { n })));
+      return [el('div', { class: 'body' }, h2(c.title),
+        el('div', { class: 'japan' },
+          JAPAN.PREFS.map((p, i) => el('i', { class: inJapan[i] ? 'on' : null, style: at(p.x + .05, p.y + .05, p.w - .1, p.h - .1) })),
+          spots.map((d, i) => el('i', { class: i === me ? 'dot me' : 'dot', style: at(d.x - size / 2, d.y - size / 2, size, size) + `;--i:${i}` })),
+          el('div', { class: 'sum' }, el('p', null, el('strong', null, inJapan.filter(Boolean).length), u('prefs')), counts.slice(k).map((n, i) => people(n, k + i)))),
+        el('div', { class: 'most' }, top.map(([n, i]) => people(n, i))), offlineNote()), nextBtn()];
+    },
     write(c) {
       const open = mode !== 'live' || asking();
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
@@ -574,7 +612,7 @@
   // 'stay' when it is the same card again. Times are in ms, by the shared clock.
   function tell(c, node, how) {
     const live = mode === 'live';
-    const phase = live ? now.phase : c.choices && answers[c.id] === undefined ? 'ask' : 'show';
+    const phase = live ? now.phase : (c.choices || c.type === 'map') && answers[c.id] === undefined ? 'ask' : 'show';
     const t = live ? Date.now() + offset - startAt : null;
     document.dispatchEvent(new CustomEvent('wrap:card', { detail: {
       node, how, mode, phase, type: c.type, id: c.id, mine: answers[c.id], hit: score(),
@@ -594,8 +632,10 @@
       return el('i', { class: run ? 'run' : i <= pos ? 'on' : '', style: run ? gone : null });
     }));
     app.dataset.mode = mode;
+    wasTalking = talking();
+    const drain = wasTalking ? `--d:${T.TALK}ms;--l:${startAt + now.to - T.TALK - Date.now() - offset}ms` : gone;
     clock.firstChild.textContent = u('remain');
-    clock.children[1].replaceChildren(asking() ? el('i', { style: gone }) : '');
+    clock.children[1].replaceChildren(asking() || wasTalking ? el('i', { style: drain }) : '');
     showClock();
     back.hidden = pos === 0 || mode === 'live';
     document.documentElement.lang = lang;
@@ -664,9 +704,8 @@
       drawing.start({ lang: () => lang, buildings: content.buildings });
       pair.start({
         lang: () => lang, buildings: content.buildings,
-        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
-        onNews() { if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
-        visible: () => cards[pos].type === 'pair' && !document.hidden,
+        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.type === 'map' ? L(JAPAN.choices(c)[v]) : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
+        onNews() { if (!stage.firstChild) return; chrome(); if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
       });
       line = T.build(cards, media, content.live.secs);
       tick();

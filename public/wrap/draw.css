@@ -2,9 +2,11 @@
 .drawbox [hidden], #fence[hidden] { display: none; }
 .t-draw .body { padding-bottom: 4px; }
 .t-draw .open { gap: 12px; }
-.padbox { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.pad { width: min(100%, 100vh - 390px); width: min(100%, 100dvh - 390px); min-width: 190px; aspect-ratio: 1; border-radius: 22px; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
-.undo { min-height: 44px; padding: 0 22px; border-radius: 22px; background: rgba(255, 255, 255, .2); font-weight: 800; font-size: 15px; }
+.padbox { position: relative; display: flex; justify-content: center; }
+.pad { width: min(100%, 100vh - 370px); width: min(100%, 100dvh - 370px); min-width: 190px; aspect-ratio: 1; border-radius: 22px; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+/* Beside the last line of the title. The part you can touch is bigger than it looks. */
+.undo { position: absolute; right: 0; bottom: calc(100% + 8px); min-height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(255, 255, 255, .2); font-weight: 800; font-size: 14px; }
+.undo::after { content: ''; position: absolute; inset: -5px -10px; }
 .undo:disabled { opacity: .4; }
 .t-draw .body:not(.open) { flex: 1 1 0; min-height: 0; }
 .t-draw .body:not(.open) .drawbox { flex: 1; min-height: 0; }
@@ -21,7 +23,7 @@
 /* Jumping the fence until midnight (fence.js). A strip first, then everything. */
 #fence { --h: 104px; --a: 74px; position: absolute; z-index: 3; top: calc(116px + env(safe-area-inset-top)); left: 0; right: 0; height: var(--h); overflow: hidden; pointer-events: none; background: #14783f linear-gradient(#0b1330 calc(100% - 20px), transparent 0); color: #fff; }
 .until.fence .card { padding-top: calc(232px + env(safe-area-inset-top)); }
-#fence .num, #fence .field, #fence .shut { display: none; }
+#fence .num, #fence .meadow, #fence .skipout { display: none; }
 .lane { position: absolute; inset: 0 0 12px; }
 .jumper { position: absolute; left: 0; bottom: 0; width: var(--a); animation: run 3s linear var(--l) both; }
 .jumper .hop { animation: hop 3s linear var(--l) both; }
@@ -43,15 +45,16 @@
 .counting .posts { bottom: 37%; width: 54px; height: 58px; margin-left: -27px; background: linear-gradient(transparent 13px, #c98b4b 0 22px, transparent 0 34px, #c98b4b 0 43px, transparent 0); }
 .counting .posts i { width: 9px; }
 .counting .jumper span { font-size: 14px; }
-.counting #fence .field { display: block; position: absolute; inset: 66% 10px 6px; }
-.field div { position: absolute; animation: dot .3s var(--ease) both; }
-.field svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
-.counting #fence .shut { display: block; position: absolute; top: calc(120px + env(safe-area-inset-top)); right: 14px; min-height: 40px; padding: 0 14px; border-radius: 20px; background: rgba(255, 255, 255, .2); font-weight: 700; font-size: 14px; }
+.counting .fast .jumper span { display: none; }
+.counting #fence .meadow { display: block; position: absolute; inset: 66% 10px 6px; }
+.meadow div { position: absolute; animation: dot .3s var(--ease) both; }
+.meadow svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
+.counting #fence .skipout { display: block; position: absolute; z-index: 200; bottom: 12px; right: 12px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(17, 17, 17, .72); font-weight: 700; font-size: 14px; }
 /* The keyboard is up: leave the room to whoever is writing. */
 .typing #fence { display: none; }
 .typing.until.fence .card { padding-top: calc(122px + env(safe-area-inset-top)); }
 @media (max-height: 640px) {
-  .pad { width: min(100%, 100vh - 340px); width: min(100%, 100dvh - 340px); }
-  .t-draw .open { gap: 8px; } .undo { min-height: 38px; }
+  .pad { width: min(100%, 100vh - 330px); width: min(100%, 100dvh - 330px); }
+  .t-draw .open { gap: 8px; }
   #fence { --h: 80px; --a: 54px; } .until.fence .card { padding-top: calc(206px + env(safe-area-inset-top)); }
 }
