@@ -26,8 +26,6 @@
     numWin: { ja: 'いま勝っている数字は「{w}」。', en: '{w} is winning right now.' },
     numNone: { ja: 'いまは、勝っている数字がありません。', en: 'No number is winning right now.' },
     numLater: { ja: 'あとから答える人で、まだ変わります。', en: 'It can still change as more people play.' },
-    youAre: { ja: 'あなたは', en: 'You are' },
-    typeShare: { ja: 'このタイプは、いま全体の{p}%', en: '{p}% of us are this type' },
     share: { ja: 'LINEで結果を送る', en: 'Share on LINE' },
     results: { ja: 'みんなの結果', en: 'Everyone’s results' },
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
@@ -37,9 +35,8 @@
     none: { ja: 'まだ回答なし', en: 'No answers yet' },
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
-    types: { ja: 'この寮にいるタイプ', en: 'Who lives here' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
-    shareText: { ja: 'H Village Wrap 2026\n私は「{type}」{e}\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nI’m “{type}” {e}\nQuiz score: {score}/{total}\n' },
+    shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
 
@@ -49,7 +46,7 @@
   };
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-  let content, cards, pos = 0, totals = null, online = true, poll = null, picks = [];
+  let content, cards, pos = 0, totals = null, online = true, poll = null;
   let id = store.get('id');
   if (!id) store.set('id', id = newId());
   const answers = store.get('answers') || {};
@@ -68,6 +65,13 @@
   const quizzes = () => cards.filter((c) => c.type === 'quiz');
   const score = () => quizzes().filter((c) => answers[c.id] === c.answer).length;
   const card = (cid) => cards.find((c) => c.id === cid);
+
+  // Where this phone left off. 'pos' is from the first version, which had two
+  // more cards (numbers 6 and 12), so shift it to the same place in this one.
+  function savedPos() {
+    const old = store.get('pos') || 0;
+    return Math.min(store.get('at') ?? old - (old > 6) - (old > 12), cards.length - 1);
+  }
 
   async function sync() {
     const has = Object.keys(answers).length > 0;
@@ -158,7 +162,7 @@
   // ---------- cards ----------
   const draw = {
     cover() {
-      const saved = store.get('pos') || 0;
+      const saved = savedPos();
       const finished = store.get('done');
       const n = totals ? totals.people : 0;
       return [
@@ -200,9 +204,8 @@
       if (r.open) {
         body.append(...[
           kicker(c.kicker),
-          c.quote && el('div', { class: 'quote' }, L(c.quote)),
           c.words && el('div', { class: 'words' }, c.words.map((w, i) => rise(el('span', null, L(w)), i * 3))),
-          !c.quote && c.icons && el('div', { class: 'icons' + (c.icons.length === 1 ? ' one big' : '') }, c.icons.map((k, i) => { const s = icon(k); return rise(s, i); })),
+          c.icons && el('div', { class: 'icons' + (c.icons.length === 1 ? ' one big' : '') }, c.icons.map((k, i) => { const s = icon(k); return rise(s, i); })),
           h2(c.title), r.list].filter(Boolean));
         return [body];
       }
@@ -212,7 +215,6 @@
           r.counts && el('p', { class: 'count' }, u('rate', { p: pct(r.counts[c.answer], r.total) }) + (lang === 'ja' ? '・' : ' · ') + u('answered', { n: r.total }))),
         r.list,
         c.chart && chart(c.chart, 22),
-        c.timeline && el('div', { class: 'tl' }, c.timeline.flatMap(([time, x]) => [el('b', null, time), el('span', null, L(x))])),
         note(c.explain), offlineNote()].filter(Boolean);
       body.classList.add('reveal');
       body.append(...parts);
@@ -246,25 +248,6 @@
         !r.open && r.counts && el('p', { class: 'count' }, u('answered', { n: r.total })),
         !r.open && note(c.explain), !r.open && offlineNote()), !r.open && nextBtn()];
     },
-    typetest(c) {
-      const mine = answers[c.id];
-      if (mine === undefined) {
-        const [q, ...two] = c.questions[picks.length];
-        return [el('div', { class: 'body' }, el('p', { class: 'kicker' }, `${L(c.kicker)}  ${picks.length + 1}/${c.questions.length}`), h2(q),
-          el('div', { class: 'opts' }, two.map((x, i) => el('button', { class: 'opt', style: 'min-height:78px', onclick: () => {
-            picks.push(i);
-            if (picks.length < c.questions.length) return render('step');
-            const v = picks[0] * 4 + picks[1] * 2 + picks[2];
-            picks = [];
-            answer(c.id, v);
-          } }, el('b', { style: `background:${COLORS[i]}` }, 'AB'[i]), el('span', null, L(x))))))];
-      }
-      const ty = content.types[mine];
-      const a = tally(c.id);
-      return [el('div', { class: 'body' }, el('p', { class: 'kicker' }, u('youAre')),
-        rise(el('div', { class: 'emoji' }, ty.e), 1), rise(el('h2', { style: 'font-size:clamp(32px,9.4vw,44px)' }, L(ty)), 3), rise(el('p', { class: 'note', style: 'font-size:18px;opacity:1' }, L(ty.d)), 5),
-        a && rise(el('p', { class: 'count' }, u('typeShare', { p: pct(a[mine], sum(a)) })), 7), offlineNote()), nextBtn()];
-    },
     farewell(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(h2(x), i)))), nextBtn()];
     },
@@ -273,15 +256,13 @@
         btn(u('toResults'), () => go(1))];
     },
     results() {
-      const ty = content.types[answers.type];
       const qs = quizzes();
-      const shareText = u('shareText', { type: ty ? L(ty) : '', e: ty ? ty.e : '', total: qs.length, score: score() }) + location.origin + '/';
+      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/';
       const body = el('div', { class: 'body res' });
       body.append(el('section', null,
         el('h3', null, u('score')),
         el('div', { class: 'score' }, score(), el('small', null, ' / ' + qs.length)),
-        ty && el('p', { style: 'font-weight:800;font-size:19px' }, `${ty.e} ${L(ty)}`),
-        ty && el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
+        el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
 
@@ -306,9 +287,6 @@
         return el('div', { class: 'stack', style: 'gap:5px' }, el('p', { style: 'font-size:14px' }, L(c.title).replace(/\n/g, lang === 'ja' ? '' : ' ')), row(L(c.choices[c.answer]), p, p + '%', false, '#14783f'));
       })));
 
-      const tc = tally('type');
-      body.append(section(UI.types, content.types.map((x, i) => [x, tc[i], i === answers.type]).sort((a, b) => b[1] - a[1])
-        .map(([x, v, me]) => row(`${x.e} ${L(x)}`, pct(v, sum(tc)), u('people', { n: v }), me, '#8b1f51'))));
       body.append(btn(u('again'), () => jump(0), 'ghost'));
       return [body];
     },
@@ -353,14 +331,13 @@
   function jump(to) {
     const dir = to >= pos ? 'fwd' : 'back';
     pos = Math.max(0, Math.min(cards.length - 1, to));
-    picks = [];
-    if (pos > 0) store.set('pos', pos);
+    if (pos > 0) store.set('at', pos);
     render(dir);
     if (cards[pos].type === 'results') sync().then(() => { if (cards[pos].type === 'results') render('live'); });
   }
   const go = (d) => jump(pos + d);
 
-  back.addEventListener('click', () => { if (picks.length) { picks.pop(); render('back'); } else go(-1); });
+  back.addEventListener('click', () => go(-1));
   function setLang(k) { lang = k; store.set('lang', k); render('live'); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 

@@ -11,7 +11,6 @@ function questionsOf(content) {
     if (!c.id) continue;
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
-    else if (c.type === 'typetest') qs[c.id] = { min: 0, max: content.types.length - 1 };
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };
   }
   return qs;
