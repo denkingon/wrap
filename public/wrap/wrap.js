@@ -316,6 +316,7 @@
       const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
         list.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('no', x !== b); });
         answer(c.id, i, b);
+        if (ch.write && asking()) writing.focus(c.id);
       } },
       counts && el('i', { class: 'fill', style: `--p:${pct(counts[i], total)}%` }),
       el('b', { style: `background:${COLORS[i]}` }, 'ABCDE'[i]),
@@ -407,10 +408,13 @@
       body.append(...parts);
       return [body, nextBtn()];
     },
-    // A poll: afterwards everyone is a dot in the colour of their building.
+    // A poll: afterwards everyone is a dot in the colour of their building. Who
+    // picks a choice with "write" can say it in their own words.
     poll(c) {
       const r = choiceList(c);
-      if (r.open) return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), r.list, status(c))];
+      const own = c.choices.findIndex((x) => x.write);
+      const mine = own >= 0 && r.mine === own;
+      if (r.open) return [el('div', { class: 'body' + (mine ? ' own' : '') }, kicker(c.kicker), h2(c.title), r.list, mine && writing.box(c.id, true), status(c))];
       const by = online && totals?.by?.[c.id];
       let k = 0;
       const places = by && c.choices.map((ch, i) => {
@@ -421,7 +425,8 @@
           if (you) me = false;
           return el('i', { class: you ? 'me' : null, style: `--c:${content.buildings[b].color};--i:${k++}` });
         }));
-        return el('div', { class: 'place' + (n ? '' : ' empty') }, el('p', null, el('span', null, L(ch)), el('b', null, u('people', { n }))), n > 0 && el('div', { class: 'spots' }, dots));
+        return el('div', { class: 'place' + (n ? '' : ' empty') }, el('p', null, el('span', null, L(ch)), el('b', null, u('people', { n }))), n > 0 && el('div', { class: 'spots' }, dots),
+          i === own && writing.box(c.id, mine && mode !== 'live'));
       });
       return [el('div', { class: 'body' + (r.total > 90 ? ' many' : '') }, h2(c.title), places, offlineNote()), nextBtn()];
     },

@@ -1,5 +1,6 @@
 'use strict';
-// Questions people answer by writing (cards of type "write"). Everyone taps as
+// Questions people answer by writing: cards of type "write", and polls with a
+// choice that has "write": true, for those who pick it. Everyone taps as
 // many ideas as they like and can write their own, which then shows up on every
 // phone for others to tap. Kept per phone under its public number (src/crowd.js).
 //
@@ -41,7 +42,7 @@ class Question {
 class Writes {
   constructor({ room, store, cards, every = 800, maxPeople = 3000 }) {
     Object.assign(this, { room, store, every, maxPeople });
-    this.qs = new Map(cards.filter((c) => c.type === 'write').map((c) => [c.id, new Question(c.ideas)]));
+    this.qs = new Map(cards.filter((c) => c.type === 'write' || c.choices?.some((x) => x.write)).map((c) => [c.id, new Question(c.ideas)]));
     this.news = new Set(); // questions to send out
     this.timer = null;
     room.on('write', (conn, id, texts) => this.set(conn, id, texts));

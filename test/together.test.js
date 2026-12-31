@@ -53,10 +53,13 @@ test('what one phone writes shows up on the others, spellings count together, an
     assert.ok(r.find((q) => q.id === 'wish').list.find((w) => w.key === 'からおけ').hidden);
     await nap(1000);
     assert.ok(!new Map(a.got.writes[0].wish).has('カラオケ'));
+    b.send('write', 'best', ['夜行バス']); // a poll with a choice to write
+    await nap(900);
+    assert.deepEqual(a.got.writes[0].best, [['夜行バス', 1]]);
     a.send('write', 'nothing', ['x']);
     a.send('write', '__proto__', ['x']);
     await nap(50);
-  });
+  }, [...content.cards, { type: 'poll', id: 'best', choices: [{ ja: 'a' }, { ja: 'b', write: true }] }]);
 });
 
 test('matching is random, in twos, with three at the end if someone is left over', () => {

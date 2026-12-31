@@ -276,6 +276,11 @@ header.dark #watching::before { background: #14783f; }
 .spots i { width: var(--d); height: var(--d); border-radius: 50%; background: var(--c); animation: dot .3s ease-out both; animation-delay: calc(min(var(--i), 150) * 7ms); }
 .spots .me { box-shadow: 0 0 0 2px #111, 0 0 0 4px #fff; }
 
+.own .opt.no { display: none; }
+.place .wall { gap: 6px; }
+.place .wall span { padding: 5px 11px; border-radius: 11px; font-size: calc(14px + 4px * var(--k)); }
+.place .wall:empty { display: none; }
+
 /* A line to write in, and what everyone wrote. */
 .line-in { display: flex; gap: 8px; }
 .line-in input { font: inherit; font-size: 17px; font-weight: 700; flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 0; border-radius: 25px; background: #fff; color: #111; }
