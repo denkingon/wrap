@@ -14,7 +14,7 @@
     newOne: { ja: 'まだの問題に答える', en: 'Answer the one you missed' },
     toResults: { ja: 'みんなの結果を見る', en: 'See everyone’s results' },
     next: { ja: 'つぎへ', en: 'Next' },
-    cover: { ja: '寮の1年を、2分で。\n答えると、みんなの結果が見えます。', en: 'Our year in two minutes.\nAnswer to see how everyone else did.' },
+    cover: { ja: '答えると、みんなの結果が見えます。', en: 'Answer to see how everyone else did.' },
     joined: { ja: 'いま{n}人が参加', en: '{n} people so far' },
     answered: { ja: '{n}人が回答', en: '{n} answers so far' },
     right: { ja: '正解！', en: 'Correct!' },
