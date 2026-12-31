@@ -11,6 +11,16 @@ const QRCode = require('qrcode');
 const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
 const { Wrap } = require('./wrap');
+const { Room, addStamps } = require('./room');
+const { Crowd } = require('./crowd');
+const { Made } = require('./made');
+const { Writes } = require('./writes');
+const { Words } = require('./words');
+const { Draws } = require('./draws');
+const { Shouts } = require('./shouts');
+const { Pairs } = require('./pairs');
+const { ShowClock } = require('./show-clock');
+const { Media, ranged, MAX_BYTES } = require('./media');
 const wrapContent = require('../public/wrap/content.json');
 
 const ROOT = path.join(__dirname, '..');
@@ -55,12 +65,49 @@ function createServer(opts = {}) {
   }
 
   // Votes are kept in memory here; the Cloudflare version stores them.
-  const wrap = new Wrap(wrapContent);
-  app.get('/api/wrap', (req, res) => res.json(wrap.results()));
+  const wrap = new Wrap(opts.wrapContent || wrapContent);
+  const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const room = new Room(() => wrapWss.clients);
+  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {} });
+  const kept = new Map();
+  const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
+  const media = new Media(store);
+  const made = new Made({ room, store });
+  addStamps(room, undefined, made);
+  // There is no translator here, unless a test brings one.
+  const words = new Words({
+    store, cards: (opts.wrapContent || wrapContent).cards, run: opts.translate,
+    changed: (id, texts) => { if (id === 'pair') pairs.translated(texts); else { writes.translated(id); shouts.translated(id, texts); } },
+  });
+  const writes = new Writes({ room, store, words, cards: (opts.wrapContent || wrapContent).cards });
+  const draws = new Draws({ room, store });
+  const shouts = new Shouts({ room, store, words, cards: wrapContent.cards });
+  const pairs = new Pairs({
+    room, crowd, store, words, open: () => (opts.wrapContent || wrapContent).live.match !== false && clock.over(), startAt: () => clock.startAt,
+  });
+  const clock = new ShowClock({
+    content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => wrap.results(),
+    trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
+    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), pairs.clear()]); },
+  });
+  app.get('/api/wrap/media/:id', async (req, res) => {
+    const f = await media.read(req.params.id);
+    if (!f) return res.status(404).end();
+    const r = ranged(f.bytes, f.type, req.headers.range);
+    res.status(r.status).set(r.headers).end(r.body && Buffer.from(r.body));
+  });
+  app.all(['/api/wrap/show', '/api/wrap/crowd', '/api/wrap/made', '/api/wrap/writes', '/api/wrap/draws', '/api/wrap/shouts', '/api/wrap/pairs', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
+    const bytes = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : null;
+    const [status, json] = await clock.admin(req.method, req.path, req.get('x-key'), new URLSearchParams(req.query), bytes);
+    res.status(status).json(json);
+  });
+  app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), live: clock.info() }));
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
+    if (clock.stale(req.body?.run)) return res.json({ ...clock.totals(), live: clock.info() });
     const r = wrap.merge(req.body?.id, req.body?.answers);
     if (!r.ok) return res.status(400).json({ error: r.error });
-    res.json({ ...wrap.results(), mine: r.answers });
+    if (r.changed) clock.changed();
+    res.json({ ...clock.totals(), live: clock.info(), mine: r.answers });
   });
 
   app.get('/api/join-info', async (req, res) => {
@@ -83,12 +130,24 @@ function createServer(opts = {}) {
     reloadShow: () => loadShowFile(showFile),
     onPublicUrl: (u) => { publicUrl = u; },
   });
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   wss.on('connection', (ws) => {
     const h = hub.connect(ws);
     ws.on('message', (data) => h.message(data.toString()));
     ws.on('close', () => h.close());
     ws.on('error', () => {});
+  });
+  wrapWss.on('connection', (ws) => {
+    room.open(ws);
+    ws.on('message', (data) => room.message(ws, data.toString()));
+    ws.on('close', () => room.close(ws));
+    ws.on('error', () => {});
+  });
+  const sockets = { '/ws': wss, '/api/wrap/ws': wrapWss };
+  server.on('upgrade', (req, socket, head) => {
+    const target = sockets[req.url.split('?')[0]];
+    if (!target) return socket.destroy();
+    target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
   });
   const timer = setInterval(() => hub.tick(), 250);
 
@@ -98,12 +157,18 @@ function createServer(opts = {}) {
   function close() {
     clearInterval(timer);
     hub.stop();
-    for (const ws of wss.clients) ws.terminate();
-    wss.close();
+    clock.stop();
+    crowd.stop();
+    made.stop();
+    writes.stop();
+    draws.stop();
+    shouts.stop();
+    pairs.stop();
+    for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, crowd, made, words, writes, draws, shouts, pairs, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {

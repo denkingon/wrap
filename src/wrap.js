@@ -2,14 +2,17 @@
 // Self-paced Wrap: keeps each device's answers and turns them into totals.
 // Shared by the Cloudflare Worker and the local Node server.
 
+const { CELLS, PLACE } = require('../public/wrap/map.js');
+
 const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 
 // What values each question accepts, read from the same file the page uses.
 function questionsOf(content) {
   const qs = {};
   for (const c of content.cards) {
-    if (!c.id) continue;
+    if (!c.id || c.type === 'write' || c.type === 'draw') continue; // kept in src/writes.js and src/draws.js
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
+    else if (c.type === 'map') qs[c.id] = { min: 0, max: PLACE + c.places.length - 1, map: true };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };
   }
@@ -30,6 +33,7 @@ class Wrap {
   }
 
   // The first answer to a question counts; sending it again changes nothing.
+  // Only on the map can people move, as a finger easily misses.
   // Returns { ok, changed, answers }.
   merge(id, answers) {
     if (typeof id !== 'string' || !ID_RE.test(id)) return { ok: false, error: 'bad id' };
@@ -38,9 +42,9 @@ class Wrap {
     const mine = { ...(old || {}) };
     let changed = false;
     for (const [q, spec] of Object.entries(this.qs)) {
-      if (!Object.hasOwn(answers, q) || Object.hasOwn(mine, q)) continue;
       const v = answers[q];
-      if (!Number.isInteger(v) || v < spec.min || v > spec.max) continue;
+      if (!Object.hasOwn(answers, q) || mine[q] === v || (Object.hasOwn(mine, q) && !spec.map)) continue;
+      if (!Number.isInteger(v) || v < spec.min || v > spec.max || (spec.map && v >= CELLS.length && v < PLACE)) continue;
       mine[q] = v;
       changed = true;
     }
@@ -53,19 +57,28 @@ class Wrap {
 
   results() {
     const q = {};
-    for (const [id, s] of Object.entries(this.qs)) q[id] = new Array(s.max - s.min + 1).fill(0);
+    for (const [id, s] of Object.entries(this.qs)) q[id] = new Array(s.map ? 1 : s.max - s.min + 1).fill(0);
     const buildings = this.content.buildings.map((b) => ({ id: b.id, people: 0, answered: 0, correct: 0 }));
+    // Polls also by building: by[question][choice][building]. On the map only the
+    // dots that someone is on, and q[question] is just how many answered.
+    const by = {};
+    for (const c of this.content.cards) {
+      if (c.type === 'poll') by[c.id] = c.choices.map(() => buildings.map(() => 0));
+      if (c.type === 'map') by[c.id] = {};
+    }
     for (const a of this.people.values()) {
       const b = buildings[a[this.buildingQ]];
       if (b) b.people++;
       for (const [id, v] of Object.entries(a)) {
         const s = this.qs[id];
         if (!s) continue;
-        q[id][v - s.min]++;
+        q[id][s.map ? 0 : v - s.min]++;
+        if (b && s.map) (by[id][v] ||= buildings.map(() => 0))[a[this.buildingQ]]++;
+        else if (b && by[id]) by[id][v][a[this.buildingQ]]++;
         if (b && s.answer !== undefined) { b.answered++; if (v === s.answer) b.correct++; }
       }
     }
-    return { people: this.people.size, q, buildings };
+    return { people: this.people.size, q, by, buildings };
   }
 }
 

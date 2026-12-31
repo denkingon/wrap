@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Wrapの運営</title>
+  <link rel="stylesheet" href="/wrap/wrap.css">
+  <style>
+    html, body { height: auto; }
+    main { max-width: 480px; margin: 0 auto; padding: 24px 20px 60px; display: flex; flex-direction: column; gap: 34px; }
+    section { display: flex; flex-direction: column; gap: 12px; }
+    h1 { font-size: 30px; } h2 { font-size: 22px; }
+    .when { font: 900 40px/1.1 var(--head); font-variant-numeric: tabular-nums; }
+    input { font: inherit; font-size: 17px; width: 100%; min-height: 52px; padding: 10px 14px; border: 0; border-radius: 14px; background: #fff; color: #111; }
+    input[type=file] { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; padding: 0; }
+    label.go { display: grid; place-items: center; cursor: pointer; }
+    input[type=file]:focus-visible + label { outline: 3px solid #fff; outline-offset: 3px; }
+    .item { display: flex; align-items: center; gap: 12px; }
+    .item img, .item video { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; background: #333; flex: none; }
+    .item span { flex: 1; overflow-wrap: anywhere; }
+    .item button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: rgba(255,255,255,.16); font-weight: 700; }
+    .draws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .draws svg { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #fff; }
+    .draws .gone svg { opacity: .3; }
+    .draws button { width: 100%; min-height: 44px; font-weight: 700; }
+    #msg { min-height: 1.6em; font-weight: 700; color: #ffd23f; position: sticky; top: 0; background: #111; padding: 6px 0; z-index: 2; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Wrapの運営</h1>
+  <p id="msg" role="status"></p>
+  <section>
+    <h2>開始時刻</h2>
+    <div class="when" id="when">…</div>
+    <p class="note" id="state"></p>
+    <button class="go" id="plus">開始を5分おくらせる</button>
+    <input type="datetime-local" id="at" aria-label="開始時刻">
+    <button class="go ghost" id="set">この時刻にする</button>
+    <button class="go ghost" id="now">10秒後に始める</button>
+    <button class="go ghost" id="planned">もとの予定に戻す</button>
+  </section>
+  <section>
+    <h2>写真と動画</h2>
+    <p class="note">ここにある順で流れます。動画は音なしで、最初の10秒まで流れます。ひとことは、いっしょに選んだ全部に付きます。1本12MBまで。始まったあとは変えられません。</p>
+    <input id="cap" placeholder="ひとこと（なくてもOK）" maxlength="60" aria-label="ひとこと">
+    <input type="file" id="file" accept="image/*,video/*" multiple>
+    <label class="go" for="file">写真・動画を選んで追加</label>
+    <div class="stack" id="list"></div>
+  </section>
+  <section>
+    <h2>フィナーレの動画</h2>
+    <p class="note">最後に、音つきで流れます。1本だけ、20秒以内、12MBまで。新しく入れると前の動画と入れ替わります。</p>
+    <input type="file" id="finfile" accept="video/mp4,video/quicktime">
+    <label class="go" for="finfile">フィナーレの動画を選ぶ</label>
+    <div class="stack" id="fin"></div>
+  </section>
+  <section>
+    <h2>名前</h2>
+    <p class="note">いま開いている人のニックネームです。消すと全員の画面から消え、そのスマホからは名前を付けられなくなります。</p>
+    <button class="go ghost" id="names">名前を全部かくす</button>
+    <div class="stack" id="people"></div>
+  </section>
+  <section>
+    <h2>みんなが作ったスタンプ</h2>
+    <p class="note">消すと全員の画面から消え、同じ文字ではもう作れなくなります。</p>
+    <button class="go ghost" id="madeoff">スタンプ作りを止める</button>
+    <div class="stack" id="made"></div>
+  </section>
+  <section>
+    <h2>虫のクイズのチャット</h2>
+    <p class="note">消すと、同じ言葉が全員の画面から消え、もう送れなくなります。</p>
+    <div class="stack" id="shouts"></div>
+  </section>
+  <section>
+    <h2>みんなが描いたヒツジ</h2>
+    <p class="note">消すと、全員の画面から消えます。0時前の柵の場面にも出ません。</p>
+    <div class="draws" id="draws"></div>
+  </section>
+  <section>
+    <h2>みんなが書いた言葉</h2>
+    <p class="note">消すと、全員の画面と結果から消えます。</p>
+    <div class="stack" id="writes"></div>
+  </section>
+  <section>
+    <h2>ランダムマッチのテキスト</h2>
+    <p class="note" id="pstate"></p>
+    <button class="go ghost" id="pairs">全部止める</button>
+  </section>
+</main>
+<script src="/wrap/strokes.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const key = decodeURIComponent(location.hash.slice(1));
+  const say = (t) => { $('msg').textContent = t; };
+  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '20秒以内の動画にしてください。' };
+  let info = null, skew = 0;
+  async function api(method, path, body) {
+    let r, j;
+    try { r = await fetch('/api/wrap/' + path, { method, headers: { 'x-key': key }, body }); j = await r.json(); } catch { throw new Error('つながりませんでした。もう一度押してください。'); }
+    if (!r.ok) throw new Error(ERR[j.error] || 'うまくいきませんでした。');
+    return j;
+  }
+  const show = async (o, done) => { try { info = await api('POST', 'show', JSON.stringify(o)); skew = info.now - Date.now(); draw(); if (done) say(done); } catch (e) { say(e.message); } };
+  const two = (n) => String(n).padStart(2, '0');
+  const local = (t) => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const hm = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${two(d.getMinutes())}`; };
+  function draw() {
+    $('when').textContent = info.startAt ? hm(info.startAt) : '未定';
+    if (info.startAt && document.activeElement !== $('at')) $('at').value = local(info.startAt);
+    clock();
+    const rows = (list) => list.map((x) => {
+      const row = document.createElement('div'); row.className = 'item';
+      const pic = document.createElement(x.type === 'video/mp4' ? 'video' : 'img');
+      pic.src = '/api/wrap/media/' + x.id + (x.type === 'video/mp4' ? '#t=0.1' : ''); pic.muted = true; pic.playsInline = true; pic.preload = 'metadata';
+      const t = document.createElement('span'); t.textContent = x.caption || (x.type === 'video/mp4' ? '動画' : '写真');
+      const b = document.createElement('button'); b.textContent = '消す';
+      twice(b, async () => { try { await api('DELETE', 'media/' + x.id); await show({ action: 'check' }, '消しました。'); } catch (e) { say(e.message); } });
+      row.append(pic, t, b); return row;
+    });
+    $('list').replaceChildren(...rows(info.media.filter((x) => !x.finale)));
+    $('fin').replaceChildren(...rows(info.media.filter((x) => x.finale)));
+  }
+  function clock() {
+    if (!info) return;
+    const s = Math.round((info.startAt - Date.now() - skew) / 1000);
+    $('state').textContent = (s > 0 ? `あと${s >= 3600 ? Math.floor(s / 3600) + '時間' : ''}${Math.floor(s / 60) % 60}分${s % 60}秒` : '開始時刻を過ぎています') + `・いま開いているスマホ ${info.here}台`;
+  }
+  // Two taps for anything that everyone would notice.
+  function twice(b, fn) {
+    const label = b.textContent; let t = null;
+    b.addEventListener('click', () => {
+      if (t) { clearTimeout(t); t = null; b.textContent = label; return fn(); }
+      b.textContent = 'もう一度押すと実行します';
+      t = setTimeout(() => { t = null; b.textContent = label; }, 3500);
+    });
+  }
+  twice($('plus'), () => show({ action: 'at', at: Math.max(info.startAt, Date.now() + skew) + 300000 }, '5分おくらせました。'));
+  twice($('set'), () => { const t = new Date($('at').value).getTime(); if (t) show({ action: 'at', at: t }, '開始時刻を変えました。'); });
+  twice($('now'), () => show({ action: 'now' }, 'まもなく始まります。'));
+  twice($('planned'), () => show({ action: 'planned' }, 'もとの予定に戻しました。'));
+
+  const COLORS = ['#ff4a3d', '#1fae5f', '#7a5cff', '#ffb800', '#8a8f98'];
+  let crowd = null;
+  async function names(o, done) {
+    try {
+      const was = JSON.stringify(crowd);
+      crowd = await api('POST', 'crowd', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(crowd) === was) return;
+      $('names').textContent = crowd.off ? '名前をまた出す' : '名前を全部かくす';
+      $('people').replaceChildren(...crowd.people.map(([p, b, name]) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const c = document.createElement('i'); c.style.cssText = `width:18px;height:18px;border-radius:50%;flex:none;background:${COLORS[b]}`;
+        const t = document.createElement('span'); t.textContent = name;
+        const x = document.createElement('button'); x.textContent = '消す';
+        twice(x, () => names({ action: 'remove', p }, '名前を消しました。'));
+        row.append(c, t, x); return row;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('names').addEventListener('click', () => names({ action: 'names', on: !!crowd?.off }, crowd?.off ? '名前を出しました。' : '名前をかくしました。'));
+  names({ action: 'list' });
+  setInterval(() => { if (!document.hidden) names({ action: 'list' }); }, 5000);
+
+  let writes = '', titles = {}, chat = null;
+  fetch('/wrap/content.json').then((r) => r.json()).then((c) => { for (const x of c.cards) if (x.id) titles[x.id] = x.title.ja; if (c.live.match === false) $('pairs').parentNode.style.display = 'none'; }).catch(() => {});
+  async function words(o, done) {
+    try {
+      const all = await api('POST', 'writes', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(all) === writes) return;
+      writes = JSON.stringify(all);
+      $('writes').replaceChildren(...all.flatMap((q) => [Object.assign(document.createElement('h3'), { textContent: `${titles[q.id] || q.id}（${q.people}人）` }), ...q.list.map((w) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const t = document.createElement('span'); t.textContent = `${w.text}（${w.n}人）`; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = w.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => words({ action: w.hidden ? 'show' : 'hide', id: q.id, key: w.key }, w.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      })]));
+    } catch (e) { if (done) say(e.message); }
+  }
+  let made = null;
+  async function stamps(o, done) {
+    try {
+      const was = JSON.stringify(made);
+      made = await api('POST', 'made', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(made) === was) return;
+      $('madeoff').textContent = made.off ? 'スタンプ作りを再開する' : 'スタンプ作りを止める';
+      $('made').replaceChildren(...made.list.map((s) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const who = crowd?.people.find((x) => x[0] === s.p)?.[2];
+        const t = document.createElement('span'); t.textContent = s.text + (who ? `（${who}）` : ''); if (s.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = s.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => stamps({ action: s.hidden ? 'show' : 'hide', id: s.id }, s.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('madeoff').addEventListener('click', () => stamps({ action: made?.off ? 'on' : 'off' }, made?.off ? 'スタンプ作りを再開しました。' : 'スタンプ作りを止めました。作ったスタンプも出なくなります。'));
+  async function pairs(o, done) {
+    try {
+      chat = await api('POST', 'pairs', JSON.stringify(o));
+      if (done) say(done);
+      $('pstate').textContent = `${chat.pairs}組できて、${chat.texts}通が送られました。中身はここでも見られません。止めると、届いたテキストも画面から消えます。`;
+      $('pairs').textContent = chat.off ? '再開する' : '全部止める';
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'テキストを再開しました。' : 'テキストを止めました。'));
+  let drawn = '';
+  async function draws(o, done) {
+    try {
+      const all = await api('POST', 'draws', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(all) === drawn) return;
+      drawn = JSON.stringify(all);
+      $('draws').replaceChildren(...all.reverse().map((x) => {
+        const box = document.createElement('div'); if (x.hidden) box.className = 'gone';
+        const b = document.createElement('button'); b.textContent = x.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => draws({ action: x.hidden ? 'show' : 'hide', p: x.p }, x.hidden ? '戻しました。' : '消しました。'));
+        box.append(WRAP_STROKES.svg(x.s), b); return box;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  let shouted = '';
+  async function shouts(o, done) {
+    try {
+      const all = await api('POST', 'shouts', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(all) === shouted) return;
+      shouted = JSON.stringify(all);
+      $('shouts').replaceChildren(...all.flatMap((q) => q.list.map((w) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const t = document.createElement('span'); t.textContent = w.n > 1 ? `${w.text}（${w.n}回）` : w.text; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = w.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => shouts({ action: w.hidden ? 'show' : 'hide', id: q.id, key: w.key }, w.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      })));
+    } catch (e) { if (done) say(e.message); }
+  }
+  const both = () => { shouts({ action: 'list' }); draws({ action: 'list' }); stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
+  setTimeout(both, 300);
+  setInterval(() => { if (!document.hidden) both(); }, 5000);
+
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1, 1440 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const length = (file, unknown = 6) => new Promise((r) => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    v.onloadedmetadata = () => r(v.duration); v.onerror = () => r(unknown); setTimeout(() => r(unknown), 5000);
+    v.src = URL.createObjectURL(file);
+  });
+  $('file').addEventListener('change', async () => {
+    const files = [...$('file').files]; const caption = $('cap').value; const bad = [];
+    for (const [i, f] of files.entries()) {
+      say(`送っています… ${i + 1}/${files.length}`);
+      try {
+        const video = f.type.startsWith('video/');
+        if (video && f.size > 12 * 1024 * 1024) throw new Error(ERR['too big']);
+        const q = new URLSearchParams({ caption, secs: video ? await length(f) : 5 });
+        await api('POST', 'media?' + q, video ? f : await shrink(f));
+      } catch (e) { bad.push(`${f.name}: ${e.message || 'この形式は使えません。'}`); }
+    }
+    $('file').value = ''; $('cap').value = '';
+    await show({ action: 'check' });
+    say(bad.length ? bad.join(' / ') : '追加しました。');
+  });
+  $('finfile').addEventListener('change', async () => {
+    const f = $('finfile').files[0];
+    if (!f) return;
+    say('送っています…');
+    let done = 'フィナーレの動画を入れました。';
+    try {
+      if (f.size > 12 * 1024 * 1024) throw new Error(ERR['too big']);
+      await api('POST', 'media?' + new URLSearchParams({ finale: 1, secs: await length(f, 99) }), f);
+    } catch (e) { done = e.message; }
+    $('finfile').value = '';
+    await show({ action: 'check' });
+    say(done);
+  });
+  setInterval(clock, 1000);
+  setInterval(() => { if (!document.hidden) api('POST', 'show', '{"action":"check"}').then((x) => { const same = JSON.stringify(x.media) === JSON.stringify(info?.media) && x.startAt === info?.startAt; info = x; skew = x.now - Date.now(); same ? clock() : draw(); }).catch(() => {}); }, 10000);
+  show({ action: 'check' });
+})();
+</script>
+</body>
+</html>

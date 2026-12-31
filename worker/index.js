@@ -5,18 +5,74 @@ import QRCode from 'qrcode';
 import gameMod from '../src/game.js';
 import hubMod from '../src/hub.js';
 import wrapMod from '../src/wrap.js';
+import roomMod from '../src/room.js';
+import crowdMod from '../src/crowd.js';
+import madeMod from '../src/made.js';
+import writesMod from '../src/writes.js';
+import wordsMod from '../src/words.js';
+import drawsMod from '../src/draws.js';
+import shoutsMod from '../src/shouts.js';
+import pairsMod from '../src/pairs.js';
+import clockMod from '../src/show-clock.js';
+import mediaMod from '../src/media.js';
 import show from '../content/show.json';
 import wrapContent from '../public/wrap/content.json';
 
 const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
+const { Room, addStamps, PING, PONG } = roomMod;
+const { Crowd } = crowdMod;
+const { Made, PREFIX: MADE_PREFIX, OFF: MADE_OFF } = madeMod;
+const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
+const { Words, PREFIX: WORDS_PREFIX, USED: WORDS_USED } = wordsMod;
+const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
+const { Shouts, PREFIX: SHOUTS_PREFIX } = shoutsMod;
+const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
+const { ShowClock } = clockMod;
+const { Media, ranged, MAX_BYTES } = mediaMod;
 
 const SNAPSHOT_KEY = 'snapshot';
 const PUBLIC_URL_KEY = 'publicUrl';
 const PERSON_PREFIX = 'wrap:';
+const START_KEY = 'startAt';
+const CROWD_KEY = 'crowd';
+const RUN_KEY = 'trialRun';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
-const WRAP_ROOM = 'wrap-2026';
+const WRAP_ROOM = 'wrap-2026-live';
+const WRAP_WS = '/api/wrap/ws';
+const MEDIA_PATH = '/api/wrap/media/';
+
+// Everyone fetches the same photos within a few minutes. Keeping them here for
+// a while spares the one object that also runs the show.
+const kept = new Map(); // id -> { type, bytes, until }
+async function media(stub, request, id) {
+  let f = kept.get(id);
+  if (!f || f.until < Date.now()) {
+    const res = await stub.fetch(new Request(request.url));
+    if (!res.ok) return res;
+    f = { type: res.headers.get('Content-Type'), bytes: new Uint8Array(await res.arrayBuffer()), until: Date.now() + 600000 };
+    kept.delete(id);
+    let size = f.bytes.length;
+    for (const x of kept.values()) size += x.bytes.length;
+    for (const [k, x] of kept) { if (size < 50e6) break; kept.delete(k); size -= x.bytes.length; }
+    kept.set(id, f);
+  }
+  const r = ranged(f.bytes, f.type, request.headers.get('Range'));
+  return new Response(r.body, { status: r.status, headers: r.headers });
+}
+
+// The models that translate what people write (src/words.js): the second one if
+// the first fails. Neither may think it over first; there are only seconds.
+const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash'];
+async function ask(ai, model, messages, ms = 8000) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('too slow')), ms); });
+  try {
+    const r = await Promise.race([ai.run(model, { messages, temperature: 0.2, max_tokens: 900, chat_template_kwargs: { enable_thinking: false } }), late]);
+    return r?.choices?.[0]?.message?.content ?? r?.response;
+  } finally { clearTimeout(timer); }
+}
 
 export class ShowRoom extends DurableObject {
   constructor(ctx, env) {
@@ -34,15 +90,65 @@ export class ShowRoom extends DurableObject {
     });
     this.ticker = null;
     this.wrap = new Wrap(wrapContent);
+    // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
+    this.room = new Room(() => ctx.getWebSockets());
+    this.made = new Made({ room: this.room, store: ctx.storage });
+    addStamps(this.room, undefined, this.made);
+    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
+    this.media = new Media(ctx.storage);
+    this.words = new Words({
+      store: ctx.storage, cards: wrapContent.cards,
+      run: env.AI && ((messages, tries) => ask(env.AI, MODELS[(tries - 1) % MODELS.length], messages)),
+      changed: (id, texts) => { if (id === 'pair') this.pairs.translated(texts); else { this.writes.translated(id); this.shouts.translated(id, texts); } },
+    });
+    this.writes = new Writes({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
+    this.draws = new Draws({ room: this.room, store: ctx.storage });
+    this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
+    this.pairs = new Pairs({
+      room: this.room, crowd: this.crowd, store: ctx.storage, words: this.words, open: () => wrapContent.live.match !== false && this.clock.over(), startAt: () => this.clock.startAt,
+      later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
+    });
+    this.clock = new ShowClock({
+      content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, draws: this.draws, shouts: this.shouts, pairs: this.pairs }, media: this.media, results: () => this.wrap.results(),
+      trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
+      saved: null,
+      saveRun: (r) => ctx.storage.put(RUN_KEY, r),
+      save: (v) => (v ? ctx.storage.put(START_KEY, v) : ctx.storage.delete(START_KEY)),
+      reset: async () => { // trial only
+        await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
+        this.wrap.people.clear();
+        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.pairs.clear()]);
+      },
+    });
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     // Restore after a redeploy / restart so scores and players are not lost.
     ctx.blockConcurrencyWhile(async () => {
       const [snap, pu] = await Promise.all([ctx.storage.get(SNAPSHOT_KEY), ctx.storage.get(PUBLIC_URL_KEY)]);
       if (snap) { try { this.game.restore(snap); } catch (e) { console.error('restore failed', e); } }
       if (pu && !env.PUBLIC_URL) this.publicUrl = pu;
       const people = await ctx.storage.list({ prefix: PERSON_PREFIX });
+      this.clock.saved = (await ctx.storage.get(START_KEY)) || null;
+      this.crowd.load(await ctx.storage.get(CROWD_KEY));
+      this.clock.run = await ctx.storage.get(RUN_KEY);
+      await this.media.load();
+      const rows = async (prefix) => [...await ctx.storage.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
+      this.made.load(await rows(MADE_PREFIX), await ctx.storage.get(MADE_OFF));
+      this.writes.load(await rows(WRITE_PREFIX), await ctx.storage.get(WRITES_HIDDEN));
+      this.words.load(await rows(WORDS_PREFIX), await ctx.storage.get(WORDS_USED));
+      this.draws.load(await rows(DRAW_PREFIX), await ctx.storage.get(DRAWS_HIDDEN));
+      this.shouts.load(await rows(SHOUTS_PREFIX));
+      this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
   }
+
+  // Set when people are matched: deletes the matches and their texts a day later.
+  async alarm() { await this.pairs.tidy(); }
+
+  // Only the Wrap's sockets arrive here; the live show's use their own listeners.
+  webSocketMessage(ws, data) { this.room.message(ws, data); }
+  webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } this.room.close(ws); }
+  webSocketError(ws) { this.room.close(ws); }
 
   scheduleSave() {
     if (this.saveTimer) return;
@@ -79,17 +185,37 @@ export class ShowRoom extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    if (url.pathname === WRAP_WS) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      this.room.open(server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
     if (url.pathname === '/api/wrap') {
       const headers = { 'Cache-Control': 'no-store' };
-      if (request.method === 'GET') return Response.json(this.wrap.results(), { headers });
+      if (request.method === 'GET') return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
       const text = await request.text();
       let body = null;
       if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
+      if (this.clock.stale(body?.run)) return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       const r = this.wrap.merge(body?.id, body?.answers);
       if (!r.ok) return Response.json({ error: r.error }, { status: 400, headers });
-      if (r.changed) await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers);
-      return Response.json({ ...this.wrap.results(), mine: r.answers }, { headers });
+      if (r.changed) { await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers); this.clock.changed(); }
+      return Response.json({ ...this.clock.totals(), live: this.clock.info(), mine: r.answers }, { headers });
+    }
+
+    if (url.pathname.startsWith('/api/wrap/')) {
+      if (request.method === 'GET' && url.pathname.startsWith(MEDIA_PATH)) {
+        const f = await this.media.read(url.pathname.slice(MEDIA_PATH.length));
+        return f ? new Response(f.bytes, { headers: { 'Content-Type': f.type } }) : new Response('not found', { status: 404 });
+      }
+      if (Number(request.headers.get('Content-Length')) > MAX_BYTES) return Response.json({ error: 'too big' }, { status: 413 });
+      const bytes = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
+      const [status, json] = await this.clock.admin(request.method, url.pathname, request.headers.get('x-key'), url.searchParams, bytes);
+      return Response.json(json, { status, headers: { 'Cache-Control': 'no-store' } });
     }
 
     if (url.pathname === '/api/join-info') {
@@ -114,7 +240,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return new Response('ok');
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) {
-      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' ? WRAP_ROOM : 'main'));
+      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' || url.pathname.startsWith('/api/wrap/') ? WRAP_ROOM : 'main'));
+      if (request.method === 'GET' && url.pathname.startsWith(MEDIA_PATH)) return media(stub, request, url.pathname.slice(MEDIA_PATH.length));
       return stub.fetch(request);
     }
     return env.ASSETS.fetch(request);

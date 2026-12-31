@@ -11,10 +11,10 @@ test('first answer counts, bad values are ignored', () => {
   const w = new Wrap(content);
   assert.equal(w.merge('x', {}).ok, false);
   assert.equal(w.merge(id(1), null).ok, false);
-  assert.equal(w.merge(id(1), { borrow: 9, hour: '2', nope: 1, __proto__: { bug: 0 } }).changed, false);
+  assert.equal(w.merge(id(1), { borrow: 9, dawn: '2', nope: 1, __proto__: { bug: 0 } }).changed, false);
   assert.equal(w.results().people, 0);
   assert.equal(w.merge(id(1), { bld: 1, borrow: 3 }).changed, true);
-  assert.equal(w.merge(id(1), { borrow: 0, hour: 0 }).answers.borrow, 3);
+  assert.equal(w.merge(id(1), { borrow: 0, dawn: 0 }).answers.borrow, 3);
   const r = w.results();
   assert.deepEqual(r.q.borrow, [0, 0, 0, 1]);
   assert.deepEqual(r.buildings[1], { id: 'basil', people: 1, answered: 2, correct: 1 });
@@ -32,13 +32,14 @@ test('number game counts from 1 and the size limit holds', () => {
 
 test('answers to removed questions stay stored but are not counted', () => {
   const w = new Wrap(content);
-  w.load([[id(1), { bld: 0, borrow: 3, hour: 2, cloth: 3, type: 1 }]]);
+  w.load([[id(1), { bld: 0, borrow: 3, dawn: 3, hour: 2, cloth: 3, type: 1 }]]);
   const r = w.results();
   assert.equal(r.people, 1);
-  assert.deepEqual(r.q.hour, [0, 0, 1, 0]);
+  assert.deepEqual(r.q.dawn, [0, 0, 0, 1]);
+  assert.equal(r.q.hour, undefined);
   assert.equal(r.q.cloth, undefined);
   assert.deepEqual(r.buildings[0], { id: 'paprika', people: 1, answered: 2, correct: 2 });
-  assert.deepEqual(w.merge(id(1), { bug: 0 }).answers, { bld: 0, borrow: 3, hour: 2, cloth: 3, type: 1, bug: 0 });
+  assert.deepEqual(w.merge(id(1), { bug: 0 }).answers, { bld: 0, borrow: 3, dawn: 3, hour: 2, cloth: 3, type: 1, bug: 0 });
 });
 
 test('content is complete in both languages', () => {
@@ -57,8 +58,8 @@ test('GET and POST /api/wrap', async () => {
   const post = (body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
     assert.equal((await post({ id: 'short', answers: {} })).status, 400);
-    const r = await (await post({ id: id(1), answers: { word: 4 } })).json();
-    assert.deepEqual(r.mine, { word: 4 });
-    assert.equal((await (await fetch(url)).json()).q.word[4], 1);
+    const r = await (await post({ id: id(1), answers: { bug: 0 } })).json();
+    assert.deepEqual(r.mine, { bug: 0 });
+    assert.equal((await (await fetch(url)).json()).q.bug[0], 1);
   } finally { await srv.close(); }
 });

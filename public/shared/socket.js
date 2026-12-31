@@ -1,5 +1,5 @@
 // Tiny Socket.IO-style client over a plain WebSocket.
-// API used by the pages: io({auth, reconnectionDelayMax}) -> {on, off, emit(name, ...args, ack?), auth, connected, close}
+// API used by the pages: io({auth, path, reconnectionDelayMax}) -> {on, off, emit(name, ...args, ack?), auth, connected, close}
 (function () {
   'use strict';
 
@@ -14,7 +14,10 @@
     let pingTimer = null;
     let lastSeen = 0;
     let reconnectTimer = null;
+    let openTimer = null;
     const maxDelay = opts.reconnectionDelayMax || 5000;
+    const PING_EVERY = 5000;
+    const DEAD_AFTER = 12000; // no traffic for this long: the phone slept or changed networks
 
     const sock = {
       auth: opts.auth || {},
@@ -41,12 +44,26 @@
 
     function url() {
       const base = opts.url || location.origin;
-      return base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
+      return base.replace(/^http/, 'ws').replace(/\/$/, '') + (opts.path || '/ws');
+    }
+
+    // Closing a dead connection politely can take a minute, so don't wait for it.
+    function drop() {
+      const old = ws;
+      if (!old) return;
+      const closed = old.onclose;
+      old.onopen = old.onmessage = old.onclose = null;
+      try { old.close(); } catch (e) { /* never opened */ }
+      if (closed) closed();
     }
 
     function open() {
+      clearTimeout(reconnectTimer);
       ws = new WebSocket(url());
+      clearTimeout(openTimer);
+      openTimer = setTimeout(drop, 8000);
       ws.onopen = () => {
+        clearTimeout(openTimer);
         retry = 0;
         lastSeen = Date.now();
         ws.send(JSON.stringify({ t: 'hello', auth: sock.auth }));
@@ -55,10 +72,9 @@
         clearInterval(pingTimer);
         pingTimer = setInterval(() => {
           if (!ws || ws.readyState !== 1) return;
-          // No traffic for a while: the connection is probably dead (phone slept, Wi-Fi switch).
-          if (Date.now() - lastSeen > 25000) { try { ws.close(); } catch (e) {} return; }
+          if (Date.now() - lastSeen > DEAD_AFTER) return drop();
           ws.send('{"t":"ping"}');
-        }, 10000);
+        }, PING_EVERY);
       };
       ws.onmessage = (ev) => {
         lastSeen = Date.now();
@@ -74,6 +90,7 @@
       };
       ws.onclose = () => {
         clearInterval(pingTimer);
+        clearTimeout(openTimer);
         const was = sock.connected;
         sock.connected = false;
         acks.clear();
@@ -88,9 +105,20 @@
     // Reconnect immediately when the phone wakes up / comes back online.
     const kick = () => {
       if (closedByUser) return;
-      if (!ws || ws.readyState === 3) { clearTimeout(reconnectTimer); open(); }
+      if (!ws || ws.readyState >= 2 || (ws.readyState === 1 && Date.now() - lastSeen > DEAD_AFTER)) {
+        retry = 0;
+        if (ws && ws.onclose) drop();
+        clearTimeout(reconnectTimer);
+        open();
+      } else if (ws.readyState === 1) {
+        // Looks open. Ask, and give up on it soon if nothing comes back.
+        const asked = ws, at = Date.now();
+        ws.send('{"t":"ping"}');
+        setTimeout(() => { if (ws === asked && ws.readyState === 1 && lastSeen < at) { drop(); kick(); } }, 3000);
+      }
     };
     window.addEventListener('online', kick);
+    window.addEventListener('pageshow', (ev) => { if (ev.persisted) kick(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
 
     open();
