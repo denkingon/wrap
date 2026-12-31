@@ -1,7 +1,8 @@
 'use strict';
 // Short remarks that everyone can throw in while a quiz's result is on screen:
-// questions with "shouts" in content.json (the ones to tap). They run past on
-// every phone like the comments of a live stream. Nicknames are not kept with
+// cards with "shouts" in content.json (the ones to tap), up to "chars" long. They
+// run past on every phone like the comments of a live stream. On the card of the
+// number game's winner (src/champ.js) theirs always get through. Nicknames are not kept with
 // them: phones look the name up under p (src/crowd.js).
 //
 // Events:  shout    phone -> server  question, text
@@ -20,21 +21,25 @@ const LATEST = 40; // for a phone that has just come in
 const PAUSE = 400; // ms between two from one phone
 
 class Shouts {
-  constructor({ room, store, cards, words, every = 300, pause = PAUSE }) {
-    Object.assign(this, { room, store, words, every, pause });
-    this.quick = new Set(cards.flatMap((c) => c.shouts || []).map((x) => x.ja)); // translated already
+  // first(p): is this phone's remark one that nobody may miss?
+  constructor({ room, store, cards, words, first = () => false, every = 300, pause = PAUSE }) {
+    Object.assign(this, { room, store, words, first, every, pause });
+    this.quick = new Set(cards.flatMap((c) => [...(c.shouts || []), ...(c.says || [])]).map((x) => x.ja)); // translated already
+    this.max = new Map(cards.map((c) => [c.id, c.chars || MAX_CHARS]));
     this.qs = new Map(cards.filter((c) => c.shouts).map((c) => [c.id, []]));
     this.banned = new Set(); // what /admin took away cannot be sent again
     this.last = new Map(); // p -> when
     this.news = new Map(); // question -> rows to send out
     this.timer = null;
     room.on('shout', (conn, id, text) => conn.emit('shouted', id, this.add(conn, id, text)));
-    room.on('shouts', (conn) => { if (conn.tag) for (const [id, all] of this.qs) conn.emit('shouts', id, all.filter((x) => !x.hidden).slice(-LATEST).map((x) => this.row(id, x))); });
+    room.on('shouts', (conn) => { if (conn.tag) for (const [id, all] of this.qs) conn.emit('shouts', id, this.latest(all.filter((x) => !x.hidden)).map((x) => this.row(id, x))); });
   }
   // entries: [question, rows]
   load(entries) {
     for (const [id, all] of entries) if (this.qs.has(id)) { this.qs.set(id, all); for (const x of all) if (x.hidden) this.banned.add(keyOf(x.text)); }
   }
+  // The last few, and what the winner said before that.
+  latest(rows) { return rows.filter((x, i) => i >= rows.length - LATEST || this.first(x.p)); }
   row(id, x) {
     const other = !x.hidden && this.words?.get(id, x.text);
     return [x.n, x.p, x.b, x.hidden ? null : x.text, ...(other ? [other] : [])];
@@ -46,13 +51,13 @@ class Shouts {
   }
 
   add(conn, id, said) {
-    const who = conn.tag, all = this.qs.get(id), text = clean(said, MAX_CHARS), now = Date.now();
+    const who = conn.tag, all = this.qs.get(id), text = clean(said, this.max.get(id)), now = Date.now();
     if (!who || !all || !text || rude(text) || this.banned.has(keyOf(text))) return false;
     if (now - (this.last.get(who.p) || 0) < this.pause || all.filter((x) => x.p === who.p).length >= MAX_EACH) return false;
     this.last.set(who.p, now);
     const x = { n: (all.at(-1)?.n || 0) + 1, p: who.p, b: who.b, text };
     all.push(x);
-    if (all.length > MAX_KEPT) all.shift();
+    if (all.length > MAX_KEPT) all.splice(Math.max(0, all.findIndex((y) => !this.first(y.p))), 1);
     this.tell(id, x);
     if (!this.quick.has(text)) this.words?.want(id, text);
     return true;
@@ -68,7 +73,7 @@ class Shouts {
       const news = [...this.news];
       this.news.clear();
       for (const [q, rows] of news) {
-        this.room.broadcast('shouts', q, rows.slice(-LATEST).map((x) => this.row(q, x)));
+        this.room.broadcast('shouts', q, this.latest(rows).map((x) => this.row(q, x)));
         this.store.put(PREFIX + q, this.qs.get(q));
       }
     }, this.every);

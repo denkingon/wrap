@@ -10,7 +10,7 @@ const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 function questionsOf(content) {
   const qs = {};
   for (const c of content.cards) {
-    if (!c.id || c.type === 'write' || c.type === 'draw') continue; // kept in src/writes.js and src/draws.js
+    if (!c.id || ['write', 'draw', 'champ'].includes(c.type)) continue; // kept in src/writes.js, src/draws.js and src/champ.js
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
     else if (c.type === 'map') qs[c.id] = { min: 0, max: PLACE + c.places.length - 1, map: true };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };

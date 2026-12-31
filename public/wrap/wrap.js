@@ -83,6 +83,7 @@
   const matching = () => content.live.match !== false; // switched off in content.json
   const drawing = window.WRAP_DRAW;
   const shouting = window.WRAP_SHOUT;
+  const champ = window.WRAP_CHAMP;
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
@@ -106,7 +107,7 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && c.type !== 'write' && c.type !== 'draw' && answers[c.id] === undefined && !seen.has(c.id));
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && !['write', 'draw', 'champ'].includes(c.type) && answers[c.id] === undefined && !seen.has(c.id));
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
@@ -159,6 +160,7 @@
       writing.reset();
       drawing.reset();
       shouting.reset();
+      champ.reset();
       pair.reset();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? answers : null);
       if (answers.bld !== undefined) sync(); // the votes were cleared there too
@@ -186,7 +188,7 @@
     }
     loading = false;
   }
-  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (c.type === 'start' && mode !== 'live');
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'champ'].includes(c.type) && mode !== 'live');
 
   let awake = null;
   async function keepAwake(on) {
@@ -209,6 +211,7 @@
         shot = now.m || 0;
         const c = cards[pos];
         if (now.phase === 'show' && c.type === 'quiz' && answers[c.id] === undefined) { seen.add(c.id); store.set('seen', [...seen]); }
+        if (now.phase === 'show' && c.type === 'number') champ.soon();
         render(moved && c.type !== 'start' ? 'fwd' : 'stay');
         if (now.phase === 'show' && c.id && c.type !== 'write' && !sock?.connected) sync().then(() => { if (cards[pos] === c) render('live'); });
       }
@@ -529,6 +532,7 @@
         a && el('p', { class: 'note', style: 'font-weight:700;font-size:17px;opacity:1' }, w === mine ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone')),
         a && mode !== 'live' && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
     },
+    champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
       const x = photos[Math.min(shot, photos.length - 1)];
       const src = files.get(x.id) || '/api/wrap/media/' + x.id;
@@ -552,6 +556,10 @@
     },
     farewell(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && icon(x.icon)), i)))), nextBtn()];
+    },
+    unsent(c) {
+      const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
+      return [window.WRAP_UNSENT.box(c, L, since, still.matches), nextBtn()];
     },
     bow(c) {
       return [el('div', { class: 'body' }, el('div', { class: 'emoji' }, el('div', { class: 'bowing' }, c.emoji)), rise(h2(c.title), 6)),
@@ -655,7 +663,7 @@
     document.dispatchEvent(new CustomEvent('wrap:card', { detail: {
       node, how, mode, phase, type: c.type, id: c.id, mine: answers[c.id], hit: score(),
       right: c.type === 'quiz' && phase === 'show' ? answers[c.id] === c.answer : undefined,
-      t, since: live ? t - now.from : null, left: live ? now.to - t : null,
+      t, since: live ? t - now.from : null, left: live ? now.to - t : mode === 'wait' ? startAt - Date.now() - offset : null,
     } }));
   }
   // Everything around the card.
@@ -695,7 +703,7 @@
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
     // Not under the fingers of someone who is writing.
-    if (showing() && cards[pos].id && !['write', 'draw'].includes(cards[pos].type) && !shouting.busy(cards[pos].id)) render('live');
+    if (showing() && cards[pos].id && !['write', 'draw', 'champ'].includes(cards[pos].type) && !shouting.busy(cards[pos].id)) render('live');
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
@@ -721,7 +729,7 @@
   }
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); shouting.relang(); render('live'); crowd.relang(); if (line) midnight(); }
+  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); shouting.relang(); champ.relang(); render('live'); crowd.relang(); if (line) midnight(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   // While someone types, the page is only as tall as what the keyboard leaves.
@@ -745,6 +753,7 @@
       writing.start({ cards, lang: () => lang });
       drawing.start({ lang: () => lang, buildings: content.buildings });
       shouting.start({ cards, lang: () => lang, buildings: content.buildings });
+      champ.start({ cards, lang: () => lang, buildings: content.buildings });
       pair.start({ lang: () => lang, buildings: content.buildings });
       line = T.build(cards, media, content.live.secs);
       tick();

@@ -40,32 +40,60 @@
   if (still) app.classList.add('still');
 
   // ---------- layers ----------
-  const canvas = el('canvas', { id: 'powder', 'aria-hidden': 'true' });
-  app.prepend(canvas);
-  let P = null;
-  if (!still) try { P = window.WRAP_POWDER?.(canvas) || null; } catch (e) { console.error(e); }
-  function plain() { P = null; canvas.remove(); app.classList.add('plain'); }
-  if (!P) plain();
+  let P = null, canvas = null;
+  function plain() { P = null; canvas?.remove(); app.classList.add('plain'); }
+  function powder() {
+    if (still) return plain();
+    canvas = el('canvas', { id: 'powder', 'aria-hidden': 'true' });
+    app.prepend(canvas);
+    try { P = window.WRAP_POWDER?.(canvas) || null; } catch (e) { console.error(e); }
+    if (P) app.classList.remove('plain'); else plain();
+  }
+  powder();
+  // A phone that was locked for a while may have thrown the picture away. Start
+  // it again when someone looks: they wait for hours, and then comes the show.
+  let tries = 0;
+  function lost() {
+    const level = P.level;
+    plain();
+    if (tries++ > 5) return;
+    const again = () => {
+      if (P) return;
+      if (document.hidden) return document.addEventListener('visibilitychange', again, { once: true });
+      powder();
+      if (!P) return;
+      for (let i = 0; i < level; i++) P.worse();
+      Object.assign(P.look, CALM);
+      paint(THEMES[theme] ? theme : 'black', .5, .5, 0);
+    };
+    setTimeout(again, 600);
+  }
+  const CALM = { wind: [0, 0], fade: 1.7, drag: 1.6, curl: 14 };
 
   // Two drawing layers: one behind the words, one in front of everything.
   function layer(id) {
     const c = el('canvas', { id, 'aria-hidden': 'true' });
     const x = c.getContext('2d');
     const items = [];
-    let used = false;
-    return {
+    let drawn = null;
+    const api = {
       c, x, items,
-      size(w, h) { const k = Math.min(2, devicePixelRatio || 1); c.width = Math.round(w * k); c.height = Math.round(h * k); x.setTransform(k, 0, 0, k, 0, 0); },
+      always: 0, // how many of the items never end
+      rest: () => 'empty', // what those show while nothing in them moves; '' when something does
+      size(w, h) { const k = Math.min(2, devicePixelRatio || 1); c.width = Math.round(w * k); c.height = Math.round(h * k); x.setTransform(k, 0, 0, k, 0, 0); drawn = null; },
       add(fn) { if (items.length < 900) items.push(fn); }, // fn(dt, x) draws itself; false when it is over
       frame(dt) {
-        if (!items.length && !used) return;
+        // Nothing moves: leave the picture as it is and let the phone rest.
+        const key = items.length > api.always ? '' : api.rest();
+        if (key && key === drawn) return;
+        drawn = key;
         x.clearRect(0, 0, box.w, box.h);
-        used = items.length > 0;
         let k = 0;
         for (let i = 0; i < items.length; i++) { x.save(); const go = items[i](dt, x); x.restore(); if (go !== false) items[k++] = items[i]; }
         items.length = k;
       },
     };
+    return api;
   }
   const box = { w: 390, h: 660, top: 0, left: 0 };
   const behind = layer('deep'), front = layer('bits');
@@ -277,9 +305,11 @@
   const loop = (ms) => -Math.round((((now() - zero) % ms) + ms) % ms) + 'ms';
 
   let hush = 0, hushTo = 0, hushFrom = 0, running = true, slow = 0, seen = 0, last = 0, odd = false;
+  let stirred = now(); // when someone last did something here
+  document.addEventListener('visibilitychange', () => { stirred = now(); tries = 0; });
   function beat(n) {
     kick = energy;
-    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % 24 === 0)) gust(undefined, .5 + energy * .5);
+    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % (now() - stirred < 90000 ? 24 : 120) === 0)) gust(undefined, .5 + energy * .5);
     scene?.beat?.(n);
     wave(n);
   }
@@ -300,7 +330,7 @@
     hush += ((t > hushFrom ? hushTo : 0) - hush) * Math.min(1, dt * 5);
     odd = !odd;
     if (P) {
-      if (P.lost) plain();
+      if (P.lost) lost();
       else if (running) { P.look.kick = kick; P.look.hush = hush; if (P.level < 2) P.frame(dt); else if (odd) P.frame(Math.min(.05, dt * 2)); }
     }
     behind.frame(dt);
@@ -528,6 +558,16 @@
       scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
       embers(16);
     },
+    // Every message that is taken back is heard, and what people wrote back lands.
+    unsent(d, s) {
+      energy = .1;
+      d.node.querySelectorAll('.unsent [data-at]').forEach((n, i) => later(n.dataset.at - s, () => {
+        if (n.className === 'gone') return sound('stop', i % 12);
+        quake(4, 180);
+        sound('hit');
+        buzz(20);
+      }));
+    },
     bow() {
       energy = .3;
       boom(.5, .5, { power: 1.2, shake: 8, light: .35, bits: 50 });
@@ -544,6 +584,7 @@
         sound('hit');
       });
     },
+    champ(d, s) { energy = .5; later(350 - s, () => { boom(.3, .22, { power: 1.2, shake: 8, light: .5, bits: 90 }); sound('win'); }); },
     results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: .9, bits: 70 }); sound('win'); },
     finale() { energy = 0; running = false; },
   };
@@ -594,7 +635,7 @@
     scene = flock = null;
     running = true;
     hushTo = 0;
-    if (P) Object.assign(P.look, { wind: [0, 0], fade: 1.7, drag: 1.6, curl: 14 });
+    if (P) Object.assign(P.look, CALM);
     if (fresh) {
       const [x, y] = ORIGINS[turn++ % ORIGINS.length];
       if (theme !== name || !cur) paint(name, x, y, s > 1500 ? 0 : 420);
@@ -626,6 +667,8 @@
     boom(.5, y, { power: 1.2, shake: 6, light: .3, bits: 70 });
     sound('win');
   });
+  // The winner has said something.
+  document.addEventListener('wrap:says', ({ detail: { node } }) => { const at = where(node); boom(at.x, at.y, { power: 1, shake: 6, light: .3, bits: 50 }); sound('hit'); buzz([40, 30, 70]); });
   const safely = (fn) => (ev) => { try { fn(ev.detail || {}, ev); } catch (e) { console.error(e); } };
   document.addEventListener('wrap:card', safely(onCard));
 
@@ -670,14 +713,16 @@
     sound('newyear');
     if (P) Object.assign(P.look, { fade: .7, drag: 1.2, curl: 16 });
     boom(.5, .45, { power: 2.2, shake: 14, light: 1, lines: true, bits: 140 });
-    const shoot = () => { if (!year) return; firework(rnd(.12, .88), rnd(.1, .42), Math.random() < .5 ? SPICE : [pick(SPICE), '#fff'], rnd(.8, 1.4)); setTimeout(shoot, rnd(300, 900)); };
+    // A minute of fireworks, then fewer, for whoever leaves the greeting open.
+    const from = now();
+    const shoot = () => { const t = now() - from; if (!year || t > 240000) return; if (!document.hidden) firework(rnd(.12, .88), rnd(.1, .42), Math.random() < .5 ? SPICE : [pick(SPICE), '#fff'], rnd(.8, 1.4)); setTimeout(shoot, rnd(300, 900) * (t > 60000 ? 4 : 1)); };
     setTimeout(shoot, 700);
   }));
   const card = document.getElementById('newyear');
   if (card) new MutationObserver(() => {
     const hi = card.classList.contains('hi');
     app.classList.toggle('ny', hi);
-    if (!hi && year) { year = false; energy = .3; if (cur?.node) { const name = Object.keys(THEMES).find((k) => cur.node.classList.contains(k)) || 'black'; paint(name, .5, .2); quiet(cur.node, 0); } }
+    if (!hi && year) { year = false; energy = .3; sound('after'); if (cur?.node) { const name = Object.keys(THEMES).find((k) => cur.node.classList.contains(k)) || 'black'; paint(name, .5, .2); quiet(cur.node, 0); } }
   }).observe(card, { attributes: true, attributeFilter: ['class'] });
 
   // ---------- stamps ----------
@@ -840,7 +885,7 @@
   const pit = (() => {
     const balls = new Map();
     const live = window.WRAP_LIVE;
-    let floor = 0, unit = 1, W = 0, dirty = true, looked = 0, bottom = 0;
+    let floor = 0, unit = 1, W = 0, dirty = true, looked = 0, bottom = 0, calm = 0, checked = 0;
     const LETTER = ['P', 'B', 'R', 'T', 'H'], FILL = [...SPICE, '#8a8f98'];
     function put(p, b, name) {
       const old = balls.get(p);
@@ -895,18 +940,32 @@
       get size() { return balls.size; },
       // Everyone jumps, or is thrown away from a point.
       jump(power = 1, x, y) {
+        calm = 0;
         for (const b of balls.values()) {
           if (x === undefined) { b.vy -= rnd(500, 1100) * power; b.vx += rnd(-260, 260) * power; b.w += rnd(-6, 6); continue; }
           const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, f = Math.max(0, 1 - d / 260) * 1500 * power;
           b.vx += (dx / d) * f; b.vy += (dy / d) * f - f * .5; b.w += rnd(-8, 8) * (f / 1500);
         }
       },
+      get away() { return still || !api.on || !balls.size || ['gated', 'ny', 'ten'].some((c) => app.classList.contains(c)); },
+      // Once all of them lie still, nothing is drawn until someone comes, goes, taps or stamps.
+      rest() {
+        if (api.away) return 'away';
+        if (now() - looked > 400) { looked = now(); bottom = dockTop() - 4; }
+        return calm > 2 && !dirty && bottom === floor && W === box.w ? 'asleep' : '';
+      },
       frame(dt, g) {
-        if (still || !api.on || ['gated', 'ny', 'ten'].some((c) => app.classList.contains(c)) || !balls.size) return;
+        if (api.away) return;
         if (now() - looked > 400) { looked = now(); bottom = dockTop() - 4; }
         const f = bottom;
-        if (dirty || f !== floor || W !== box.w) { floor = f; W = box.w; layout(); }
-        for (let i = 0; i < 2; i++) step(dt / 2);
+        if (dirty || f !== floor || W !== box.w) { floor = f; W = box.w; calm = 0; layout(); }
+        if (calm < 3) for (let i = 0; i < 2; i++) step(dt / 2);
+        if (now() - checked > 500) {
+          let far = 0;
+          for (const b of balls.values()) { far = Math.max(far, Math.abs(b.x - (b.ox ?? 1e6)) + Math.abs(b.y - (b.oy ?? 1e6))); b.ox = b.x; b.oy = b.y; }
+          checked = now();
+          calm = far < 2 ? calm + 1 : 0;
+        }
         for (const b of balls.values()) {
           b.pic ||= picture(b);
           const s = Math.ceil(b.r * 2 + 4);
@@ -917,6 +976,8 @@
     };
     behind.items.push((dt, g) => { api.frame(dt, g); });
     behind.items.push((dt, g) => { audience(dt, g); });
+    behind.always = 2;
+    behind.rest = () => (fans.length || level || level !== told || heat > .05 ? '' : api.rest());
     return api;
   })();
 
@@ -927,6 +988,7 @@
   function touch(e) {
     const p = point(e), button = e.target.closest?.('button, input, a, label');
     lastTouch = p;
+    stirred = now();
     if (!button) { pinch(p.x, p.y, -1, 1.5); sound('pop'); }
     if (!button) flock?.blast(px(p.x), py(p.y));
     if (pit.on && !button && !app.classList.contains('gated')) { pit.jump(1, px(p.x), py(p.y)); ring(p.x, p.y, { size: .3, ms: 380, width: 14 }); buzz(10); }
@@ -956,6 +1018,8 @@
   // The time left burns down to the bomb. When it gets there, the answer goes off.
   const clock = document.getElementById('clock');
   let burn = 0;
+  front.always = 1;
+  front.rest = () => (!still && app.classList.contains('asking') ? '' : 'empty');
   front.items.push((dt, g) => {
     if (still || !app.classList.contains('asking')) return;
     const bar = clock.children[1].firstElementChild;
