@@ -77,6 +77,7 @@
   const writing = window.WRAP_WRITE;
   const pair = window.WRAP_PAIR;
   const drawing = window.WRAP_DRAW;
+  const shouting = window.WRAP_SHOUT;
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
@@ -138,6 +139,7 @@
       seen.clear();
       writing.reset();
       drawing.reset();
+      shouting.reset();
       pair.reset();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? answers : null);
       if (answers.bld !== undefined) sync(); // the votes were cleared there too
@@ -430,7 +432,7 @@
         el('div', null, el('p', { class: 'verdict' }, u(r.mine === undefined ? 'late' : hit ? 'right' : 'wrong')),
           r.counts && el('p', { class: 'count' }, u('rate', { p: pct(r.counts[c.answer], r.total) }) + (lang === 'ja' ? '・' : ' · ') + u('answered', { n: r.total }))),
         r.list,
-        note(c.explain), offlineNote()].filter(Boolean);
+        note(c.explain), offlineNote(), shouting.box(c.id)].filter(Boolean);
       body.classList.add('reveal');
       body.append(...parts);
       return [body, nextBtn()];
@@ -670,7 +672,8 @@
     online = true;
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
-    if (showing() && cards[pos].id && !['write', 'draw'].includes(cards[pos].type)) render('live');
+    // Not under the fingers of someone who is writing.
+    if (showing() && cards[pos].id && !['write', 'draw'].includes(cards[pos].type) && !shouting.busy(cards[pos].id)) render('live');
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
@@ -696,7 +699,7 @@
   }
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); render('live'); crowd.relang(); if (line) midnight(); }
+  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); shouting.relang(); render('live'); crowd.relang(); if (line) midnight(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   // While someone types, the page is only as tall as what the keyboard leaves.
@@ -719,6 +722,7 @@
       // Before the first tick: that may already draw one of these cards.
       writing.start({ cards, lang: () => lang });
       drawing.start({ lang: () => lang, buildings: content.buildings });
+      shouting.start({ cards, lang: () => lang, buildings: content.buildings });
       pair.start({ lang: () => lang, buildings: content.buildings });
       line = T.build(cards, media, content.live.secs);
       tick();

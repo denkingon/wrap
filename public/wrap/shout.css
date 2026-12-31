@@ -1,0 +1,26 @@
+/* Remarks running past under a quiz's result (shout.js). */
+.reveal:has(.shouts) { flex: 1 1 0; min-height: 0; justify-content: flex-start; padding-bottom: 0; }
+.reveal:has(.shouts) > :not(.shouts) { flex: none; }
+.shouts { flex: 1 1 0; min-height: 190px; display: flex; flex-direction: column; gap: 8px; }
+.stream { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; overflow-y: auto; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.stream p { flex: none; display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 13px 6px 9px; border-radius: 17px; background: #fff; color: #111; font-size: 17px; font-weight: 800; line-height: 1.3; animation: shout .3s var(--ease) both; }
+.stream p::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.stream span { overflow-wrap: anywhere; }
+.stream small { flex: none; max-width: 8em; overflow: hidden; font-size: 12px; font-weight: 700; opacity: .65; white-space: nowrap; text-overflow: ellipsis; }
+.stream .mine { background: #111; color: #fff; }
+.taps { display: flex; gap: 8px; }
+.taps button { flex: 1; min-height: 46px; padding: 0 10px; border-radius: 23px; background: #111; color: #fff; font-size: 17px; font-weight: 800; }
+.taps button:active { transform: scale(.95); }
+.shouts .line-in button:disabled, .taps button:disabled { opacity: .6; }
+.nope { animation: nope .35s linear; }
+@keyframes shout { from { opacity: 0; transform: translateY(16px) scale(.9); } }
+@keyframes nope { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+/* The keyboard is up: only the remarks and the line. */
+.typing .reveal:has(.shouts) > :not(.shouts) { display: none; }
+.typing .shouts { min-height: 0; }
+@media (max-height: 700px) {
+  .reveal:has(.shouts) { gap: 9px; }
+  .reveal:has(.shouts) .opts { gap: 6px; }
+  .reveal:has(.shouts) .opt { min-height: 42px; padding: 4px 12px; }
+  .shouts { min-height: 150px; }
+}
