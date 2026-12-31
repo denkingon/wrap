@@ -102,6 +102,8 @@ test('the photo that belongs on a card: one at a time, and no card of its own', 
       assert.equal(r.headers.get('content-type'), type);
       assert.deepEqual(new Uint8Array(await r.arrayBuffer()), bytes);
       assert.deepEqual((await (await fetch(base)).json()).live.media.map((x) => [x.id, x.type]), [[item.id, type]]);
+      // A WebP is a strip with photos for behind the words: the card stays two seconds longer.
+      assert.equal(T.build(content.cards, [item], 480).total - T.build(content.cards, [], 480).total, type === 'image/webp' ? 2000 : 0);
     }
   });
 });
