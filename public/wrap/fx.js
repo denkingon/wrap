@@ -662,8 +662,9 @@
     const fresh = !cur || cur.key !== key || d.how === 'fwd' || d.how === 'back';
     const turned = !fresh && cur.phase !== d.phase;
     if (d.t !== null) zero = now() - d.t;
-    const over = fresh && d.type === 'results' && cur?.mode === 'live' && d.how !== 'back' && now() - held > 400 && ending(d) ? OVER : 0;
-    if (fresh || turned) cur = { key, phase: d.phase, mode: d.mode, at: now() - (d.since || 0) + over };
+    // Only as the show ends: whoever comes back later, maybe right before midnight, has the results at once.
+    const over = fresh && d.type === 'results' && Math.abs(Date.now() - cur?.ends) < 8000 && now() - held > 400 && ending(d) ? OVER : 0;
+    if (fresh || turned) cur = { key, phase: d.phase, ends: d.mode === 'live' ? Date.now() + d.left : 0, at: now() - (d.since || 0) + over };
     const s = now() - cur.at;
     cur.node = node;
     node.classList.remove('calm');
