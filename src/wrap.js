@@ -8,7 +8,7 @@ const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 function questionsOf(content) {
   const qs = {};
   for (const c of content.cards) {
-    if (!c.id || c.type === 'write') continue; // what people write is in src/writes.js
+    if (!c.id || c.type === 'write' || c.type === 'draw') continue; // kept in src/writes.js and src/draws.js
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };

@@ -34,7 +34,6 @@
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
     score: { ja: 'あなたの正解', en: 'Your score' },
     of: { ja: '問中', en: 'of' },
-    none: { ja: 'まだ回答なし', en: 'No answers yet' },
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
@@ -48,6 +47,7 @@
     trialBack: { ja: '試し用：待つ画面に戻す', en: 'Trial: back to the waiting screen' },
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
+    done: { ja: 'できた', en: 'Done' },
     toPair: { ja: 'ペアとのチャットを見る', en: 'See your chat' },
     sound: { ja: '音を出す', en: 'Turn on sound' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
@@ -77,6 +77,7 @@
   const crowd = window.WRAP_CROWD;
   const writing = window.WRAP_WRITE;
   const pair = window.WRAP_PAIR;
+  const drawing = window.WRAP_DRAW;
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
@@ -100,7 +101,7 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && c.type !== 'write' && answers[c.id] === undefined && !seen.has(c.id));
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && c.type !== 'write' && c.type !== 'draw' && answers[c.id] === undefined && !seen.has(c.id));
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
@@ -140,6 +141,7 @@
       for (const k of Object.keys(answers)) if (k !== 'bld') delete answers[k];
       seen.clear();
       writing.reset();
+      drawing.reset();
       pair.reset();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? answers : null);
       if (answers.bld !== undefined) sync(); // the votes were cleared there too
@@ -220,11 +222,13 @@
 
   // Midnight (newyear.js). A trial has its own, soon after the show, to try it out.
   function midnight() {
-    window.WRAP_NEWYEAR.set({
+    const s = {
       start: mode === 'wait' ? startAt : 0,
       at: !trial ? Date.parse(content.live.newYear) || 0 : now.k === 'none' ? 0 : startAt + line.total + 40000,
       now: () => Date.now() + offset, ready: mode !== 'live', bar: now.k === 'end', lang, colors: content.buildings.map((b) => b.color),
-    });
+    };
+    window.WRAP_NEWYEAR.set(s);
+    window.WRAP_FENCE.set({ ...s, from: startAt + line.total });
   }
 
   // Time left to answer. Only shown while an answer is possible.
@@ -444,6 +448,11 @@
       const open = mode !== 'live' || asking();
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
     },
+    draw(c) {
+      const open = mode === 'live' ? asking() : !drawing.has();
+      return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), open && h2(c.title), drawing.box(open, mode === 'live' ? now.left : 0)),
+        mode !== 'live' && (open ? btn(u('done'), () => { drawing.finish(); if (drawing.has()) render('stay'); }) : nextBtn())];
+    },
     pair() {
       pair.ask();
       return [pair.box, mode !== 'live' && resultsBtn()];
@@ -638,7 +647,7 @@
     online = true;
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
-    if (showing() && cards[pos].id && cards[pos].type !== 'write') render('live');
+    if (showing() && cards[pos].id && !['write', 'draw'].includes(cards[pos].type)) render('live');
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
@@ -659,7 +668,7 @@
   const go = (d) => jump(pos + d);
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); render('live'); crowd.relang(); if (line) midnight(); }
+  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); render('live'); crowd.relang(); if (line) midnight(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   // While someone types, the page is only as tall as what the keyboard leaves.
@@ -681,6 +690,7 @@
       cards = content.cards.filter((c) => c.type !== 'building'); // asked on the way in
       // Before the first tick: that may already draw one of these cards.
       writing.start({ cards, lang: () => lang });
+      drawing.start({ lang: () => lang, buildings: content.buildings });
       pair.start({
         lang: () => lang, buildings: content.buildings,
         answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },

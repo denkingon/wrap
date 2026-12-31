@@ -21,6 +21,10 @@
     .item img, .item video { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; background: #333; flex: none; }
     .item span { flex: 1; overflow-wrap: anywhere; }
     .item button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: rgba(255,255,255,.16); font-weight: 700; }
+    .draws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .draws svg { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #fff; }
+    .draws .gone svg { opacity: .3; }
+    .draws button { width: 100%; min-height: 44px; font-weight: 700; }
     #msg { min-height: 1.6em; font-weight: 700; color: #ffd23f; position: sticky; top: 0; background: #111; padding: 6px 0; z-index: 2; }
   </style>
 </head>
@@ -66,6 +70,11 @@
     <div class="stack" id="made"></div>
   </section>
   <section>
+    <h2>みんなが描いたヒツジ</h2>
+    <p class="note">消すと、全員の画面から消えます。0時前の柵の場面にも出ません。</p>
+    <div class="draws" id="draws"></div>
+  </section>
+  <section>
     <h2>みんなが書いた言葉</h2>
     <p class="note">消すと、全員の画面と結果から消えます。</p>
     <div class="stack" id="writes"></div>
@@ -76,6 +85,7 @@
     <button class="go ghost" id="pairs">チャットを全部止める</button>
   </section>
 </main>
+<script src="/wrap/strokes.js"></script>
 <script>
 (function () {
   'use strict';
@@ -197,7 +207,22 @@
     } catch (e) { if (done) say(e.message); }
   }
   $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'チャットを再開しました。' : 'チャットを止めました。'));
-  const both = () => { stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
+  let drawn = '';
+  async function draws(o, done) {
+    try {
+      const all = await api('POST', 'draws', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(all) === drawn) return;
+      drawn = JSON.stringify(all);
+      $('draws').replaceChildren(...all.reverse().map((x) => {
+        const box = document.createElement('div'); if (x.hidden) box.className = 'gone';
+        const b = document.createElement('button'); b.textContent = x.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => draws({ action: x.hidden ? 'show' : 'hide', p: x.p }, x.hidden ? '戻しました。' : '消しました。'));
+        box.append(WRAP_STROKES.svg(x.s), b); return box;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  const both = () => { draws({ action: 'list' }); stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
   setTimeout(both, 300);
   setInterval(() => { if (!document.hidden) both(); }, 5000);
 
