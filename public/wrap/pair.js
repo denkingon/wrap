@@ -1,13 +1,16 @@
 // Your match: at the top of the results, a random other person, and one text
 // each that only you two see. One element is reused across redraws, so a
 // half-typed text is never lost. Server side: src/pairs.js.
+// A screen that says "wait" comes first, while the server gathers everyone.
 (function () {
   'use strict';
   const { el, t } = window.HV;
   const live = window.WRAP_LIVE;
   const MAX = 100; // same limit as src/pairs.js
   const LETTERS = ['P', 'B', 'R', 'T', 'H']; // same as the stamps
+  const HOLD = 2600; // ms, a little longer than GATHER in src/pairs.js
   const UI = {
+    hold: { ja: 'ちょっと\n待った！', en: 'Hold\non!' },
     title: { ja: 'ランダムに\nマッチしました！', en: 'You got\na random match!' },
     once: { ja: 'テキストを一回だけ送りあうことができます！', en: 'You can send each other one text. Just one!' },
     finding: { ja: '相手をさがしています', en: 'Finding someone' },
@@ -37,6 +40,19 @@
   const small = el('p', { class: 'note' });
   const dots = el('div', { class: 'two', 'aria-hidden': 'true' }, el('i'), el('i'));
   const box = el('section', { class: 'pairbox', hidden: true }, dots, title, who, once, log, form, small);
+
+  const hold = el('div', { id: 'hold', class: 'red', role: 'status', hidden: true });
+  document.getElementById('app').append(hold);
+  let holding = null;
+  function letGo() {
+    if (!holding) return;
+    clearTimeout(holding);
+    holding = null;
+    hold.classList.add('gone');
+    setTimeout(() => { if (!holding) hold.hidden = true; }, 350);
+    found();
+  }
+  const found = () => { if (state?.with && !holding) document.dispatchEvent(new CustomEvent('wrap:match')); }; // for fx.js
 
   // The text stays in the line until the server has it: there is only one.
   function say() {
@@ -87,7 +103,8 @@
     const was = !!state?.with;
     state = x;
     draw();
-    if (!was && x?.with) document.dispatchEvent(new CustomEvent('wrap:match')); // for fx.js
+    if (!x) letGo(); // no match to wait for
+    else if (!was) found();
   });
   live.on('unsaid', () => { bad = true; go.disabled = false; draw(); input.focus(); });
   live.on('said', (m) => {
@@ -104,9 +121,19 @@
   window.WRAP_PAIR = {
     box,
     start(o) { opts = o; draw(); },
+    // The show just ended in front of this person.
+    hold() {
+      if (state?.with || !live.connected) return;
+      clearTimeout(holding);
+      holding = setTimeout(letGo, HOLD);
+      hold.replaceChildren(el('h1', { class: 'slam' }, L('hold').split('\n').map((x, i) => el('span', { style: `--i:${i}` }, x))));
+      hold.classList.remove('gone');
+      hold.hidden = false;
+      document.dispatchEvent(new CustomEvent('wrap:hold')); // for fx.js
+    },
     // The results came up: get into the draw, or read what is there.
     ask() { wanted = true; if (!state?.with) ask(); },
     relang: draw,
-    reset() { state = null; wanted = bad = false; input.value = ''; draw(); },
+    reset() { state = null; wanted = bad = false; input.value = ''; letGo(); draw(); },
   };
 })();
