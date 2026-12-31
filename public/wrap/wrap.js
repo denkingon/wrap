@@ -31,12 +31,10 @@
     share: { ja: 'LINEで結果を送る', en: 'Share on LINE' },
     results: { ja: 'みんなの結果', en: 'Everyone’s results' },
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
-    score: { ja: 'あなたの正解', en: 'Your score' },
     of: { ja: '問中', en: 'of' },
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：優勝は', en: 'Number game: the winner' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
-    shareText: { ja: '2026イータまとめ\nクイズは{total}問中{score}問正解でした。\n', en: '2026イータまとめ\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     remain: { ja: 'のこり', en: 'Time' },
     togo: { ja: 'あと', en: 'Starts in' },
@@ -594,12 +592,11 @@
     },
     results() {
       const qs = quizzes();
-      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/?2027'; // the address whose link card LINE has right
+      const wish = writing.list('wish').filter((x) => x.mine).sort((a, b) => a.n - b.n)[0]; // yours; the one fewest others said
+      const shareText = '2026イータまとめ\n' + (wish ? wish.text + '\n' : '') + location.origin + '/?2027'; // the address whose link card LINE has right
       const body = el('div', { class: 'body res' });
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
-        el('h3', null, u('score')),
-        el('div', { class: 'score' }, score(), el('small', null, ' / ' + qs.length)),
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
