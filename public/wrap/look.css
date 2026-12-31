@@ -394,3 +394,10 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
   #stamps button { min-width: 40px; } #stamps .stamp { --s: 36px; } #stamps .word { --s: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
+
+/* ---------- the map ---------- */
+.on .map-places button { border-radius: 20px; background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .5); transition: transform .12s; }
+.on .map-places button:active { transform: scale(.94); }
+.on .p-ask .map-places button { animation: deal .5s var(--pop) both; animation-delay: calc(300ms - var(--s)); }
+.on .map-places button[aria-pressed=true] { background: #fff; color: #0d0a12; box-shadow: 0 0 0 4px #ffe100; }
+.map .halo { opacity: .42; }

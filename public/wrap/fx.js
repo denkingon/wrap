@@ -31,6 +31,7 @@
     pink: ['#f0146c', '#ffb800', '#ff9ac6', '#6a1bff', '#8a003c'],
     night: ['#080b24', '#ff8f6b', '#5fd0c5', '#6a5cff', '#ffd27a'],
   };
+  const SPICE_OF = { '#ff4a3d': 0, '#1fae5f': 1, '#7a5cff': 2, '#ffb800': 3 }; // the buildings' colours elsewhere on the page
   const DEEP = ['#c0170c', '#007a3d', '#4b22d9', '#b26a00', '#3b404d']; // a whole screen in one building's colour
   // Ten to one: background, then powders dark or strong enough for a white number.
   const TEN = [['#ff2a1c', '#8f0018', '#ff8a00', '#1a0a24', '#ff4f8f'], ['#0b52ff', '#001c8a', '#00b8c4', '#0d0a12', '#7b4dff'], ['#008f4c', '#00401f', '#ff8a00', '#0d0a12', '#00b8a0'], ['#5a17e8', '#24066b', '#f0146c', '#0d0a12', '#0b52ff'], ['#f0146c', '#6a1bff', '#ff8a00', '#5c0030', '#ff2a1c']];
@@ -335,7 +336,6 @@
       if (d.phase === 'show') node.classList.add(d.right ? 'hit' : 'miss');
     },
     poll(node) { node.querySelectorAll('.opt').forEach((b, i) => b.style.setProperty('--i', i)); },
-    map(node) { node.querySelectorAll('.prefs button').forEach((b, i) => b.style.setProperty('--i', i)); },
     number(node) {
       node.querySelectorAll('.cell').forEach((b, i) => { b.style.setProperty('--i', i); b.style.setProperty('--c', ['#ff3b2f', '#ff7a1a', '#ffb800', '#00b85c', '#16a7ff', '#7b4dff'][i % 6]); });
     },
@@ -481,6 +481,21 @@
       sound('blast');
       later(500 - s, () => sound('pops', 12));
     },
+    // Everyone lights up on the map, one after another, and each one is heard.
+    japan(d, s) {
+      energy = .8;
+      flash('#fff', .55); quake(8, 300); ring(.5, .55, { size: 1.1, width: 30 });
+      sound('blast');
+      later(40 - s, () => {
+        const dots = [...d.node.querySelectorAll('.map .dot, .map-places i')].sort(() => Math.random() - .5), n = Math.min(26, dots.length);
+        for (let i = 0; i < n; i++) later(120 + Math.sqrt(i / n) * 1450 - s, () => {
+          const at = where(dots[i]), c = dots[i].lastElementChild?.getAttribute('fill') || dots[i].style.background, k = SPICE_OF[c] ?? -1;
+          pinch(at.x, at.y, k, 1.5); sparks(5, at.x, at.y, { power: .4, colors: [k < 0 ? '#fff' : SPICE[k], '#fff'] });
+          if (i % 2 === 0) sound('stop', (i / 2) % 12);
+        });
+      });
+      later(1750 - s, () => { const me = d.node.querySelector('.map .me'), at = me ? where(me) : { x: .5, y: .5 }; boom(at.x, at.y, { power: 1.3, shake: 11, light: .45, lines: false, bits: 60 }); sound('hit'); sound('cheer'); });
+    },
     number(d, s) {
       energy = .8;
       boom(.5, .1, { power: 1.2, shake: 10, light: .6 });
@@ -572,7 +587,7 @@
     }
     pit.on = d.type === 'cover';
     if (d.type !== 'photos' && d.type !== 'finale') quiet(node, d.type === 'start' ? 5000 : 650, d.type === 'cover' ? .5 : .88);
-    const key2 = d.phase === 'show' ? { quiz: 'quizshow', map: 'reveal', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
+    const key2 = d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
     if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
     else energy = .4;
     window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero });
@@ -588,8 +603,8 @@
 
   document.addEventListener('wrap:answer', safely(({ node }) => {
     if (!node) return;
-    const at = where(node), i = [...node.parentNode.children].indexOf(node);
-    pinch(at.x, at.y, i % 4, 2.6);
+    const at = where(node), own = window.WRAP_CROWD?.me?.b, i = node.closest('.map') ? (own < 4 ? own : -1) : [...node.parentNode.children].indexOf(node) % 4;
+    pinch(at.x, at.y, i, 2.6);
     ring(at.x, at.y, { size: .35, ms: 420, width: 18, on: front });
     sparks(24, at.x, at.y);
     quake(5, 180);
@@ -673,7 +688,6 @@
     setTimeout(() => { if (!node.isConnected && year) return; pinch((x + drift + w / 2) / box.w, (top + h / 2 - h) / box.h, kind, mine ? 1.8 : 1.2); if (year) firework((x + drift + w / 2) / box.w, clamp(top / box.h * .7, .08, .5), kind < 0 ? SPICE : [SPICE[kind], '#fff'], mine ? 1.3 : .8); }, ms * .97);
     if (mine) { buzz(12); sound('stamp'); }
   }));
-  const SPICE_OF = { '#ff4a3d': 0, '#1fae5f': 1, '#7a5cff': 2, '#ffb800': 3 };
 
   // ---------- the audience ----------
   // Every stamp comes from someone in the crowd, holding a light in their
@@ -904,7 +918,7 @@
   app.addEventListener('mousemove', (e) => { if (e.buttons) drag(e); }, { passive: true });
   addEventListener('pointerup', () => { setTimeout(() => { lastTouch = null; }, 30); });
   app.addEventListener('click', (e) => {
-    const b = e.target.closest('.go, .writes button, .cell, .prefs button, .hello button, .line-in button');
+    const b = e.target.closest('.go, .writes button, .cell, .line-in button');
     if (!b) return;
     const at = where(b);
     pinch(at.x, at.y, -1, 1.6);
