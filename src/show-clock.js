@@ -17,7 +17,7 @@ async function sha256(text) {
 }
 
 class ShowClock {
-  // opts: { content, room, media, results(), trial, keyHash, saved, save(v), reset() }
+  // opts: { content, room, media, results(), trial, keyHash, saved, save(v), reset(), saveRun(r) }
   // saved: a start time set from /admin; it wins over the one in content.json.
   constructor(opts) {
     Object.assign(this, opts);
@@ -30,7 +30,7 @@ class ShowClock {
 
   get startAt() { return this.saved || this.planned; }
   info() {
-    return { now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items };
+    return { now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items, run: this.run };
   }
   running() {
     const line = T.build(this.content.cards, this.media.items, this.content.live?.secs);
@@ -62,12 +62,17 @@ class ShowClock {
       let b = null;
       try { b = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* handled below */ }
       let v;
-      if (b?.action === 'now') {
-        v = Date.now() + LEAD;
-        if (this.trial) await this.reset(); // every trial run starts from zero votes
-      } else if (b?.action === 'planned') v = null;
+      if (b?.action === 'now') v = Date.now() + LEAD;
+      else if (b?.action === 'planned') v = null;
       else if (b?.action === 'at' && Number.isFinite(b.at) && Math.abs(b.at - Date.now()) < 30 * 864e5) v = b.at;
       else if (b?.action !== 'check') return [400, { error: 'bad request' }];
+      if (this.trial && (b.action === 'now' || b.action === 'planned')) {
+        // A trial begins again from zero votes. The phones clear their answers
+        // when they see a run they don't know.
+        await this.reset();
+        this.run = Date.now();
+        await this.saveRun?.(this.run);
+      }
       if (v !== undefined) { this.saved = v; await this.save(v); this.tell(); this.changed(); }
       return [200, { ...this.info(), planned: this.planned, here: this.room.size }];
     }

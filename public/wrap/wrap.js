@@ -46,6 +46,7 @@
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
     trialStart: { ja: '試し用：10秒後に始める', en: 'Trial: start in 10 seconds' },
+    trialBack: { ja: '試し用：待つ画面に戻す', en: 'Trial: back to the waiting screen' },
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
@@ -116,8 +117,9 @@
     const sameStart = startAt === info.startAt;
     startAt = info.startAt;
     // Every trial run starts clean, so the questions can be answered again.
-    if (trial && startAt && store.get('run') !== startAt) {
-      store.set('run', startAt);
+    if (trial && info.run && store.get('run') !== info.run) {
+      store.set('run', info.run);
+      if (mode === 'self') pos = 0;
       for (const k of Object.keys(answers)) delete answers[k];
       seen.clear();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? {} : null);
@@ -296,7 +298,8 @@
   const show = (action) => fetch('/api/wrap/show', { method: 'POST', body: JSON.stringify({ action }) }).catch(() => {});
   const trialBtn = () => trial && sock && (mode === 'live'
     ? btn(u('trialStop'), () => show('planned'), 'ghost small')
-    : btn(u('trialStart'), () => show('now'), 'solid'));
+    : mode === 'wait' ? btn(u('trialStart'), () => show('now'), 'solid')
+      : btn(u('trialBack'), () => show('planned'), 'ghost'));
 
   // ---------- cards ----------
   const draw = {
