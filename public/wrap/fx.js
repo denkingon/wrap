@@ -947,8 +947,12 @@
         g.fillStyle = b.b === 3 ? '#1d1000' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
         const text = b.name || LETTER[b.b], chars = Array.from(text), wide = chars.reduce((t, ch) => t + (ch < '\u0300' ? .62 : 1), 0);
         const rows = b.name && wide > 4.4 ? 2 : 1, size = Math.min(r * (b.name ? .72 : 1.15), (r * (rows === 2 ? 3.1 : 1.72)) / wide);
-        g.font = `900 ${size}px Dela, "Hiragino Sans", "Noto Sans JP", sans-serif`;
-        if (rows === 1) g.fillText(text, c, c + size * .04); else { const h = Math.ceil(chars.length / 2); g.fillText(chars.slice(0, h).join(''), c, c - size * .52); g.fillText(chars.slice(h).join(''), c, c + size * .58); }
+        const font = (px) => { g.font = `900 ${px}px Dela, "Hiragino Sans", "Noto Sans JP", sans-serif`; };
+        const h = rows === 1 ? chars.length : Math.ceil(chars.length / 2), lines = [chars.slice(0, h).join(''), chars.slice(h).join('')];
+        font(size);
+        const px = size * Math.min(1, (r * (rows === 1 ? 1.76 : 1.62)) / Math.max(1, ...lines.map((x) => g.measureText(x).width))); // Latin letters can be wide
+        font(px);
+        if (rows === 1) g.fillText(text, c, c + px * .04); else { g.fillText(lines[0], c, c - px * .52); g.fillText(lines[1], c, c + px * .58); }
       });
     }
     function step(dt) {
@@ -1098,7 +1102,7 @@
   }
   // The question goes right under the words of the waiting screen.
   function ask() {
-    const h = document.querySelector('#gate h2'), last = [...stage.querySelectorAll('.t-cover:last-child .body > :not([id=crowd]):not(.langs)')].pop();
+    const h = document.querySelector('#gate h2'), last = [...(stage.querySelector('.t-cover:last-child')?.querySelectorAll('h1, .left, .note') || [])].pop();
     if (h) h.style.top = (app.dataset.mode === 'live' || !last ? 60 : last.getBoundingClientRect().bottom - box.top + 14) + 'px';
   }
   document.addEventListener('wrap:card', () => { if (document.getElementById('gate')) requestAnimationFrame(ask); });
@@ -1121,6 +1125,7 @@
         if (P) P.look.dust = (i < 4 ? [SPICE[i], '#ffffff', SPICE[i], '#ffe9c9'] : ['#ffffff', '#c9ced8', '#8a8f98', '#ffffff']).flatMap(rgb);
         theme = 'gate';
         boom(at.x, at.y, { power: 1.35, shake: 10, light: .35, lines: false });
+        quiet(form.querySelector('.nick'), 0, .92);
         sound('choose', i);
       });
     });
