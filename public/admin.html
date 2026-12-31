@@ -59,7 +59,7 @@
   </section>
   <section>
     <h2>フィナーレの動画</h2>
-    <p class="note">最後に、音つきで流れます。1本だけ、20秒以内、12MBまで。新しく入れると前の動画と入れ替わります。</p>
+    <p class="note">最後に、音つきで流れます。1本だけ、30秒以内、12MBまで。新しく入れると前の動画と入れ替わります。</p>
     <input type="file" id="finfile" accept="video/mp4,video/quicktime">
     <label class="go" for="finfile">フィナーレの動画を選ぶ</label>
     <div class="stack" id="fin"></div>
@@ -104,7 +104,7 @@
   const $ = (id) => document.getElementById(id);
   const key = decodeURIComponent(location.hash.slice(1));
   const say = (t) => { $('msg').textContent = t; };
-  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '20秒以内の動画にしてください。' };
+  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '30秒以内の動画にしてください。' };
   let info = null, skew = 0;
   async function api(method, path, body) {
     let r, j;
