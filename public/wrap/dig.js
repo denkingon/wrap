@@ -290,7 +290,7 @@
   const SIZE = (i) => GROUND[months[i].m][3] * clamp(Math.min(W / 390, H / 592), .74, 1.12);
   const SPOT = .46; // where in its month the find lies
 
-  let done = -1, struck = 0;
+  let done = -1;
   function digging(t, dt) {
     const D = depth(t), F = H * .6 + (1 - out(t / 700)) * H * .13, end = months.length * BAR;
     const wobble = still ? 0 : jolt;
@@ -320,7 +320,7 @@
       const y = (D - cam) + (lift - (D - cam)) * u - leave * leave * 420;
       if (!still) rays(W / 2, y, s * .95, t, (1 - leave) * .5);
       find(now, W / 2, y, s * (.55 + .5 * u), Math.sin(t / 130) * .06 + (1 - u) * .8);
-      if (done < now) { done = now; struck = t; dirt(W / 2, D - cam, 22, tones, 1.5); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); }
+      if (done < now) { done = now; dirt(W / 2, D - cam, 22, tones, 1.5); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); }
     } else if (now >= months.length - 1 && done < months.length && t > end) { done = months.length; sound('rise', (down - end) / 1000); jolt = 12; }
     team(D - cam + 2, tones, t > end);
     loose(dt);
@@ -421,7 +421,7 @@
   let POOL = { x: 195, y: 440, a: 170, b: 78 };
   function yard(t, dt, y0) {
     const s = t - OUT, grow = pop(s / 650), calm = clamp((t - BATH) / 900);
-    POOL = { x: W / 2, y: y0 + (H - y0) * .5, a: W * .45, b: (H - y0) * .36 };
+    POOL = { x: W / 2, y: y0 + (H - y0) * .43, a: W * .45, b: (H - y0) * .34 };
     const { x, y, a, b } = POOL;
     g.fillStyle = '#e9f1ff'; g.fillRect(-20, y0 - 1, W + 40, H - y0 + 20);
     g.fillStyle = '#cbd9f2'; g.fillRect(-20, y0 - 1, W + 40, 9);
@@ -444,6 +444,7 @@
     jet(jx, jy, tall, t, 1 - calm * .55);
     // Everybody.
     const n = folk.length, R = clamp(Math.sqrt(a * b * 1.5 / Math.max(n, 9)) * .56, 8.5, 19);
+    const real = performance.now();
     let labels = 0;
     for (const f of folk) {
       const X = x + f.x * a * .86, Y = y + f.y * b * .74, r = f.me ? Math.max(R * 1.3, 17) : R, q = (s - f.go) / f.fly;
@@ -454,12 +455,15 @@
         continue;
       }
       if (!f.in) { f.in = true; if (landed++ < 40) { drops(X, Y, f.me ? 16 : 5, f.me ? .7 : .45); if (f.me) sound('drop1'); } }
-      const jump = f.jump ? Math.max(0, 1 - (performance.now() - f.jump) / 420) : 0, bob = Math.sin(t / 520 + f.w) * 2.2 - Math.sin(jump * 3.14) * 34;
+      while (f.hops?.length && f.hops[0] < real) { f.hops.shift(); f.jump = real; drops(X, Y, 5, .5); }
+      const jump = f.jump ? Math.max(0, 1 - (real - f.jump) / 420) : 0, bob = Math.sin(t / 520 + f.w) * 2.2 - Math.sin(jump * 3.14) * 34;
       // Only what is above the water.
       const sprite = doll(f, r, true), z = r * 1.7, dry = clamp((r * .42 + z - bob + (jump ? 14 : 0)) / (z * 2));
       g.drawImage(sprite, 0, 0, sprite.width, sprite.height * dry, X - z, Y + bob - z, z * 2, z * 2 * dry);
       g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y + r * .42, r * 1.25, r * .34, 0, 0, 7); g.stroke();
-      if (f.name && !f.me && labels < 9 && (Math.floor(t / 1700) + Math.floor(f.w * 9)) % Math.max(1, Math.ceil(n / 9)) === 0) { labels++; f.tag = [f.name, X, Y - r * 1.75]; } else f.tag = null;
+      // Names: of those who jump, and otherwise of a few in turn.
+      const jumped = f.jump && real - f.jump < 1300;
+      if (f.name && !f.me && labels < 12 && (jumped || (labels < 6 && (Math.floor(t / 1700) + Math.floor(f.w * 9)) % Math.max(1, Math.ceil(n / 7)) === 0))) { labels++; f.tag = [f.name, X, Y - r * 1.75 + (jumped ? bob : 0)]; } else f.tag = null;
     }
     for (const f of folk) if (f.tag) tag(...f.tag, 11);
     if (Math.random() < .5) steam.push(puff(x + rnd(-a, a) * .8, y + rnd(-b, b) * .5, rnd(20, 46)));
@@ -509,7 +513,7 @@
   let scale = 1, fitted = false;
   addEventListener('resize', () => { ready = false; });
   function frame(now) {
-    if (!box.isConnected) { running = false; return; }
+    if (!box.isConnected) { running = fitted = false; sheets.clear(); return; } // over: give the memory back
     requestAnimationFrame(frame);
     const gap = now - last; last = now;
     const dt = Math.min(.05, gap / 1000);
@@ -534,9 +538,12 @@
   // ---------- tapping ----------
   const shown = () => sum + unsent;
   function write() { count.textContent = shown().toLocaleString('en-US'); total.hidden = phase === 'show' && !shown(); }
+  let wet = 0; // splashes nobody else has seen yet
   function flush() {
     waiting = null;
-    if (!unsent || !room.connected) return;
+    if (!room.connected) return;
+    if (wet && !unsent) { room.emit('dig', Math.min(wet, MOST)); wet = 0; waiting = setTimeout(flush, SEND); return; }
+    if (!unsent) return;
     const n = Math.min(unsent, MOST);
     room.emit('dig', n);
     sum += n; unsent -= n; // until the server has counted them
@@ -561,11 +568,16 @@
     } else if (phase === 'show' && ms() > BATH - 900) {
       drops(x, y, 9, .6); sound('drop1'); buzz(10);
       const me = folk.find((f) => f.me); if (me) me.jump = performance.now();
+      wet++; if (!waiting) waiting = setTimeout(flush, 60);
     } else if (phase === 'title') { dirt(x, y, 4, ['#fff', '#d4e8ff'], .7); sound('pop'); }
   }
   canvas.addEventListener('pointerdown', tap);
   canvas.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false }); // no zooming, no selecting
-  room.on('dig', (x) => { sum = Math.max(sum, x.n); if (x.who) seen(x.who); write(); });
+  function hop(rows) {
+    const t = performance.now();
+    for (const [p, , n] of rows) { const f = p !== crowd.me.p && folk.find((x) => x.p === p), m = Math.min(n, 3); if (f) f.hops = Array.from({ length: m }, (_, i) => t + (i + Math.random() * .6) * (SEND / m)); }
+  }
+  room.on('dig', (x) => { sum = Math.max(sum, x.n); if (x.who) (phase === 'show' ? hop : seen)(x.who); write(); });
 
   // o: { card, L, phase, since (ms this part has been up), secs, still }
   window.WRAP_DIG = {
@@ -575,13 +587,13 @@
       from = performance.now() - o.since;
       months = c.months; down = c.secs[1] * 1000;
       if (news && phase !== 'show') { burst = false; landed = 0; done = phase === 'ask' ? Math.floor((o.since - SPOT * BAR) / BAR) : -1; bits = []; steam = []; }
-      if (news && phase === 'title') { sum = mine = unsent = 0; crew.length = 0; }
+      if (news && phase === 'title') { sum = mine = unsent = wet = 0; crew.length = 0; }
       if (news && phase === 'show') { gather(); burst = o.since > OUT + 400; flush(); if (o.since < 600) sound('roll', 1.4); }
       if (news && room.connected) room.emit('dig', 0); // how many so far
       box.className = 'dig ' + phase;
       const [a, z] = L(phase === 'show' ? c.dug : c.count).split('{n}');
       before.textContent = a; after.textContent = z;
-      order.textContent = L(phase === 'title' ? c.ready : c.call);
+      order.textContent = L({ title: c.ready, ask: c.call, show: c.splash }[phase]);
       words.replaceChildren(...(phase === 'title' ? [el('h1', { class: 'slam' }, L(c.title).split('\n').map((x, i) => el('span', { style: `--i:${i}` }, x)))] : phase === 'show' ? [el('strong', null, L(c.out)), el('h2', null, L(c.end))] : []));
       write();
       ready = false;

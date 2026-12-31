@@ -63,6 +63,19 @@ test('only while it is time to dig, and each show begins at zero', async () => {
   s.dig.stop();
 });
 
+test('in the hot spring taps only splash', async () => {
+  const s = setup(Date.now() - ask.to - 6000), a = s.phone('a', 0);
+  s.tap(a, 3);
+  await rest(30);
+  assert.deepStrictEqual(s.sent, [{ n: 0, who: [['a', 0, 3]] }], 'the others see it, the total stays');
+  assert.strictEqual(s.kept.size, 0);
+  s.show.startAt -= 20000; // the next card
+  s.tap(a, 3);
+  await rest(30);
+  assert.strictEqual(s.sent.length, 1);
+  s.dig.stop();
+});
+
 test('a room with a big crowd sends short messages', async () => {
   const s = setup(Date.now() - ask.from - 3000);
   for (let i = 0; i < 130; i++) s.tap(s.phone('p' + i, i % 5), 6);

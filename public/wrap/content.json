@@ -91,6 +91,7 @@
       "title": { "ja": "温泉\n掘り当てる\nから俺ら", "en": "We’ll dig\nour own\nhot spring" },
       "ready": { "ja": "画面を連打する準備！", "en": "Get ready to tap!" },
       "call": { "ja": "画面を連打！", "en": "Tap, tap, tap!" },
+      "splash": { "ja": "押すと、はねる！", "en": "Tap to splash!" },
       "count": { "ja": "みんなで{n}回", "en": "{n} taps together" },
       "mine": { "ja": "{n}回！", "en": "{n}!" },
       "dug": { "ja": "みんなで{n}回掘った", "en": "We dug {n} times" },
