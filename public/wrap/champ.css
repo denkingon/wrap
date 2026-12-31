@@ -3,7 +3,7 @@
 .crown .num { flex: none; min-width: 104px; height: 104px; padding: 0 20px; border-radius: 28px; display: grid; place-items: center; background: #ffe100; color: #1d1000; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .16), 0 0 0 5px #fff; font-size: 66px; line-height: 1; }
 .crown .num[hidden] { display: none; }
 .crown > div:last-child { min-width: 0; }
-.crown .kicker { margin: 0 0 4px; }
+.crown .kicker { margin: 0 0 4px; font: 400 21px/1.2 var(--head, inherit); color: #ffe100; }
 .crown strong { display: block; font: 400 30px/1.2 var(--head, inherit); overflow-wrap: anywhere; }
 .crown strong::before { content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .3em; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #fff; }
 .none .crown strong::before { display: none; }
@@ -11,20 +11,30 @@
 .crown .prize { margin-top: 6px; font-size: 16px; font-weight: 800; }
 .says { padding: 13px 16px; border-radius: 18px; background: rgba(0, 0, 0, .34); color: #fff; font-size: 20px; font-weight: 800; line-height: 1.3; text-align: center; }
 .says[hidden] { display: none; }
-.says b { display: inline-block; min-width: 1.7em; margin-left: .5em; border-radius: 1em; background: #ffe100; color: #1d1000; font-variant-numeric: tabular-nums; }
-.says b:empty { display: none; }
 .says.got { background: #fff; color: #111; font-size: clamp(21px, calc((100vw - 82px) / var(--n)), 46px); font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; box-shadow: 0 0 0 5px #ffe100, 0 8px 0 5px rgba(0, 0, 0, .28); animation: says .55s var(--ease) both; }
 .t-champ .shouts .taps button { background: #ff3b2f; }
-.crown + .says { margin-top: 5px; }
+.crown + .reporter + .says { margin-top: 5px; }
+/* Someone asks how it feels. */
+.reporter { display: flex; align-items: center; gap: 16px; animation: crown .5s var(--ease) 1.3s both; }
+.reporter[hidden] { display: none; }
+.reporter svg { flex: none; width: 104px; height: 104px; margin: -4px 0 -4px -6px; border-radius: 24px; background: #ffe1a8; }
+.reporter p { position: relative; flex: 1; padding: 12px 14px; border-radius: 18px; background: #fff; color: #111; font-size: 18px; font-weight: 900; line-height: 1.4; }
+.reporter p::before { content: ""; position: absolute; left: -17px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right-color: #fff; }
+.reporter span { white-space: pre-line; }
+.reporter b { display: inline-block; min-width: 1.9em; margin-left: .4em; border-radius: 1em; background: #ff2a1c; color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.reporter b:empty { display: none; }
 .me .crown .kicker { color: #ffe100; font-size: 20px; }
 @keyframes crown { from { opacity: 0; transform: scale(1.7) rotate(-6deg); } }
 @keyframes says { from { opacity: 0; transform: scale(.3) rotate(-8deg); } 60% { transform: scale(1.08) rotate(2deg); } }
 /* The winner is typing: what is asked and how long there is stay in view. */
-.typing .t-champ .reveal:has(.shouts) > .says { display: block; }
+.typing .t-champ .reveal:has(.shouts) > .says:not([hidden]) { display: block; }
+.typing .t-champ .reveal:has(.shouts) > .reporter:not([hidden]) { display: flex; }
+.typing .reporter svg { width: 60px; height: 60px; border-radius: 16px; }
 @media (max-height: 700px) {
   .crown .num { min-width: 78px; height: 78px; padding: 0 14px; border-radius: 22px; font-size: 48px; }
   .crown strong { font-size: 25px; }
   .none .crown strong { font-size: 32px; }
   .says { padding: 9px 13px; font-size: 17px; }
+  .reporter { gap: 14px; } .reporter svg { width: 82px; height: 82px; } .reporter p { padding: 9px 12px; font-size: 16px; }
 }
-@media (max-width: 350px) { .on .t-champ .stream p { padding: 6px 11px 6px 9px; font-size: 14px; } }
+@media (max-width: 350px) { .reporter svg { width: 66px; height: 66px; } .reporter p { padding: 8px 10px; font-size: 14px; } .on .t-champ .stream p { padding: 6px 11px 6px 9px; font-size: 14px; } }

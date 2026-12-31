@@ -180,6 +180,27 @@ test('on the map people can move, and only dots with someone on them are sent', 
   }, [...content.cards.filter((c) => c.id !== 'spot'), { type: 'map', id: 'spot', places: [{ ja: '寮' }, { ja: 'その他', write: true }] }]);
 });
 
+test('people abroad stand on the world, and its button is not an answer', async () => {
+  const { PLACE, WORLD, GLOBE } = require('../public/wrap/map.js');
+  const at = content.cards.find((c) => c.id === 'spot').places.findIndex((p) => p.world);
+  await withServer(async ({ vote }) => {
+    await vote(1, { bld: 1, spot: WORLD + 18 });
+    await vote(2, { bld: 0, spot: PLACE });
+    await vote(3, { bld: 0, spot: PLACE + at });
+    const t = await (await vote(4, { bld: 2, spot: WORLD + GLOBE.length })).json();
+    assert.deepEqual(t.by.spot, { [PLACE]: [1, 0, 0, 0, 0], [WORLD + 18]: [0, 1, 0, 0, 0] });
+  }, content.cards);
+});
+
+test('a quiz tells who chose what by building, the number game does not', async () => {
+  await withServer(async ({ vote }) => {
+    await vote(1, { bld: 1, borrow: 2, num: 4 });
+    const t = await (await vote(2, { bld: 3, borrow: 2 })).json();
+    assert.deepEqual(t.by.borrow[2], [0, 1, 0, 1, 0]);
+    assert.equal(t.by.num, undefined);
+  }, content.cards);
+});
+
 test('nobody is matched while it is switched off in content.json', async () => {
   await withServer(async ({ base, admin }) => {
     const two = [await phone(base, 1, 0), await phone(base, 2, 1)];
