@@ -249,7 +249,6 @@ header.dark #watching::before { background: #14783f; }
 [data-mode=wait] .stripes { opacity: .45; }
 .chip.new { animation: dot .35s var(--ease) both; }
 @media (max-height: 640px) { .asking .icons svg { width: 50px; } .asking .opt { min-height: 44px; padding: 5px 12px; } .asking .opts { gap: 7px; } .asking .body { gap: 9px; padding-bottom: 6px; } .asking .card { padding-top: calc(118px + env(safe-area-inset-top)); } #clock { margin-top: 0; height: 46px; } }
-@media (max-width: 370px) { #stamps button { min-width: 42px; } #stamps .stamp { --s: 38px; } #stamps .word { --s: 33px; } }
 @media (max-width: 350px) { .blds .opt { font-size: 14px; padding: 8px; gap: 6px; } .blds .opt b { width: 22px; height: 22px; } #lang { padding: 0 10px; margin-left: 4px; } }
 
 /* The waiting screen. */

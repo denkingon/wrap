@@ -416,13 +416,19 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 #until b { font-weight: 400; }
 
 /* ---------- stamps ---------- */
+/* As large as the phone allows, to hit without looking: the seven that are always
+   there fill the row, edge to edge, and all of its height takes the tap. */
+#app { --dock: calc(72px + env(safe-area-inset-bottom)); --tap: clamp(41px, (100vw - 58px) / 7, 58px); }
+@media (max-height: 640px) { #app { --dock: calc(64px + env(safe-area-inset-bottom)); } } /* the choices come first */
 #stamps { background: rgba(0, 0, 0, .3); }
-#stamps .line { gap: 1px; padding: 0 10px 0 6px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
-#stamps button { min-width: 41px; transition: transform .22s var(--pop); }
+#stamps .line { align-self: stretch; gap: 0; padding: 0 0 0 5px; }
+#stamps button { min-width: var(--tap); height: 100%; transition: transform .22s var(--pop); }
 #stamps button:active { transform: scale(.72) rotate(-8deg); transition-duration: .04s; }
-#stamps .stamp { --s: 38px; }
-#stamps .word { --s: 34px; }
-#stamps .plus { width: 42px; min-width: 42px; height: 42px; margin: 0 7px 0 0; background: #ffe100; }
+#stamps .stamp { --s: calc(var(--tap) - 2px); }
+#stamps .word { width: var(--s); height: calc(var(--s) * .86); padding: 0; align-content: center; border-radius: calc(var(--s) * .27); font-size: calc(var(--s) * .29); line-height: 1.14; letter-spacing: -.05em; }
+#stamps .word b { display: block; }
+#stamps .plus { width: 44px; min-width: 44px; height: 44px; margin: 0 5px 0 3px; background: #ffe100; }
+.stamp b { font-weight: inherit; }
 .stamp { font-weight: 400; }
 #air { position: absolute; inset: 0; }
 #sky .fly { will-change: transform; }
@@ -491,6 +497,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   h2 { font-size: 22px; } .t-quiz h2 { font-size: 20px; } .t-quiz h2.long { font-size: 17px; }
   .icons svg, .asking .icons svg { width: 48px; }
   .on .t-quiz.p-ask .opts { min-height: 150px; gap: 9px; }
+  .on .t-quiz.p-ask .talk ~ .opts { min-height: 130px; gap: 8px; } .t-quiz .reveal:has(.talk) { gap: 6px; }
   .t-quiz .opt { font-size: 17px; padding: 8px 6px 6px; border-radius: 16px; }
   .t-quiz .opt svg { width: 44px; height: 44px; } .t-quiz .opt > b { width: 22px; height: 22px; font-size: 13px; left: 6px; top: 6px; }
   .t-quiz .big .opt > span:not(.pct) { font-size: 40px; }
@@ -510,7 +517,6 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .t-quiz .locked .opt svg { width: 26px; height: 26px; } .t-quiz .locked .opt svg + span { padding-left: 24px; font-size: 13.5px; }
   :root:lang(en) #gate h2 { font-size: 20px; } :root:lang(en) #gate .total { font-size: 21px; } :root:lang(en) #gate .total small { font-size: 13px; }
   #onair { font-size: 13px; } #onair > b { padding: 0 6px; font-size: 12px; } #onair .n { padding: 0 7px 0 6px; } #lang { padding: 0 9px; } #sound { width: 34px; } .tools { gap: 6px; }
-  #stamps button { min-width: 40px; } #stamps .stamp { --s: 36px; } #stamps .word { --s: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
 

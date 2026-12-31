@@ -14,7 +14,7 @@
     4: { letter: 'H', color: '#8a8f98' },
     laugh: { emoji: '😂', name: '笑う / Laugh' },
     cry: { emoji: '😭', name: '泣く / Cry' },
-    mochu: { word: 'もっちゅ〜', name: 'もっちゅ〜' },
+    mochu: { word: ['もっ', 'ちゅ〜'], name: 'もっちゅ〜' }, // two lines in the row, one in the air
     pine: { emoji: '🍍', name: 'パイナップル / Pineapple' },
     goat: { emoji: '🐐', name: 'ヤギ / Goat' },
     sign: { text: '駐違車反', shape: 'sign', color: 1, name: '駐違車反 / No parking' },
@@ -77,7 +77,7 @@
   function face(kind) {
     const s = kindOf(kind);
     if (s.shape) return draw(s);
-    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, s.letter || s.emoji || s.word);
+    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, s.letter || s.emoji || s.word.map((x) => el('b', null, x)));
     if (s.color) n.style.setProperty('--c', s.color);
     return n;
   }
