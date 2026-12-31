@@ -73,10 +73,10 @@ class Writes {
     if (!Array.isArray(texts)) conn.emit('writes', { [id]: q.list() });
   }
 
-  // For pairing: key -> text, over all questions
+  // For pairing: key -> [question, text], over all questions
   of(p) {
     const all = new Map();
-    for (const [id, q] of this.qs) for (const t of q.people.get(p) || []) if (!q.hidden.has(keyOf(t))) all.set(id + ':' + keyOf(t), t);
+    for (const [id, q] of this.qs) for (const t of q.people.get(p) || []) if (!q.hidden.has(keyOf(t))) all.set(id + ':' + keyOf(t), [id, t]);
     return all;
   }
 

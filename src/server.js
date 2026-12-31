@@ -61,7 +61,7 @@ function createServer(opts = {}) {
   }
 
   // Votes are kept in memory here; the Cloudflare version stores them.
-  const wrap = new Wrap(wrapContent);
+  const wrap = new Wrap(opts.wrapContent || wrapContent);
   const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const room = new Room(() => wrapWss.clients);
   addStamps(room);
@@ -71,7 +71,7 @@ function createServer(opts = {}) {
   const media = new Media(store);
   const writes = new Writes({ room, store, cards: wrapContent.cards });
   const pairs = new Pairs({
-    room, crowd, store, wrote: (p) => writes.of(p), open: () => clock.reached('pair'), startAt: () => clock.startAt,
+    room, crowd, store, wrote: (p) => writes.of(p), open: () => clock.reached('pair'), startAt: () => clock.startAt, talk: () => clock.talk(),
     answers: () => new Map([...wrap.people].map(([id, a]) => [publicId(id), wrap.shared(a)])),
   });
   const clock = new ShowClock({

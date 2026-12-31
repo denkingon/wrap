@@ -78,7 +78,7 @@ export class ShowRoom extends DurableObject {
     this.writes = new Writes({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
     this.pairs = new Pairs({
       room: this.room, crowd: this.crowd, store: ctx.storage, wrote: (p) => this.writes.of(p),
-      open: () => this.clock.reached('pair'), startAt: () => this.clock.startAt,
+      open: () => this.clock.reached('pair'), startAt: () => this.clock.startAt, talk: () => this.clock.talk(),
       answers: () => new Map([...this.wrap.people].map(([id, a]) => [publicId(id), this.wrap.shared(a)])),
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });

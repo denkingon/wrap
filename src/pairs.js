@@ -1,7 +1,8 @@
 'use strict';
 // Pairs: when the pair card comes up, everyone on it gets the person whose
 // answers were most like theirs, from another building where possible, and a
-// chat that only the two of them see. An odd one out makes a group of three.
+// chat that only the two of them see, for the last seconds of the card. An odd
+// one out makes a group of three. What was said can be read until it is deleted.
 // Everything is deleted KEEP ms after the show started.
 //
 // Events:  pair  phone -> server  (asks); server -> phone  the state, see view()
@@ -16,9 +17,10 @@ const KEEP = 24 * 3600e3;
 const MAX_CHARS = 100;
 const MAX_MESSAGES = 200; // per pair
 const SAY_EVERY = 300; // ms, per phone
+const GRACE = 1500; // ms, for messages on their way when the time is up
 const OTHER_BUILDING = 1.25; // worth a little more than one answer in common
 
-// What two or more people have in common. each: [{ a: { question: value }, w: Map(key -> text) }]
+// What two or more people have in common. each: [{ a: { question: value }, w: Map(key -> [question, text]) }]
 function common(each) {
   const [first, ...rest] = each;
   return {
@@ -49,7 +51,7 @@ function match(people, random = Math.random) {
 }
 
 class Pairs {
-  // opts: { room, crowd, store, answers() -> Map(p -> { question: value }), wrote(p), open() -> bool, startAt(), later(time) }
+  // opts: { room, crowd, store, answers() -> Map(p -> { question: value }), wrote(p), open() -> bool, startAt(), talk() -> [from, to], later(time) }
   // open(): the pair card has come up. later(): asks to be cleaned up at that time.
   constructor(opts) {
     Object.assign(this, { gather: GATHER, later() {} }, opts);
@@ -89,7 +91,7 @@ class Pairs {
     const start = this.startAt();
     if (this.run && start > this.run + 60000 && this.open()) await this.clear(); // another show
     if (this.of.has(p)) return conn.emit('pair', this.view(p));
-    if (this.off || !this.open() || Date.now() >= start + KEEP) return conn.emit('pair', null);
+    if (this.off || !this.open() || Date.now() >= this.talk()[1]) return conn.emit('pair', null);
     if (!this.run) { this.run = start; this.later(start + KEEP); }
     this.waiting.add(p);
     conn.emit('pair', { wait: true });
@@ -149,6 +151,8 @@ class Pairs {
     if (g.left.includes(p) || g.ps.length - g.left.length < 2) return;
     const s = clean(text, MAX_CHARS);
     const now = Date.now();
+    const [from, to] = this.talk();
+    if (now < from - GRACE || now > to + GRACE) return;
     if (!s || now - (this.last.get(p) || 0) < SAY_EVERY) return;
     this.last.set(p, now);
     const m = [p, s, now];

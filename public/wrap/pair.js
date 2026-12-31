@@ -1,4 +1,5 @@
-// Your pair: whoever answered most like you, and a chat only you two see. One
+// Your pair: whoever answered most like you, and a chat only you two see that is
+// open for the last seconds of the card. One
 // element is reused across redraws, so a half-typed message is never lost.
 // Server side: src/pairs.js.
 (function () {
@@ -20,6 +21,8 @@
     here: { ja: 'いま見ています', en: 'Here now' },
     away: { ja: 'いまは見ていません', en: 'Not here right now' },
     private: { ja: '{n}人だけに見えます。1日で消えます。', en: 'Only the {n} of you can see this. Gone in a day.' },
+    soon: { ja: 'このあと{s}秒だけ、話せます。', en: 'You get {s} seconds to talk.' },
+    over: { ja: '時間になりました。', en: 'Time’s up.' },
     ph: { ja: 'メッセージ', en: 'Message' },
     send: { ja: '送る', en: 'Send' },
     leave: { ja: '抜ける', en: 'Leave' },
@@ -35,7 +38,8 @@
     { ja: 'どこに住んでる？', en: 'Where do you live?' },
     { ja: '来年、一緒にやろう！', en: 'Let’s do it together next year!' },
   ];
-  let opts = null, state = null, wanted = false, unread = 0, sure = null;
+  let opts = null, state = null, wanted = false, sure = null;
+  let phase = 'over', secs = 0; // 'meet', then 'talk', then 'over'; and how long the talk lasts
   const L = (k, v = {}) => t(UI[k], opts.lang()).replace(/\{(\w+)\}/g, (_, n) => v[n]);
   const me = () => window.WRAP_CROWD.me.p;
 
@@ -46,11 +50,12 @@
   const input = el('input', { type: 'text', enterkeyhint: 'send', autocomplete: 'off', maxlength: MAX });
   const go = el('button', { type: 'submit', onpointerdown: (ev) => ev.preventDefault() }); // keeps the keyboard open
   const form = el('form', { class: 'line-in', onsubmit: (ev) => { ev.preventDefault(); if (say(input.value)) input.value = ''; } }, input, go);
+  const soon = el('p', { class: 'soon' });
   const small = el('small');
   const leave = el('button', { type: 'button', onclick: bye });
   const foot = el('div', { class: 'foot' }, small, leave);
   const finding = el('div', { class: 'finding', role: 'status' }, el('div', { class: 'two', 'aria-hidden': 'true' }, el('i'), el('i')), el('h2'));
-  const box = el('div', { class: 'pairbox' }, finding, who, both, log, hello, form, foot);
+  const box = el('div', { class: 'pairbox' }, finding, who, both, soon, log, hello, form, foot);
 
   function say(text) {
     text = text.trim();
@@ -82,7 +87,7 @@
     if (!opts) return;
     const on = !!state?.with;
     finding.hidden = on;
-    for (const n of [who, both, log, hello, form, foot]) n.hidden = !on;
+    for (const n of [who, both, soon, log, hello, form, foot]) n.hidden = !on;
     finding.classList.toggle('none', state === false);
     finding.lastChild.textContent = L(state === false ? 'none' : 'finding');
     if (!on) return;
@@ -90,21 +95,27 @@
     who.replaceChildren(el('p', { class: 'kicker' }, L('title')), ...them.map((x) => el('div', { class: 'person' },
       el('b', { style: `--c:${color(x.b)}` }, LETTERS[x.b]),
       el('span', null, el('strong', null, nameOf(x)), el('small', { class: window.WRAP_CROWD.isHere(x.p) ? 'here' : null }, L(window.WRAP_CROWD.isHere(x.p) ? 'here' : 'away'))))));
-    const same = [...state.q.map(opts.answerText), ...state.w.map(window.WRAP_WRITE.say)].filter(Boolean).slice(0, 6);
+    const same = [...state.q.map(opts.answerText), ...state.w.map(([id, text]) => window.WRAP_WRITE.full(id, text))].filter(Boolean).slice(0, 6);
     both.replaceChildren(el('small', null, L(!same.length ? 'nothing' : them.length > 1 ? 'three' : 'both')), ...same.map((x) => el('span', null, x)));
     log.replaceChildren(...msgs.map((m, i) => bubble(m, msgs[i - 1])));
     const out = left.includes(me());
     const alone = them.every((x) => left.includes(x.p));
-    const shut = state.off || out || alone;
-    if (shut) log.append(el('p', { class: 'info' }, L(state.off ? 'off' : out ? 'left' : 'gone')));
-    form.hidden = shut;
-    hello.hidden = shut || msgs.some((m) => m[0] === me());
+    const over = phase === 'over';
+    const shut = state.off || out || alone || over;
+    box.classList.toggle('meet', phase === 'meet');
+    soon.hidden = phase !== 'meet';
+    soon.textContent = L('soon', { s: secs });
+    log.hidden = foot.hidden = phase === 'meet';
+    if (shut) log.append(el('p', { class: 'info' }, L(state.off ? 'off' : out ? 'left' : over ? 'over' : 'gone')));
+    if (shut && document.activeElement === input) input.blur(); // puts the keyboard away
+    form.hidden = shut || phase !== 'talk';
+    hello.hidden = form.hidden || msgs.some((m) => m[0] === me());
     hello.replaceChildren(...HELLO.map((x) => el('button', { type: 'button', onclick: () => say(t(x, opts.lang())) }, t(x, opts.lang()))));
     input.placeholder = L('ph');
     input.setAttribute('aria-label', L('ph'));
     go.textContent = L('send');
     small.textContent = L('private', { n: them.length + 1 });
-    leave.hidden = out;
+    leave.hidden = out || over;
     if (!sure) leave.textContent = L('leave');
     bottom();
     requestAnimationFrame(bottom);
@@ -125,7 +136,6 @@
     state.msgs.push(m);
     draw();
     small.textContent = L('private', { n: state.with.length + 1 });
-    if (m[0] !== me() && !opts.visible()) { unread++; opts.onNews(); }
   });
   live.on('crowd', () => { if (state?.with && box.isConnected) draw(); });
 
@@ -138,10 +148,11 @@
       if (wanted) ask();
     },
     // The card came up: get into the draw, or read what is there.
-    ask() { wanted = true; unread = 0; if (!state?.with) ask(); requestAnimationFrame(bottom); },
+    ask() { wanted = true; if (!state?.with) ask(); requestAnimationFrame(bottom); },
     has: () => !!state?.with,
-    get unread() { return unread; },
+    // Called by the show's clock.
+    at(now, ms) { if (now === phase) return; phase = now; secs = Math.round(ms / 1000); draw(); },
     relang: draw,
-    reset() { state = null; wanted = false; unread = 0; input.value = ''; try { localStorage.removeItem(KEY); } catch { /* private mode */ } draw(); },
+    reset() { state = null; wanted = false; input.value = ''; try { localStorage.removeItem(KEY); } catch { /* private mode */ } draw(); },
   };
 })();

@@ -10,6 +10,7 @@
   const KEY = 'hvwrap26:write:';
   const UI = {
     write: { ja: '自分で書く（16文字まで）', en: 'Write your own (max 16)' },
+    what: { ja: '何する？', en: 'do what?' },
     add: { ja: '追加', en: 'Add' },
     long: { ja: '16文字までにしてください。', en: 'Please keep it to 16 letters.' },
     people: { ja: '{n}人', en: '{n}' },
@@ -18,15 +19,21 @@
   const L = (k) => t(UI[k], lang());
   const qs = new Map();
 
-  function question(id, ideas) {
+  // lead: optional words that every idea starts with. They are shown, never sent.
+  function question(id, ideas, lead) {
     let open = true, list = ideas.map((x) => [x.ja, 0]), mine = [], unanswered = 0, long = false;
     try { mine = JSON.parse(localStorage.getItem(KEY + id)) || []; } catch { /* nothing yet */ }
     // Ideas from content.json are counted in Japanese and shown in either language.
     const say = (text) => t(ideas.find((x) => x.ja === text) || text, lang());
+    const first = () => (lead ? t(lead, lang()) + (lang() === 'ja' ? '' : ' ') : '');
+    const words = (text) => [lead ? el('i', null, first()) : '', say(text)];
+    const bare = (text) => { for (const x of Object.values(lead || {})) if (text.startsWith(x)) return text.slice(x.length).trim(); return text; };
 
     const input = el('input', { type: 'text', enterkeyhint: 'send', autocomplete: 'off', maxlength: 60 });
+    const start = el('b', { hidden: !lead, 'aria-hidden': 'true' });
+    const field = el('label', { class: 'field' }, start, input);
     const add = el('button', { type: 'submit', onpointerdown: (ev) => ev.preventDefault() }); // keeps the keyboard open
-    const form = el('form', { class: 'line-in', onsubmit: (ev) => { ev.preventDefault(); write(); } }, input, add);
+    const form = el('form', { class: 'line-in', onsubmit: (ev) => { ev.preventDefault(); write(); } }, field, add);
     const err = el('p', { class: 'err', role: 'status', hidden: true });
     const chips = el('div', { class: 'writes' });
     const wall = el('div', { class: 'writes wall' });
@@ -45,7 +52,7 @@
       send();
     }
     function write() {
-      const text = input.value.trim();
+      const text = bare(input.value.trim());
       if (!text) return;
       long = Array.from(text).length > MAX;
       if (!long && mine.length < MAX_EACH) {
@@ -58,8 +65,9 @@
     function draw() {
       form.hidden = chips.hidden = !open;
       wall.hidden = open;
-      input.placeholder = L('write');
-      input.setAttribute('aria-label', L('write'));
+      start.textContent = first();
+      input.placeholder = L(lead ? 'what' : 'write');
+      input.setAttribute('aria-label', first() + L('write'));
       add.textContent = L('add');
       err.hidden = !long || !open;
       err.textContent = L('long');
@@ -75,26 +83,27 @@
             chips.append(b);
           }
           b.setAttribute('aria-pressed', String(mine.includes(text)));
-          b.firstChild.textContent = say(text);
+          b.firstChild.replaceChildren(...words(text));
           b.lastChild.textContent = n || '';
         }
       } else {
         const some = [...all].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         const top = some[0]?.[1] || 1;
-        wall.replaceChildren(...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, say(text), el('small', null, L('people').replace('{n}', n)))));
+        wall.replaceChildren(...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, ...words(text), el('small', null, L('people').replace('{n}', n)))));
       }
     }
     draw();
 
     return {
-      draw, say,
+      draw,
+      full: (text) => first() + say(text),
       box(isOpen) {
         if (open && !isOpen && input.value.trim()) write(); // time ran out while typing
         open = isOpen;
         draw();
         return box;
       },
-      list: () => list.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([text, n]) => ({ text: say(text), n, mine: mine.includes(text) })),
+      list: () => list.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([text, n]) => ({ text: first() + say(text), n, mine: mine.includes(text) })),
       hello() { unanswered = 0; if (mine.length) { unanswered++; live.emit('write', id, mine); } unanswered++; live.emit('write', id, null); },
       wrote(texts) {
         unanswered = Math.max(0, unanswered - 1);
@@ -116,13 +125,13 @@
   window.WRAP_WRITE = {
     start(o) {
       lang = o.lang;
-      for (const c of o.cards) if (c.type === 'write') qs.set(c.id, question(c.id, c.ideas || []));
+      for (const c of o.cards) if (c.type === 'write') qs.set(c.id, question(c.id, c.ideas || [], c.lead));
       hello();
     },
     box: (id, open) => qs.get(id).box(open),
     list: (id) => qs.get(id).list(),
-    // Any idea in the person's language, whichever question it came from.
-    say(text) { for (const q of qs.values()) { const s = q.say(text); if (s !== text) return s; } return text; },
+    // One idea as people see it, in their language.
+    full: (id, text) => qs.get(id)?.full(text),
     relang() { for (const q of qs.values()) q.draw(); },
     reset() { for (const q of qs.values()) q.reset(); },
   };

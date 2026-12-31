@@ -269,11 +269,39 @@ header.dark #watching::before { background: #14783f; }
 .spots i { width: var(--d); height: var(--d); border-radius: 50%; background: var(--c); animation: dot .3s ease-out both; animation-delay: calc(min(var(--i), 150) * 7ms); }
 .spots .me { box-shadow: 0 0 0 2px #111, 0 0 0 4px #fff; }
 
+/* Which prefecture: a list to tap, then a dot per person on a map of squares. */
+.t-map { --r0: #d5e3ff; --r1: #ffd9d2; --r2: #d3f3dc; --r3: #ffedb5; --r4: #e6d8ff; --r5: #ffd6ea; }
+.prefs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.prefs > div { grid-column: 1 / -1; display: flex; gap: 5px; }
+.prefs > div button { flex: 1; }
+.prefs button { min-height: 40px; padding: 0 2px; border-radius: 10px; background: var(--c, #fff); color: #111; font-weight: 800; font-size: 15px; }
+.prefs.en button { font-size: 11px; }
+.prefs .no { opacity: .35; }
+.prefs .yes { background: #ffd23f; box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
+.t-map .body { gap: 12px; }
+.japan { position: relative; aspect-ratio: 13 / 12; width: 100%; }
+.japan > i { position: absolute; border-radius: 5px; background: rgba(255, 255, 255, .1); }
+.japan .on { background: rgba(255, 255, 255, .24); }
+.japan .dot { border-radius: 50%; background: #ffd23f; animation: dot .35s var(--ease) both; animation-delay: calc(min(var(--i), 200) * 9ms); }
+.japan .me { z-index: 1; background: #ff4a3d; box-shadow: 0 0 0 2px #fff; }
+.sum { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.sum p { font-size: 17px; font-weight: 800; }
+.sum strong { margin-right: 4px; font: 900 62px/1 var(--head); font-variant-numeric: tabular-nums; }
+.most { display: flex; flex-wrap: wrap; gap: 7px; }
+.most span, .sum span { padding: 6px 11px; border-radius: 10px; background: rgba(255, 255, 255, .16); font-size: 15px; font-weight: 700; }
+.most b, .sum span b { margin-left: 7px; font-variant-numeric: tabular-nums; }
+.most .mine, .sum .mine { background: #ff4a3d; color: #111; }
+
 /* A line to write in, and what everyone wrote. */
 .line-in { display: flex; gap: 8px; }
 .line-in input { font: inherit; font-size: 17px; font-weight: 700; flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 0; border-radius: 25px; background: #fff; color: #111; }
 .line-in input::placeholder { color: #6b6b6b; font-weight: 600; }
-.line-in input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.line-in input:focus-visible, .field:focus-within { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.field { display: flex; align-items: center; flex: 1; min-width: 0; border-radius: 25px; background: #fff; color: #111; }
+.field b { flex: none; padding-left: 16px; font-size: 15px; font-weight: 800; white-space: pre; }
+.field b:not([hidden]) + input { padding-left: 5px; }
+.field input:focus-visible { outline: 0; }
+.writes i { font-style: normal; font-size: .78em; opacity: .85; }
 .line-in button { flex: none; min-width: 72px; height: 50px; padding: 0 18px; border-radius: 25px; background: #111; font-weight: 800; font-size: 16px; }
 .line-in[hidden], .writes[hidden], .err[hidden], .pairbox [hidden] { display: none; }
 /* The line to write in stays put, the ideas scroll under it. */
@@ -304,6 +332,9 @@ header.dark #watching::before { background: #14783f; }
 .person .here::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #3ddc84; }
 .both { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; font-size: 15px; font-weight: 700; }
 .both span { padding: 5px 11px; border-radius: 10px; background: #ffd23f; color: #111; font-weight: 800; }
+.pairbox .soon { font: 900 24px/1.4 var(--head); }
+.meet { justify-content: center; gap: 24px; }
+.meet .person b { width: 84px; height: 84px; font-size: 44px; } .meet .person strong { font-size: 34px; } .meet .both { font-size: 17px; }
 .log { flex: 1; min-height: 90px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 18px; background: rgba(0, 0, 0, .22); }
 .log p { align-self: flex-start; max-width: 82%; padding: 9px 13px; border-radius: 17px 17px 17px 5px; background: #fff; color: #111; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 .log > :first-child { margin-top: auto; }
@@ -321,4 +352,5 @@ header.dark #watching::before { background: #14783f; }
 
 .typing #stamps, .typing .hello, .typing .foot, .typing .t-pair > .go, .typing .both, .typing .t-pair .kicker { display: none; }
 .typing .person b { width: 34px; height: 34px; border-width: 3px; font-size: 17px; } .typing .person strong { font-size: 18px; } .typing .person small { display: none; }
-@media (max-height: 640px) { .person b { width: 42px; height: 42px; font-size: 22px; } .person strong { font-size: 20px; } .pairbox { gap: 9px; } .both, .hello { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .both > *, .hello > * { flex: none; } .both small { max-width: 60vw; } .log { min-height: 60px; padding: 9px; } .writes button { min-height: 40px; font-size: 15px; } .place { gap: 4px; } }
+@media (max-height: 780px) { .prefs button { min-height: 33px; } }
+@media (max-height: 640px) { .prefs { grid-template-columns: repeat(6, 1fr); gap: 4px; } .prefs.en { grid-template-columns: repeat(5, 1fr); } .prefs button { font-size: 13px; min-height: 32px; } .prefs.en button { font-size: 10px; min-height: 26px; } .sum strong { font-size: 44px; } .person b { width: 42px; height: 42px; font-size: 22px; } .person strong { font-size: 20px; } .pairbox { gap: 9px; } .both, .hello { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .both > *, .hello > * { flex: none; } .both small { max-width: 60vw; } .log { min-height: 60px; padding: 9px; } .writes button { min-height: 40px; font-size: 15px; } .place { gap: 4px; } }

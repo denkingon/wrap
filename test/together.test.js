@@ -9,6 +9,8 @@ const { clean } = require('../src/text');
 const { MAX_CHARS } = require('../src/writes');
 const { WebSocket } = require('ws');
 const content = require('../public/wrap/content.json');
+const T = require('../public/wrap/timeline.js');
+const JAPAN = require('../public/wrap/japan.js');
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const idOf = (i) => 'device-0000-0000-' + String(i).padStart(4, '0');
@@ -24,8 +26,9 @@ async function phone(base, i, b, name = '') {
   while (!got.me) await nap(5);
   return { ws, got, all, send, p: got.me[0].p };
 }
-async function withServer(fn) {
-  const srv = createServer({ port: 0, hostKey: 'k', trial: true, wrapContent: { ...content, live: { startAt: '2099-01-01T00:00:00Z', secs: 480 } } });
+const TOTAL = T.build(content.cards, [], 480).total; // the pair card is the last one
+async function withServer(fn, cards = content.cards) {
+  const srv = createServer({ port: 0, hostKey: 'k', trial: true, wrapContent: { ...content, cards, live: { startAt: '2099-01-01T00:00:00Z', secs: 480 } } });
   srv.pairs.gather = 60;
   const base = `http://localhost:${await srv.listen()}`;
   const admin = async (path, body) => (await fetch(`${base}/api/wrap/${path}`, { method: 'POST', body: JSON.stringify(body) })).json();
@@ -34,7 +37,7 @@ async function withServer(fn) {
 }
 
 test('ideas in content.json are short enough to be sent', () => {
-  for (const c of content.cards.filter((x) => x.type === 'write')) for (const x of c.ideas || []) assert.equal(clean(x.ja, MAX_CHARS), x.ja);
+  for (const c of content.cards.filter((x) => x.type === 'write')) for (const x of c.ideas || []) { assert.equal(clean(x.ja, MAX_CHARS), x.ja); assert.ok(!c.lead || !x.ja.startsWith(c.lead.ja)); }
 });
 
 test('what one phone writes shows up on the others, spellings count together, and it can be removed', async () => {
@@ -84,13 +87,13 @@ test('a pair can talk, nobody else sees it, and either can leave', async () => {
     for (const [i, a] of [[1, 0], [2, 0], [3, 1], [4, 1]]) await vote(i, { where: a, hour: a, bld: 0 });
     four[0].send('write', 'wish', ['鍋']);
     four[1].send('write', 'wish', ['鍋', '旅行']);
-    await admin('show', { action: 'at', at: Date.now() - 500000 });
+    await admin('show', { action: 'at', at: Date.now() - TOTAL + 15000 });
     for (const x of four) x.send('pair');
     await nap(200);
     const [v0, v1, v2] = four.map((x) => x.got.pair[0]);
     assert.deepEqual(v0.with, [{ p: four[1].p, b: 1, name: 'い' }]);
     assert.deepEqual(v0.q.sort(), ['hour', 'where'], 'the building itself is not a match');
-    assert.deepEqual(v0.w, ['鍋']);
+    assert.deepEqual(v0.w, [['wish', '鍋']]);
     assert.equal(v2.with[0].name, 'え');
     assert.equal(v1.with[0].p, publicId(idOf(1)));
 
@@ -140,15 +143,65 @@ test('a pair can talk, nobody else sees it, and either can leave', async () => {
     assert.equal(four[3].got.said[0][1], 'やあ');
     assert.equal(four[3].got.pair[0].off, true);
 
+    // The time is up: what was said stays, nothing is added, and no new pairs.
+    await admin('pairs', { action: 'on' });
+    await admin('show', { action: 'at', at: Date.now() - TOTAL - 3000 });
+    four[2].send('say', '遅かった');
+    const missed = await phone(base, 8, 0);
+    missed.send('pair');
+    await nap(150);
+    assert.deepEqual(missed.got.pair, [null]);
+    assert.deepEqual(four[3].got.pair[0].msgs.map((m) => m[1]), ['やあ']);
+    assert.equal(four[3].got.said[0][1], 'やあ');
+
     await srv.pairs.tidy(Date.now() + KEEP);
     assert.equal(srv.pairs.chats.size + srv.pairs.groups.length, 0, 'gone after a day');
   });
 });
 
-test('the poll is counted by building', async () => {
-  await withServer(async ({ base, vote }) => {
-    await vote(1, { bld: 1, where: 2 });
-    const t = await (await vote(2, { bld: 1, where: 2 })).json();
-    assert.deepEqual(t.by.where[2], [0, 2, 0, 0, 0]);
+test('people talk for the last 20 seconds of the pair card, not before', async () => {
+  for (const secs of [300, 480, 900]) {
+    const { steps } = T.build(content.cards, [], secs);
+    const s = steps.at(-1);
+    assert.equal(content.cards[s.i].type, 'pair');
+    assert.equal(s.to - s.from, 27000);
+  }
+  await withServer(async ({ base, admin }) => {
+    const [a, b] = [await phone(base, 1, 0), await phone(base, 2, 1)];
+    await admin('show', { action: 'at', at: Date.now() - TOTAL + 26000 });
+    for (const x of [a, b]) x.send('pair');
+    await nap(150);
+    a.send('say', '早い');
+    await nap(50);
+    assert.equal(b.got.said, undefined);
+    await admin('show', { action: 'at', at: Date.now() - TOTAL + 19000 });
+    a.send('say', 'はじめまして');
+    await nap(50);
+    assert.equal(b.got.said[0][1], 'はじめまして');
   });
+});
+
+test('prefectures: 47, each in its own square, and a dot for everyone', async () => {
+  assert.equal(new Set(JAPAN.PREFS.map((p) => p.ja)).size, 47);
+  const squares = JAPAN.PREFS.flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`));
+  assert.equal(new Set(squares).size, squares.length);
+  assert.ok(JAPAN.PREFS.every((p) => p.x + p.w <= JAPAN.COLS && p.y + p.h <= JAPAN.ROWS));
+  const { all, size } = JAPAN.dots(JAPAN.PREFS.map((p) => (p.ja === '東京' ? 200 : 2)));
+  assert.equal(all.length, 292);
+  assert.ok(all.every((d) => d.x >= size / 2 && d.y >= size / 2 && d.x <= JAPAN.COLS && d.y <= JAPAN.ROWS));
+  await withServer(async ({ vote }) => {
+    await vote(1, { where: 46 });
+    await vote(2, { where: 49 }); // not a place
+    const t = await (await vote(3, { where: 48 })).json();
+    assert.equal(t.q.where.length, 49);
+    assert.deepEqual([t.q.where[46], t.q.where[48], t.people], [1, 1, 2]);
+  });
+});
+
+test('a poll is counted by building', async () => {
+  await withServer(async ({ base, vote }) => {
+    await vote(1, { bld: 1, best: 2 });
+    const t = await (await vote(2, { bld: 1, best: 2 })).json();
+    assert.deepEqual(t.by.best[2], [0, 2, 0, 0, 0]);
+  }, [...content.cards, { type: 'poll', id: 'best', choices: ['a', 'b', 'c'] }]);
 });
