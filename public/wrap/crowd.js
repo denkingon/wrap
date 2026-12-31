@@ -183,6 +183,7 @@
     nameOf: (p) => people.get(p)?.name || '',
     buildingOf: (p) => (p === me.p ? me.b : people.get(p)?.b),
     isHere: (p) => people.has(p),
+    all: () => [...people], // [[p, { b, name }]]
     onChange(fn) { watchers.push(fn); },
     here(n) { here = n; drawHere(); },
     total(n) { if (n === total) return; const more = total && n > total; total = n; drawTotal(more); fit(); },

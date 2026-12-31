@@ -1,0 +1,37 @@
+/* Everyone digs (dig.js). The scene is on the canvas, the words are here. */
+.card.t-dig { padding: 0 !important; overflow: hidden; }
+.t-dig > button { display: none; } /* the trial's, under so many fingers */
+.dig { position: absolute; inset: 0; color: #fff; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.dig canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.dig .words, .dig .sum, .dig .call { position: absolute; pointer-events: none; }
+.dig .words { inset: calc(74px + env(safe-area-inset-top)) 20px auto; }
+.dig .slam { margin: 0; font-size: min(14.6vw, 70px, 11.2vh); text-shadow: 0 .07em 0 #1d1000, 0 0 .5em rgba(7, 10, 38, .8); }
+/* What everyone has done together. */
+.dig .sum { left: 0; right: 0; top: calc(118px + env(safe-area-inset-top)); display: flex; justify-content: center; align-items: baseline; gap: 6px; font: 400 20px/1 var(--head); -webkit-text-stroke: 5px #1d1000; paint-order: stroke fill; }
+.dig .sum b { margin: 0 4px; font-weight: 400; font-size: 42px; -webkit-text-stroke-width: 8px; color: #ffe100; font-variant-numeric: tabular-nums; }
+.dig.title .sum { display: none; }
+/* What to do, always in the same place. */
+.dig .call { left: 12px; right: 12px; bottom: 10px; height: 66px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 22px; background: #ffe100; color: #1d1000; font: 400 clamp(25px, 8.4vw, 36px)/1 var(--head); letter-spacing: -.02em; box-shadow: 0 6px 0 rgba(0, 0, 0, .4); }
+.dig .call i { flex: none; width: 46px; height: 46px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg stroke='%23ff2a1c' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M20 2v7M6 8l5 5M34 8l-5 5M3 21h6'/%3E%3C/g%3E%3Cpath d='M16 18a4 4 0 0 1 8 0v11l12 3c4 1 6 4 5 8l-2 8H20L9 35c-3-4 2-7 5-4l2 2z' fill='%23fff' stroke='%231d1000' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; transform-origin: 50% 90%; }
+.dig.ask .call { animation: digbeat .25s ease-in-out infinite alternate; }
+.dig.ask .call i { animation: digtap .25s ease-in infinite alternate; }
+.dig.title .call { font-size: clamp(19px, 6vw, 27px); }
+.dig.show .call { display: none; }
+@keyframes digbeat { from { transform: none; box-shadow: 0 6px 0 rgba(0, 0, 0, .4); } to { transform: translateY(5px) scale(.985); box-shadow: 0 1px 0 rgba(0, 0, 0, .4); } }
+@keyframes digtap { from { transform: translateY(-7px) rotate(8deg); } to { transform: translateY(5px) scale(.94); } }
+/* The hot spring. */
+.dig .words strong, .dig.show .words h2, .dig.show .sum { opacity: 0; }
+.dig .words strong { position: absolute; left: -20px; right: -20px; top: 12px; font: 400 min(18.4vw, 88px)/1 var(--head); text-align: center; white-space: nowrap; letter-spacing: -.02em; color: #ffe100; -webkit-text-stroke: .14em #1d1000; paint-order: stroke fill; }
+.dig.out .words strong { opacity: 1; animation: digout .42s cubic-bezier(.2, 1.7, .35, 1); }
+.dig.show .words h2 { margin: 0; font-size: min(10.6vw, 48px); line-height: 1.2; text-align: center; -webkit-text-stroke: .2em #1d1000; paint-order: stroke fill; }
+.dig.show .sum { top: calc(134px + env(safe-area-inset-top)); }
+.dig.bath .words h2, .dig.bath .sum { opacity: 1; animation: digrise .5s cubic-bezier(.2, 1.4, .35, 1); }
+.dig.bath .sum { animation-delay: .5s; animation-fill-mode: backwards; }
+@keyframes digout { from { opacity: 0; transform: scale(3) rotate(-9deg); } }
+@keyframes digrise { from { opacity: 0; transform: translateY(26px) scale(.9); } }
+@media (max-height: 640px) {
+  .dig .call { height: 54px; bottom: 8px; } .dig .call i { width: 38px; height: 38px; }
+  .dig .sum { top: calc(110px + env(safe-area-inset-top)); } .dig .sum b { font-size: 34px; }
+  .dig .words { top: calc(62px + env(safe-area-inset-top)); } .dig.show .sum { top: calc(112px + env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: reduce) { .dig .call, .dig .call i { animation: none !important; } }

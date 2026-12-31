@@ -264,6 +264,7 @@
     shout: (mine) => shout(mine),
     join: () => hit('join', 0.4),
     drop1: () => hit('ball', 0.4, { rate: rnd(0.8, 1.4) }),
+    dig: () => { hit('stamp', 0.5, { rate: rnd(0.8, 1.1) }); hit('taiko', 0.42, { rate: rnd(1.2, 1.6) }); },
     pop: () => hit('pop', 0.5, { rate: rnd(0.9, 1.2) }),
     choose: (i = 0) => { hit('choose' + i, 0.95, { keep: true }); hit('shout1', 0.5, { at: 0.06, rate: rnd(0.9, 1.1), to: 'crowd' }); },
     enter: () => { hit('enter', 0.9, { keep: true }); hit('waa1', 0.8, { at: 0.08, to: 'crowd', keep: true }); },
@@ -380,6 +381,7 @@
     if (type === 'results') return ['calm', 0.5]; // over: quiet until midnight
     if (type === 'bow' || type === 'finale') return ['final', 0.75];
     if (type === 'draw' && phase === 'ask') return ['wait', 0.55];
+    if (type === 'dig') return phase === 'show' ? ['final', 0.75] : ['main', 0.6];
     if ((type === 'quiz' || type === 'number') && phase === 'ask') return ['think', 0.55];
     if (phase === 'ask' && mode === 'live') return ['main', 0.45, 750];
     if (type === 'photos') return ['main', 0.4];
