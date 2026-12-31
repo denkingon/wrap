@@ -9,6 +9,7 @@
     start: { ja: 'はじめる', en: 'Start' },
     resume: { ja: 'つづきから', en: 'Continue' },
     again: { ja: 'もう一度見る', en: 'Watch again' },
+    newOne: { ja: '追加された問題に答える', en: 'Answer the new question' },
     toResults: { ja: 'みんなの結果を見る', en: 'See everyone’s results' },
     next: { ja: 'つぎへ', en: 'Next' },
     cover: { ja: '寮の1年を、2分で。\n答えると、みんなの結果が見えます。', en: 'Our year in two minutes.\nAnswer to see how everyone else did.' },
@@ -66,12 +67,18 @@
   const score = () => quizzes().filter((c) => answers[c.id] === c.answer).length;
   const card = (cid) => cards.find((c) => c.id === cid);
 
-  // Where this phone left off. 'pos' is from the first version, which had two
-  // more cards (numbers 6 and 12), so shift it to the same place in this one.
+  // Where this phone left off, kept by card name so that adding or removing
+  // cards does not move anyone. The lists are the card orders of earlier
+  // versions, which saved a number instead ('pos', then 'at').
+  const keyOf = (c) => c.id || c.type;
+  const V1 = ['cover', 'bld', 'stat', 'borrow', 'tags', 'hour', 'silence', 'silence', 'bug', 'num', 'dawn', 'word', 'farewell', 'farewell', 'bow', 'results'];
+  const V2 = ['cover', 'bld', 'stat', 'borrow', 'tags', 'hour', 'silence', 'bug', 'num', 'dawn', 'word', 'farewell', 'bow', 'results'];
   function savedPos() {
-    const old = store.get('pos') || 0;
-    return Math.min(store.get('at') ?? old - (old > 6) - (old > 12), cards.length - 1);
+    const key = store.get('card') ?? V2[store.get('at')] ?? V1[store.get('pos')];
+    return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
+  // A question added after this phone had already gone past it.
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && answers[c.id] === undefined);
 
   async function sync() {
     const has = Object.keys(answers).length > 0;
@@ -163,6 +170,7 @@
   const draw = {
     cover() {
       const saved = savedPos();
+      const open = missed(saved);
       const finished = store.get('done');
       const n = totals ? totals.people : 0;
       return [
@@ -175,8 +183,9 @@
           n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4)),
         el('div', { class: 'stack' },
           finished ? btn(u('toResults'), () => jump(cards.length - 1))
-            : btn(saved > 0 ? u('resume') : u('start'), () => jump(Math.max(1, saved))),
-          finished && btn(u('again'), () => jump(1), 'ghost solid')),
+            : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
+          finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
+          finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
       ];
     },
     building(c) {
@@ -192,6 +201,12 @@
     },
     stat(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c), rise(h2(c.title), 5), c.note && rise(note(c.note), 8)), nextBtn()];
+    },
+    people(c) {
+      const you = 82; // which dot is "you"
+      return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c),
+        el('div', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: c.value }, (_, i) => el('i', { class: i === you ? 'you' : '', style: `--i:${i}` }))),
+        rise(h2(c.title), 14)), nextBtn()];
     },
     tags(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker),
@@ -331,7 +346,7 @@
   function jump(to) {
     const dir = to >= pos ? 'fwd' : 'back';
     pos = Math.max(0, Math.min(cards.length - 1, to));
-    if (pos > 0) store.set('at', pos);
+    if (pos > 0) store.set('card', keyOf(cards[pos]));
     render(dir);
     if (cards[pos].type === 'results') sync().then(() => { if (cards[pos].type === 'results') render('live'); });
   }
