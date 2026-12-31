@@ -112,6 +112,9 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 #gate.picked .opt:last-child { height: 40px; margin: 8px 8px 0; padding: 0; border-radius: 14px; }
 #gate.picked .nick { display: flex; gap: 6px; padding: 14px 16px 0; animation: rise .3s var(--slam) backwards; }
 #gate .nick label { font-size: 15px; font-weight: 800; }
+/* Asking for the name again: over the waiting screen, dimmed. */
+#gate.anew { justify-content: center; background: rgba(8, 8, 14, .95); }
+#gate p.anew { margin: 0; padding: 0 16px 10px; font: 400 27px/1.4 var(--head); letter-spacing: 0; line-break: strict; }
 #gate .nick input { height: 54px; font-size: 20px; font-weight: 800; }
 #gate .nick .note { font-size: 13px; }
 #gate.picked > .go { display: block; width: auto; min-height: 62px; margin: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: #ffe100; color: #1d1000; font-size: 26px; animation: beat 1s ease-out infinite; }

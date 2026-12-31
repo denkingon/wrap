@@ -10,6 +10,7 @@
     hint: { ja: '10文字まで。みんなの画面に出ます。', en: 'Up to 10 letters. Everyone will see it.' },
     enter: { ja: '入る', en: 'Come in' },
     save: { ja: '決定', en: 'Save' },
+    anew: { ja: 'もう一度ニックネーム入れてもらってもいいですか？', en: 'Could you enter your nickname one more time?' },
     you: { ja: 'あなた', en: 'You' },
     more: { ja: 'ほか{n}人', en: '+{n} more' },
     here: { ja: '{n}人', en: '{n}' },
@@ -52,7 +53,7 @@
   let opts = null, here = 0, sheet = null, first = true;
 
   const L = (x) => t(x, opts.lang());
-  const NAME = 'hvwrap26:name';
+  const NAME = 'hvwrap26:name', ASKED = 'hvwrap26:asked';
   try { me.name = localStorage.getItem(NAME) || ''; } catch { /* private mode */ }
   function keepName(v) { me.name = v; try { localStorage.setItem(NAME, v); } catch { /* private mode */ } }
 
@@ -88,7 +89,18 @@
     first = false;
     fit();
   });
-  live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); });
+  live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); setTimeout(askName, 700); });
+  // Someone who came in without a name is asked for it, once, while waiting. An
+  // empty answer is fine. The show itself is never covered.
+  let asked = false;
+  try { asked = !!localStorage.getItem(ASKED); } catch { /* private mode */ }
+  function wasAsked() { asked = true; try { localStorage.setItem(ASKED, '1'); } catch { /* private mode */ } }
+  const quietTime = () => app.dataset.mode === 'wait' && !app.classList.contains('ten') && !app.classList.contains('ny');
+  function askName() {
+    if (asked || sheet || !me.p || me.name || !quietTime()) return;
+    gate(true, true);
+    const n = sheet, watch = setInterval(() => { if (sheet !== n) clearInterval(watch); else if (!quietTime()) shut(); }, 300);
+  }
   // Who is at the door already sees who is in.
   const peek = () => { if (opts && me.b === undefined && live.connected) live.emit('peek'); };
   live.on('connect', () => { join(); peek(); });
@@ -101,7 +113,7 @@
   }
 
   // ---------- coming in ----------
-  function gate(edit) {
+  function gate(edit, anew) {
     if (sheet) return;
     let pick = me.b;
     const go = el('button', { class: 'go', disabled: pick === undefined }, L(edit ? UI.save : UI.enter));
@@ -113,10 +125,11 @@
       go.disabled = false;
     } }, el('b', { style: `background:${b.color}` }), el('span', null, L(b)))));
     const other = opts.lang() === 'ja' ? 'en' : 'ja';
-    sheet = el('form', { id: 'gate', class: 'card black' },
+    sheet = el('form', { id: 'gate', class: 'card black' + (anew ? ' anew' : '') },
       !edit && el('button', { type: 'button', class: 'swap', lang: other, onclick: () => { keepName(input.value); shut(); opts.setLang(other); gate(); } }, other === 'en' ? 'English' : '日本語'),
       el('div', { class: 'body' },
         !edit && el('h2', null, L(opts.title)), list,
+        anew && el('p', { class: 'anew' }, L(UI.anew)),
         el('div', { class: 'nick' }, el('label', { for: 'nick' }, L(UI.name)), input, el('p', { class: 'note', id: 'nickhint' }, L(UI.hint)))),
       go);
     sheet.addEventListener('submit', (ev) => {
@@ -124,6 +137,7 @@
       if (pick === undefined) return;
       keepName([...input.value.trim()].slice(0, NAME_MAX).join(''));
       const news = me.b === undefined;
+      wasAsked();
       me.b = pick;
       join();
       shut();
@@ -132,7 +146,7 @@
     });
     stage.inert = true;
     app.append(sheet);
-    if (edit) input.focus();
+    if (edit && !anew) input.focus();
   }
   function shut() { sheet?.remove(); sheet = null; stage.inert = false; }
 
