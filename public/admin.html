@@ -96,6 +96,11 @@
     <p class="note" id="pstate"></p>
     <button class="go ghost" id="pairs">全部止める</button>
   </section>
+  <section>
+    <h2>記録</h2>
+    <p class="note">みんなの答え、名前、書き込み、羊の絵、スタンプを1つのファイルに保存します。何回でも押せて、本番の情報は消えません。名前が入っているので、公開の場所には置かないでください。</p>
+    <button class="go" id="record">記録を保存する</button>
+  </section>
 </main>
 <script src="/wrap/strokes.js"></script>
 <script>
@@ -220,6 +225,16 @@
     } catch (e) { if (done) say(e.message); }
   }
   $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'テキストを再開しました。' : 'テキストを止めました。'));
+  $('record').addEventListener('click', async () => {
+    say('集めています…');
+    try {
+      const all = await api('POST', 'record', '{"action":"all"}'), d = new Date(all.t), a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(all)], { type: 'application/json' }));
+      a.download = `wrap-record-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      say('保存しました。');
+    } catch (e) { say(e.message); }
+  });
   let drawn = '';
   async function draws(o, done) {
     try {

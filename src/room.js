@@ -78,7 +78,8 @@ const STAMP_KINDS = 5; // made ones in one message
 const SHARE = 8 + 3;
 const SHARE_RATE = 3 * 1.15;
 
-function addStamps(room, every = STAMP_EVERY, made = null) {
+// counted(p, kind, n): told of every tap that got through (src/record.js).
+function addStamps(room, every = STAMP_EVERY, made = null, counted = null) {
   let rows = null;
   const shares = new Map(); // p -> { left, at }
   function share(p, want, now = Date.now()) {
@@ -115,6 +116,7 @@ function addStamps(room, every = STAMP_EVERY, made = null) {
       const n = Math.min(want, left);
       if (!n) continue;
       left -= n;
+      counted?.(who.p, kind, n);
       const key = who.p + ' ' + kind;
       const row = rows.get(key);
       if (row) row[2] = Math.min(STAMP_MAX, row[2] + n);

@@ -22,8 +22,9 @@ const PAUSE = 400; // ms between two from one phone
 
 class Shouts {
   // first(p): is this phone's remark one that nobody may miss?
-  constructor({ room, store, cards, words, first = () => false, every = 300, pause = PAUSE }) {
-    Object.assign(this, { room, store, words, first, every, pause });
+  // said(id, row): told of every remark that went out (src/record.js).
+  constructor({ room, store, cards, words, first = () => false, said, every = 300, pause = PAUSE }) {
+    Object.assign(this, { room, store, words, first, said, every, pause });
     this.quick = new Set(cards.flatMap((c) => [...(c.shouts || []), ...(c.says || [])]).map((x) => x.ja)); // translated already
     this.max = new Map(cards.map((c) => [c.id, c.chars || MAX_CHARS]));
     this.qs = new Map(cards.filter((c) => c.shouts).map((c) => [c.id, []]));
@@ -57,6 +58,7 @@ class Shouts {
     this.last.set(who.p, now);
     const x = { n: (all.at(-1)?.n || 0) + 1, p: who.p, b: who.b, text };
     all.push(x);
+    this.said?.(id, x);
     if (all.length > MAX_KEPT) all.splice(Math.max(0, all.findIndex((y) => !this.first(y.p))), 1);
     this.tell(id, x);
     if (!this.quick.has(text)) this.words?.want(id, text);
