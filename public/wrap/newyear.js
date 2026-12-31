@@ -1,5 +1,6 @@
-// Midnight: after the show a bar counts down to the new year, the last ten
-// seconds fill the screen, and every phone turns over at the same moment.
+// The big moments. The last ten seconds before the show, and before midnight,
+// are one number filling the screen. After the show a bar counts down to the new
+// year, and every phone turns over at the same moment.
 // wrap.js tells it where things stand; it keeps its own time from there.
 (function () {
   'use strict';
@@ -9,15 +10,17 @@
     happy: { ja: 'あけまして\nおめでとう', en: 'Happy\nNew Year' },
     close: { ja: 'とじる', en: 'Close' },
   };
+  const TEN = ['#e8322a', '#0b63d6', '#14783f', '#5a22cc', '#d01f6d']; // the cards' own colours, all fine with white
   const SHOW_FOR = 60000; // someone opening the page this late still sees it
   const app = document.getElementById('app');
   const bar = el('div', { id: 'until', role: 'timer', 'aria-live': 'off' }, el('span'), el('b'));
   const full = el('div', { id: 'newyear' });
   app.querySelector('header').append(bar);
-  app.append(full);
+  const ten = el('div', { id: 'ten', role: 'timer', 'aria-live': 'off' });
+  app.append(full, ten);
 
-  // s: { at, now(), ready: not in the middle of the show, bar: the show is over, lang, colors }
-  let s = null, timer = null, shown = '', closed = 0;
+  // s: { start: when the show begins, if waiting, at, now(), ready: not in the middle of the show, bar: the show is over, lang, colors }
+  let s = null, timer = null, shown = '', number = '', closed = 0;
   const two = (x) => String(x).padStart(2, '0');
 
   function greet() {
@@ -31,23 +34,33 @@
 
   function draw() {
     clearTimeout(timer);
-    if (!s || !s.at) return;
-    const left = s.at - s.now();
+    if (!s) return;
+    const left = s.at ? s.at - s.now() : -Infinity;
     const sec = Math.ceil(left / 1000);
+    const begins = s.start ? s.start - s.now() : -Infinity;
+    // The number, and nothing else.
+    const next = begins > 0 ? begins : s.ready ? left : 0;
+    const big = next > 0 && next <= 10000 ? String(Math.ceil(next / 1000)) : '';
+    if (big !== number) {
+      number = big;
+      ten.style.background = TEN[big % TEN.length];
+      ten.replaceChildren(big && el('b', { class: big === '10' ? 'two' : '' }, big));
+      app.classList.toggle('ten', !!big);
+    }
     const counting = s.bar && left > 0 && left < 3600000;
     app.classList.toggle('until', counting);
     if (counting) {
       bar.firstChild.textContent = t(UI.until, s.lang);
       bar.lastChild.textContent = `${Math.floor(sec / 60)}:${two(sec % 60)}`;
     }
-    // What fills the screen: '' for nothing, a number, or the greeting.
-    const want = !s.ready || closed === s.at ? '' : left > 0 ? (sec <= 10 ? String(sec) : '') : left > -SHOW_FOR || shown.startsWith('hi') ? 'hi' + s.lang : '';
+    const want = !s.at || !s.ready || closed === s.at || left > 0 ? '' : left > -SHOW_FOR || shown ? s.lang : '';
     if (want !== shown) {
       shown = want;
-      full.className = want.startsWith('hi') ? 'hi' : want ? 'count' : '';
-      full.replaceChildren(...(want.startsWith('hi') ? greet() : want ? [el('b', null, want)] : []));
+      full.className = want && 'hi';
+      full.replaceChildren(...(want ? greet() : []));
     }
-    if (left > 0) timer = setTimeout(draw, Math.min(left, (left % 1000) || 1000, 20000) + 5);
+    const waits = [left, begins].filter((x) => x > 0).flatMap((x) => [x, x % 1000 || 1000]);
+    if (waits.length) timer = setTimeout(draw, Math.min(...waits) + 5);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 

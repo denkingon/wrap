@@ -9,7 +9,7 @@
   // Seconds per card. Questions have [time to answer, time to see the result].
   const SECS = {
     quiz: [16, 9], number: [20, 10],
-    stat: 7, people: 8, tags: 8, silence: 8, farewell: 8, bow: 8,
+    start: 3, stat: 7, people: 8, tags: 8, farewell: 8, bow: 8,
   };
   const TARGET = 300; // seconds for the whole show
   const MEDIA_SHARE = 0.4; // photos and videos take at most this much of it
