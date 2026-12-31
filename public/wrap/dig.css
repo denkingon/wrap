@@ -7,8 +7,8 @@
 .dig .words { inset: calc(74px + env(safe-area-inset-top)) 20px auto; }
 .dig .slam { margin: 0; font-size: min(14.6vw, 70px, 11.2vh); text-shadow: 0 .07em 0 #1d1000, 0 0 .5em rgba(7, 10, 38, .8); }
 /* What everyone has done together. */
-.dig .sum { left: 0; right: 0; top: calc(118px + env(safe-area-inset-top)); display: flex; justify-content: center; align-items: baseline; gap: 6px; font: 400 20px/1 var(--head); -webkit-text-stroke: 5px #1d1000; paint-order: stroke fill; }
-.dig .sum b { margin: 0 4px; font-weight: 400; font-size: 42px; -webkit-text-stroke-width: 8px; color: #ffe100; font-variant-numeric: tabular-nums; }
+.dig .sum { left: 0; right: 0; top: calc(118px + env(safe-area-inset-top)); display: flex; justify-content: center; align-items: baseline; gap: 6px; font: 400 min(20px, 5.1vw)/1 var(--head); -webkit-text-stroke: 5px #1d1000; paint-order: stroke fill; }
+.dig .sum b { margin: 0 4px; font-weight: 400; font-size: min(42px, 10.7vw); -webkit-text-stroke-width: 8px; color: #ffe100; font-variant-numeric: tabular-nums; }
 .dig.title .sum { display: none; }
 /* What to do, always in the same place. */
 .dig .call { left: 12px; right: 12px; bottom: 10px; height: 66px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 22px; background: #ffe100; color: #1d1000; font: 400 clamp(25px, 8.4vw, 36px)/1 var(--head); letter-spacing: -.02em; box-shadow: 0 6px 0 rgba(0, 0, 0, .4); }

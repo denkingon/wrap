@@ -262,6 +262,7 @@
     return Math.max(0, (i + f * .55 + out(f / .42) * .45) * LAYER / 4);
   }
   const at = (y) => clamp(Math.floor(y / LAYER), 0, months.length);
+  const monthName = (m) => L(c.month).replace('{m}', m).replace('{name}', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]);
   function ground(cam) {
     const rest = months.length * LAYER;
     for (let i = 0; i <= months.length; i++) {
@@ -288,9 +289,9 @@
     g.restore();
   }
   const SIZE = (i) => GROUND[months[i].m][3] * clamp(Math.min(W / 390, H / 592), .74, 1.12);
-  const SPOT = .46; // where in its month the find lies
+  const SPOT = .5; // where in its month the find lies: on the beat
 
-  let done = -1;
+  let done = -1, rising = false;
   function digging(t, dt) {
     const D = depth(t), F = H * .6 + (1 - out(t / 700)) * H * .13, end = months.length * BAR;
     const wobble = still ? 0 : jolt;
@@ -313,7 +314,7 @@
     for (let q = 0; q < 9; q++) { g.beginPath(); g.ellipse(LEFT() + (q + .5) * (RIGHT() - LEFT()) / 9, D - cam + 7, 24, 8 + r() * 9, 0, 0, 7); g.fill(); }
     if (t > end) cracks(D - cam, (t - end) / (down - end));
     // The find of this month, just dug out.
-    const j = Math.floor(t / BAR), into = t - j * BAR - SPOT * BAR + 120;
+    const j = Math.floor(t / BAR), into = t - j * BAR - SPOT * BAR;
     const now = into >= 0 ? j : j - 1, gone = into >= 0 ? into : into + BAR;
     if (now >= 0 && now < months.length && gone < BAR - 130) {
       const s = SIZE(now), u = pop(gone / 380), leave = clamp((gone - BAR + 420) / 290), lift = F - 150 * clamp(H / 592, .8, 1.15);
@@ -321,7 +322,8 @@
       if (!still) rays(W / 2, y, s * .95, t, (1 - leave) * .5);
       find(now, W / 2, y, s * (.55 + .5 * u), Math.sin(t / 130) * .06 + (1 - u) * .8);
       if (done < now) { done = now; dirt(W / 2, D - cam, 22, tones, 1.5); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); }
-    } else if (now >= months.length - 1 && done < months.length && t > end) { done = months.length; sound('rise', (down - end) / 1000); jolt = 12; }
+    }
+    if (t > end && !rising) { rising = true; jolt = 12; sound('hit'); if (down - t > 1500) sound('rise', (down - t) / 1000); }
     team(D - cam + 2, tones, t > end);
     loose(dt);
     if (now >= 0 && now < months.length && gone < BAR - 130) {
@@ -331,7 +333,7 @@
       g.globalAlpha = 1;
     }
     if (t > end) {
-      const s = t - end, q = s / (down - end), first = 700, w = c.rock.map(L), each = (down - end - first) / w.length; // once the last find is gone
+      const s = t - end, q = s / (down - end), first = 900, w = c.rock.map(L), each = (down - end - first) / w.length; // once the last find is gone
       const n = clamp(Math.floor((s - first) / each), 0, w.length - 1), u = pop((s - first - n * each) / 260);
       if (s > first) line(w[n], W / 2 + (still ? 0 : rnd(-1, 1) * q * 4), Math.max(F - 150, 186), W - 40, 54 * (.6 + .4 * u) * (1 + q * .08), YELLOW);
       jolt = Math.max(jolt, 2 + q * 7);
@@ -341,7 +343,7 @@
     // It changes with the find, not with the earth, so that the two always belong together.
     if (t > 250 && t < end + 600) {
       const which = Math.max(0, now), u = pop((now < 0 ? t - 250 : gone + (which ? 0 : BAR)) / 280), px = 58 * (.5 + .5 * u);
-      const name = L(c.month).replace('{m}', months[which].m), z = px * clamp(W / 390, .85, 1.1);
+      const name = monthName(months[which].m), z = px * clamp(W / 390, .85, 1.1);
       g.font = face(z);
       type(name, 14 + g.measureText(name).width / 2, Math.max(184, F - 168), z, YELLOW);
     }
@@ -398,7 +400,7 @@
       const top = t < UP ? H * .6 : H * (.6 - .22 * Math.sin(u * 3.14));
       water(LEFT() + 6, RIGHT() - 6, top, t);
       const m = months[at(cam + H * .5)];
-      if (t > UP && u > .02 && u < .97) { for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.5)'; const X = ((i * 97 + 31) % W); g.fillRect(X, ((i * 211 + t * 2.4) % (H + 220)) - 220, 3, 190); } if (m) type(L(c.month).replace('{m}', m.m), W / 2, H * .3, 96, YELLOW); }
+      if (t > UP && u > .02 && u < .97) { for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.5)'; const X = ((i * 97 + 31) % W); g.fillRect(X, ((i * 211 + t * 2.4) % (H + 220)) - 220, 3, 190); } if (m) type(monthName(m.m), W / 2, H * .3, 96, YELLOW); }
       if (!burst) drops(W / 2, top, 3, .8, 5);
     } else {
       if (!burst) { burst = true; sound('drop'); sound('blast'); jolt = 18; buzz([60, 40, 90, 40, 60]); drops(W / 2, y0, 120, 1.9, 2.4); }
@@ -586,9 +588,9 @@
       c = o.card; L = o.L; still = o.still; phase = o.phase;
       from = performance.now() - o.since;
       months = c.months; down = c.secs[1] * 1000;
-      if (news && phase !== 'show') { burst = false; landed = 0; done = phase === 'ask' ? Math.floor((o.since - SPOT * BAR) / BAR) : -1; bits = []; steam = []; }
+      if (news && phase !== 'show') { burst = rising = false; landed = 0; done = phase === 'ask' ? Math.floor((o.since - SPOT * BAR) / BAR) : -1; bits = []; steam = []; }
       if (news && phase === 'title') { sum = mine = unsent = wet = 0; crew.length = 0; }
-      if (news && phase === 'show') { gather(); burst = o.since > OUT + 400; flush(); if (o.since < 600) sound('roll', 1.4); }
+      if (news && phase === 'show') { gather(); burst = o.since > OUT + 400; flush(); if (o.since < 600) { sound('hit'); sound('roll', 1.4); } }
       if (news && room.connected) room.emit('dig', 0); // how many so far
       box.className = 'dig ' + phase;
       const [a, z] = L(phase === 'show' ? c.dug : c.count).split('{n}');
