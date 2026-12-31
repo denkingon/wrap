@@ -306,11 +306,11 @@
     if (!ctx) return;
     const t = ctx.currentTime;
     const under = film && (film.n || !film.buffer); // the closing video is heard over the music and the crowd
-    buses.music.gain.setTargetAtTime((1 - level * 0.4) * (under ? 0.25 : 1), t, slow);
-    buses.crowd.gain.setTargetAtTime(under ? 0.5 : 1, t, slow);
+    buses.music.gain.setTargetAtTime((1 - level * 0.4) * (!under ? 1 : film.alone ? 0 : 0.25), t, slow);
+    buses.crowd.gain.setTargetAtTime(!under ? 1 : film.alone ? 0 : 0.5, t, slow);
   }
   // The sound of the closing video (finale.js), at the place where the show is.
-  let film = null; // { at(): seconds into it, buffer, n, g }. Without a buffer the video is heard by itself.
+  let film = null; // { at(): seconds into it, buffer, n, g, alone: it brings its own song }. Without a buffer the video is heard by itself.
   function reel() {
     if (!film?.buffer || film.n) return;
     const f = film, t = ctx.currentTime, into = f.at() + 0.03 + (ctx.outputLatency || ctx.baseLatency || 0.02);
@@ -330,9 +330,9 @@
     g.gain.setTargetAtTime(0, t, secs / 3);
     n.stop(t + secs * 2);
   }
-  function soundtrack(at, buffer) {
+  function soundtrack(at, buffer, alone) {
     cut(0.2);
-    film = at ? { at, buffer, n: null } : null;
+    film = at ? { at, buffer, n: null, alone } : null;
     mix(0.3);
     tick();
   }
