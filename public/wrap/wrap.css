@@ -207,8 +207,32 @@ header.dark #watching::before { background: #14783f; }
 .chip.mine { background: #fff; color: #111; }
 .chip.mine::after { content: "✎"; opacity: .6; }
 #sky .word { font-size: calc(var(--s) * .3); height: calc(var(--s) * .66); padding: 0 calc(var(--s) * .22); }
-[data-mode=wait] .stripes { height: 21%; opacity: .45; }
+[data-mode=wait] .stripes { opacity: .45; }
 .chip.new { animation: dot .35s var(--ease) both; }
 @media (max-height: 640px) { .asking .icons { justify-content: center; } .asking .icons svg { width: 50px; height: 50px; } .asking .opt { min-height: 44px; padding: 5px 12px; } .asking .opts { gap: 7px; } .asking .body { gap: 9px; padding-bottom: 6px; } .asking .card { padding-top: calc(118px + env(safe-area-inset-top)); } #clock { margin-top: 0; height: 46px; } #crowd { max-height: 73px; } }
 @media (max-width: 370px) { #stamps { padding-left: 4px; padding-right: 4px; } #stamps button { min-width: 42px; } #stamps .stamp { --s: 38px; } #stamps .word { --s: 33px; } }
 @media (max-width: 350px) { .blds .opt { font-size: 14px; padding: 8px; gap: 6px; } .blds .opt b { width: 22px; height: 22px; } #lang { padding: 0 10px; margin-left: 4px; } }
+
+/* The phrase of the year: sent while waiting, voted on during the show. */
+.phrase { display: flex; flex-direction: column; gap: 8px; }
+.phrase .ask { font-weight: 800; font-size: 18px; }
+.phrase .hint { font-size: 14px; line-height: 1.5; opacity: .88; }
+.phrase form, .phrase .sent { display: flex; gap: 8px; align-items: center; }
+.phrase [hidden] { display: none; }
+.phrase input { flex: 1; min-width: 0; height: 52px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; color: #111; font: 700 17px var(--body); }
+.phrase input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.phrase button { flex: none; min-height: 52px; padding: 0 20px; border-radius: 16px; background: #ffd23f; color: #111; font-weight: 800; font-size: 17px; }
+.phrase .sent { justify-content: space-between; padding: 8px 8px 8px 16px; border-radius: 16px; background: #222; }
+.phrase .sent small { display: block; font-size: 13px; opacity: .85; }
+.phrase .sent strong { font-size: 20px; overflow-wrap: anywhere; }
+.phrase .sent button { min-height: 44px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 15px; }
+.phrase .say { min-height: 1.4em; font-size: 14px; font-weight: 700; }
+.phrase .say.bad { color: #ffb4ae; }
+.many { gap: 7px; }
+.many .opt { min-height: 48px; padding: 6px 12px; border-radius: 14px; }
+.many .opt b { width: 30px; height: 30px; font-size: 15px; }
+.many .opt .tag { display: inline; margin-left: 8px; }
+[data-mode=wait] .t-cover .body { padding-top: 0; }
+[data-mode=wait] .left { font-size: clamp(48px, 15vw, 68px); }
+[data-mode=wait] .stripes { height: 13%; }
+@media (max-height: 640px) { [data-mode=wait] h1 { font-size: 40px; } [data-mode=wait] .left { font-size: 46px; } [data-mode=wait] .phrase .hint { display: none; } .many { gap: 5px; } .many .opt { min-height: 40px; padding: 4px 10px; } }

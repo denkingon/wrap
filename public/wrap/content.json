@@ -65,10 +65,10 @@
         { "ja": "足湯が熱すぎた", "en": "The foot bath was too hot" }, { "ja": "サッカーの日本戦", "en": "A Japan football match" } ],
       "answer": 3,
       "explain": { "ja": "ワールドカップ初戦、日本 2-2 オランダ。\n朝4:45からコモンズに集合していました。", "en": "World Cup opener, Japan 2-2 Netherlands. The commons opened at 4:45 AM." } },
-    { "type": "vote", "id": "word", "theme": "purple",
+    { "type": "vote", "id": "phrase", "slots": 8, "theme": "purple",
       "kicker": { "ja": "投票", "en": "Vote" },
       "title": { "ja": "今年のイータ流行語大賞は？", "en": "Our phrase of the year?" },
-      "choices": [
+      "fill": [
         { "ja": "行くしかない", "en": "“Gotta go”" }, { "ja": "bro", "en": "bro" }, { "ja": "分厚い", "en": "“Thick”" },
         { "ja": "えぐい", "en": "“Insane”" }, { "ja": "絶対に諦めねえ", "en": "“Never giving up”" } ],
       "explain": { "ja": "大賞は、みんなの票で決まります。", "en": "Your votes decide the winner." } },

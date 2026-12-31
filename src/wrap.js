@@ -11,13 +11,16 @@ function questionsOf(content) {
     if (!c.id) continue;
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
+    else if (c.type === 'vote') qs[c.id] = { min: 0, max: c.slots - 1, open: true }; // places in the list from src/words.js
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };
   }
   return qs;
 }
 
 class Wrap {
-  constructor(content, { maxPeople = 3000 } = {}) {
+  // canVote(i): whether that place in the phrase list can be voted for.
+  constructor(content, { maxPeople = 3000, canVote = () => true } = {}) {
+    this.canVote = canVote;
     this.content = content;
     this.qs = questionsOf(content);
     this.buildingQ = content.cards.find((c) => c.type === 'building').id;
@@ -40,7 +43,7 @@ class Wrap {
     for (const [q, spec] of Object.entries(this.qs)) {
       if (!Object.hasOwn(answers, q) || Object.hasOwn(mine, q)) continue;
       const v = answers[q];
-      if (!Number.isInteger(v) || v < spec.min || v > spec.max) continue;
+      if (!Number.isInteger(v) || v < spec.min || v > spec.max || (spec.open && !this.canVote(v))) continue;
       mine[q] = v;
       changed = true;
     }

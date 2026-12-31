@@ -8,7 +8,7 @@
   'use strict';
   // Seconds per card. Questions have [time to answer, time to see the result].
   const SECS = {
-    quiz: [16, 9], number: [20, 10], vote: [15, 9],
+    quiz: [16, 9], number: [20, 10], vote: [18, 9],
     stat: 7, people: 8, tags: 8, silence: 8, farewell: 8, bow: 8,
   };
   const TARGET = 300; // seconds for the whole show
