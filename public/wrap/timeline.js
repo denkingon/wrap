@@ -11,9 +11,9 @@
   // content.json can have its own `secs`.
   const SECS = {
     quiz: [10, 6], map: [10, 6], number: [4, 18, 6], poll: [10, 6], write: [12, 6],
-    start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, unsent: 10, bow: 6, draw: [30, 10], champ: 20, slam: 4,
+    start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, unsent: 10, bow: 6, draw: [30, 10], champ: 20, slam: 4, cheer: [4, 8, 4],
   };
-  const FIXED = new Set(['draw', 'unsent']); // never squeezed
+  const FIXED = new Set(['draw', 'unsent', 'cheer']); // never squeezed
   const TARGET = 480; // seconds the whole show may take
   const MEDIA_SHARE = 0.21; // photos and videos take at most this much of it
 
@@ -27,7 +27,8 @@
         const x = (media || []).find((y) => y.finale);
         if (x) parts.push({ i, phase: 'show', secs: x.secs, fixed: true }); // to the end, never squeezed
       } else if (SECS[c.type]) { // cover, building and results are outside the show
-        const secs = c.secs || SECS[c.type];
+        let secs = c.secs || SECS[c.type];
+        if (c.photo && (media || []).some((x) => x.place === c.photo && x.type === 'image/webp')) secs += 2; // a strip of photos behind the words
         const [show, ask, title] = [secs].flat().reverse();
         const fixed = FIXED.has(c.type);
         if (title) parts.push({ i, phase: 'title', secs: title, fixed });

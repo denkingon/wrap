@@ -21,6 +21,10 @@
     wrong: { ja: '残念！', en: 'Not quite!' },
     rate: { ja: 'みんなの正解率は{p}%', en: '{p}% got it right' },
     you: { ja: 'あなた', en: 'You' },
+    youAnd: { ja: 'あなた＋{n}人', en: 'You +{n}' },
+    youOnly: { ja: 'あなただけ', en: 'Only you' },
+    came: { ja: '集まった{n}人', en: 'All {n} of us' },
+    unnamed: { ja: 'ほか{n}人', en: '+{n} more' },
     correct: { ja: '正解', en: 'Answer' },
     offline: { ja: 'いま集計につながりません。答えはスマホに残っていて、つながったら送られます。', en: 'Can’t reach the tally right now. Your answers are saved and will be sent later.' },
     numAlone: { ja: 'だれともかぶっていない。', en: 'Nobody else has it.' },
@@ -41,6 +45,11 @@
     units: { ja: ['時間', '分', '秒'], en: ['h', 'm', 's'] },
     home: { ja: '日本にもどる', en: 'Back to Japan' },
     japan: { ja: '日本 {n}人', en: 'Japan {n}' },
+    farHome: { ja: '日本で、寮から\nいちばん離れている人', en: 'In Japan, farthest\nfrom the dorm' },
+    farPair: { ja: 'いちばん離れている2人', en: 'The two farthest apart' },
+    km: { ja: '約{d}km', en: '~{d} km' },
+    farOwn: { ja: 'あなたは寮から約{d}km', en: 'You: ~{d} km from the dorm' },
+    farYou: { ja: 'あなたです！', en: 'That’s you!' },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
@@ -209,7 +218,7 @@
     }
     loading = false;
   }
-  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'slam', 'champ'].includes(c.type) && mode !== 'live');
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'slam', 'champ', 'cheer'].includes(c.type) && mode !== 'live');
 
   let awake = null;
   async function keepAwake(on) {
@@ -369,7 +378,8 @@
     const total = counts ? sum(counts) : 0;
     const list = el('div', { class: c.big ? 'opts big' : 'opts' }, c.choices.map((ch, i) => {
       const cls = open ? (free ? '' : i === mine ? 'yes' : 'no') : c.answer === undefined ? (i === mine ? 'yes' : '') : (i === c.answer ? 'yes' : 'no');
-      const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && u('you')].filter(Boolean).join(' / ');
+      const same = counts && i === mine ? counts[i] - 1 : -1; // others who took the same
+      const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && (same > 0 ? u('youAnd', { n: same }) : u(same === 0 && total > 1 ? 'youOnly' : 'you'))].filter(Boolean).join(' / ');
       const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
         list.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('no', x !== b); });
         answer(c.id, i, b);
@@ -403,7 +413,7 @@
       x.classList.toggle('tiny', d < 13);
       const had = [0, 0, 0, 0, 0];
       for (const n of [...x.children]) { const b = Number(n.dataset.b); if (++had[b] > all[i].filter((y) => y === b).length) { n.remove(); had[b]--; } }
-      content.buildings.forEach((b, k) => { for (let j = had[k]; j < all[i].filter((y) => y === k).length; j++) { const n = el('i', { 'data-b': k, style: `--c:${b.color}` }, 'PBRTH'[k]); fresh.push([x, n]); } });
+      content.buildings.forEach((b, k) => { for (let j = had[k]; j < all[i].filter((y) => y === k).length; j++) { const n = el('i', { 'data-b': k, style: `--c:${b.color}` }, window.WRAP_SPICE?.svg(k) || 'PBRTH'[k]); fresh.push([x, n]); } });
     });
     if (!fresh.length) return;
     fresh.sort(() => Math.random() - .5);
@@ -435,9 +445,34 @@
     if (mode === 'live') sync();
   }
 
+  // How many of each building, with its picture; your own building has a ring.
+  function teams(counts, cls = '') {
+    const box = el('div', { class: 'teams ' + cls });
+    fillTeams(box, counts);
+    return box;
+  }
+  function fillTeams(box, counts) {
+    content.buildings.forEach((b, i) => {
+      const n = counts[i] || 0;
+      let x = box.querySelector(`[data-b="${i}"]`);
+      if (!x) box.append(x = el('span', { 'data-b': i, class: i === answers.bld ? 'own' : null, style: `--c:${b.color};--i:${i}` }, el('i', { role: 'img', 'aria-label': L(b) }, window.WRAP_SPICE?.svg(i) || 'PBRTH'[i]), el('b', null, '0')));
+      x.hidden = i > 3 && !n; // the ones from elsewhere, if there are any
+      if (Number(x.lastChild.textContent) === n) return;
+      x.lastChild.textContent = n;
+      if (box.isConnected && !still.matches) x.animate([{ transform: 'scale(1.32)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, 1.6, .35, 1)' });
+    });
+    return box;
+  }
+  // Answers to a question so far, by building and never which way.
+  const byTeam = (cid) => { const by = online && totals?.by?.[cid]; return content.buildings.map((_, b) => (by ? sum(Object.values(by).map((x) => x[b])) : 0)); };
+
   // Under a question during the show: how many have answered, never which way.
   function status(c) {
     if (!asking()) return null;
+    if (c.type === 'quiz' || c.type === 'map') { const box = teams(byTeam(c.id)); box.id = 'teams'; box.dataset.id = c.id; return el('div', { class: 'sofar' }, box, counted(c)); }
+    return counted(c);
+  }
+  function counted(c) {
     return el('p', { class: 'count' }, el('span', { id: 'tally', 'data-id': c.id }, answeredText(c.id)),
       answers[c.id] !== undefined && c.type !== 'map' && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
   }
@@ -480,7 +515,7 @@
     },
     start(c) {
       return [el('div', { class: 'stripes', 'aria-hidden': 'true' }, content.buildings.slice(0, 4).map((b, i) => el('i', { style: `height:100%;background:${b.color};--i:${i}` }))),
-        el('h1', null, L(c.title))];
+        el('h1', null, L(c.title)), crowd.everyone().length > 1 && teams(content.buildings.map((_, b) => crowd.everyone().filter((x) => x.b === b).length), 'lineup')];
     },
     stat(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c), rise(h2(c.title), 5), c.note && rise(note(c.note), 8)), nextBtn()];
@@ -532,6 +567,7 @@
       map.set({
         open, mine, b: answers.bld, by: (!open || mine !== undefined) && online && totals?.by?.[c.id],
         since: live ? Date.now() + offset - startAt - now.from : 0, locked: live && !open, home: u('home'), japan: (n) => u('japan', { n }),
+        far: ({ world, d, own }) => { const n = (x) => x.toLocaleString('en-US'); return { what: u(world ? 'farPair' : 'farHome'), d: u('km', { d: n(d) }), own: own && (own.top ? u('farYou') : u('farOwn', { d: n(own.d) })) }; },
         places: c.places.map((p) => ({ name: L(p), at: p.at, world: p.world })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
@@ -597,6 +633,7 @@
         who, offlineNote()), nextBtn()];
     },
     slam(c) { return [slam(c.title)]; },
+    cheer(c) { return [window.WRAP_CHEER.box({ card: c, L, phase: now.phase, since: Math.max(0, Date.now() + offset - startAt - now.from), still: still.matches })]; },
     champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
       const x = photos[Math.min(shot, photos.length - 1)];
@@ -621,7 +658,7 @@
     },
     farewell(c) {
       const pic = c.photo && media.find((x) => x.place === c.photo); // from /admin
-      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' + (pic.type === 'image/jpeg' ? '' : ' shape') }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
+      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' + (pic.type === 'image/jpeg' ? '' : ' shape') + (pic.type === 'image/webp' ? ' strip' : '') }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
     },
     unsent(c) {
       const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
@@ -639,6 +676,12 @@
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
+      const all = crowd.everyone();
+      if (all.length > 1) body.append(el('section', { class: 'everyone' }, el('h3', null, u('came', { n: all.length })), content.buildings.map((b, i) => {
+        const some = all.filter((x) => x.b === i), names = some.filter((x) => x.name), rest = some.length - names.length;
+        return some.length > 0 && el('div', { style: `--c:${b.color}` }, el('p', null, window.WRAP_SPICE?.svg(i), el('b', null, L(b)), el('span', null, u('people', { n: some.length }))),
+          el('p', { class: 'names' }, names.map((x) => el('span', { class: x.me ? 'me' : null }, x.name)), names.length > 0 && rest > 0 && el('small', null, u('unnamed', { n: rest }))));
+      }).filter(Boolean)));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
 
@@ -768,6 +811,8 @@
     peers();
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
+    const box = document.getElementById('teams');
+    if (box) fillTeams(box, byTeam(box.dataset.id));
     // Not under the fingers of someone who is writing.
     if (showing() && cards[pos].id && !['write', 'draw', 'champ'].includes(cards[pos].type) && !shouting.busy(cards[pos].id)) render('live');
   }

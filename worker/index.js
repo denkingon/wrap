@@ -13,6 +13,7 @@ import wordsMod from '../src/words.js';
 import drawsMod from '../src/draws.js';
 import shoutsMod from '../src/shouts.js';
 import champMod from '../src/champ.js';
+import cheerMod from '../src/cheer.js';
 import pairsMod from '../src/pairs.js';
 import recordMod from '../src/record.js';
 import clockMod from '../src/show-clock.js';
@@ -31,6 +32,7 @@ const { Words, PREFIX: WORDS_PREFIX, USED: WORDS_USED } = wordsMod;
 const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
 const { Shouts, PREFIX: SHOUTS_PREFIX } = shoutsMod;
 const { Champ, KEY: CHAMP_KEY } = champMod;
+const { Cheer, KEY: CHEER_KEY } = cheerMod;
 const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
 const { Record, PREFIX: RECORD_PREFIX } = recordMod;
 const { ShowClock } = clockMod;
@@ -57,17 +59,32 @@ const MEDIA_PATH = '/api/wrap/media/';
 // Everyone fetches the same photos within a few minutes. Keeping them here for
 // a while spares the one object that also runs the show.
 const kept = new Map(); // id -> { type, bytes, until }
+const coming = new Map(); // id -> the one read that everybody waits for
+async function read(stub, request, id) {
+  const res = await stub.fetch(new Request(request.url));
+  if (!res.ok) { await res.body?.cancel(); return null; }
+  const f = { type: res.headers.get('Content-Type'), bytes: new Uint8Array(await res.arrayBuffer()), until: Date.now() + 600000 };
+  kept.delete(id);
+  let size = f.bytes.length;
+  for (const x of kept.values()) size += x.bytes.length;
+  for (const [k, x] of kept) { if (size < 50e6) break; kept.delete(k); size -= x.bytes.length; }
+  kept.set(id, f);
+  return f;
+}
 async function media(stub, request, id) {
   let f = kept.get(id);
   if (!f || f.until < Date.now()) {
-    const res = await stub.fetch(new Request(request.url));
-    if (!res.ok) return res;
-    f = { type: res.headers.get('Content-Type'), bytes: new Uint8Array(await res.arrayBuffer()), until: Date.now() + 600000 };
-    kept.delete(id);
-    let size = f.bytes.length;
-    for (const x of kept.values()) size += x.bytes.length;
-    for (const [k, x] of kept) { if (size < 50e6) break; kept.delete(k); size -= x.bytes.length; }
-    kept.set(id, f);
+    // A read belongs to the request that began it. If that phone goes away, begin again.
+    let p = coming.get(id);
+    if (!p) {
+      p = read(stub, request, id).finally(() => coming.delete(id));
+      coming.set(id, p);
+      f = await p;
+    } else {
+      f = await Promise.race([p.catch(() => null), new Promise((r) => setTimeout(r, 4000))]);
+      if (!f) { coming.delete(id); f = await read(stub, request, id); }
+    }
+    if (!f) return new Response('not found', { status: 404 });
   }
   const r = ranged(f.bytes, f.type, request.headers.get('Range'));
   return new Response(r.body, { status: r.status, headers: r.headers });
@@ -120,6 +137,7 @@ export class ShowRoom extends DurableObject {
     this.draws = new Draws({ room: this.room, store: ctx.storage });
     this.champ = new Champ({ room: this.room, store: ctx.storage, cards: wrapContent.cards, people: () => this.wrap.people, clock: () => this.clock });
     this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards, first: (p) => this.champ.isWinner(p), said: (id, x) => this.record.shout(id, x) });
+    this.cheer = new Cheer({ room: this.room, store: ctx.storage, cards: wrapContent.cards, clock: () => this.clock });
     this.pairs = new Pairs({
       room: this.room, crowd: this.crowd, store: ctx.storage, words: this.words, open: () => wrapContent.live.match !== false && this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
@@ -133,7 +151,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
-        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.champ.clear(), this.pairs.clear(), this.crowd.clear()]);
+        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.champ.clear(), this.cheer.clear(), this.pairs.clear(), this.crowd.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -156,6 +174,7 @@ export class ShowRoom extends DurableObject {
       this.shouts.load(await rows(SHOUTS_PREFIX));
       try { this.record.load(await rows(RECORD_PREFIX + 'end:').then((x) => x.map(([k, v]) => ['end:' + k, v]))); } catch (e) { console.error('record not loaded', e); }
       this.champ.load(await ctx.storage.get(CHAMP_KEY));
+      this.cheer.load(await ctx.storage.get(CHEER_KEY));
       this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });

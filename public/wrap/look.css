@@ -104,6 +104,8 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 #gate .opt { flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; height: calc(var(--base) + var(--n, 0) * var(--grow) + var(--hop, 0px)); min-width: 0; padding: 12px 2px 10px; border: 0; border-radius: 20px 20px 0 0; background: var(--c); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; box-shadow: inset 0 5px 0 rgba(255, 255, 255, .3); transition: height .5s var(--pop), transform .28s var(--pop), filter .2s; transform-origin: bottom; overflow: hidden; animation: stand .6s var(--pop) backwards; animation-delay: calc(120ms + var(--i, 0) * 90ms); }
 #gate .opt > b { display: none; }
 #gate .opt::before { content: attr(data-letter); font: 400 64px/1 var(--head); letter-spacing: 0; }
+#gate .opt .spice { flex: none; width: 64px; height: 64px; margin: -4px 0 0; pointer-events: none; }
+#gate .opt:has(.spice)::before { display: none; }
 #gate .opt::after { content: attr(data-n); margin-top: auto; font: 400 20px/1 var(--head); letter-spacing: 0; }
 #gate .opt span { flex: none; }
 #gate .opt:nth-child(4) { color: #1d1000; }
@@ -117,6 +119,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .picking .t-cover .note { visibility: hidden; }
 #gate.picked h2 { display: none; }
 #gate.picked .opt:not(:last-child)::before { font-size: 46px; }
+#gate.picked .opt .spice { width: 44px; height: 44px; }
 #gate.picked .opt:not(:last-child)::after { display: none; }
 #gate.picked .opt:last-child { height: 40px; margin: 8px 8px 0; padding: 0; border-radius: 14px; }
 #gate.picked .nick { display: flex; gap: 6px; padding: 14px 16px 0; animation: rise .3s var(--slam) backwards; }
@@ -223,6 +226,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .t-quiz .locked.big .opt > span:not(.pct) { font-size: 36px; }
 .peers { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-wrap: wrap; place-content: center; gap: 3px; overflow: hidden; }
 .peers i { flex: none; width: var(--d); height: var(--d); display: grid; place-items: center; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 1px rgba(0, 0, 0, .4); color: #fff; font: 400 calc(var(--d) * .5)/1 var(--head); font-style: normal; animation: peer .42s var(--pop) both; animation-delay: var(--l); }
+.t-quiz .opt .peers .spice { position: static; display: block; width: calc(var(--d) * .84); height: calc(var(--d) * .84); margin: 0; }
+.t-quiz .opt .peers.tiny .spice { display: none; }
 .peers.tiny i { box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px rgba(0, 0, 0, .4); font-size: 0; }
 @keyframes peer { from { opacity: 0; transform: scale(0); } 55% { opacity: 1; transform: scale(1.5); } }
 .t-quiz .talk { animation: none; }
@@ -359,6 +364,16 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 @keyframes sways { 25% { transform: rotate(-4deg) translateY(-4px); } 75% { transform: rotate(4deg) translateY(-4px); } }
 .thrown img { width: var(--s); height: var(--s); object-fit: cover; border: 5px solid #fff; border-radius: 6px; }
 .thrown.shape img { object-fit: contain; border: 0; border-radius: 0; }
+/* A strip: three photos behind the words, then the cut-out at its right end (fx.js). */
+.strip img, .thrown.strip img { object-fit: cover; object-position: 100% 0; }
+.scenes, .scenes i { position: absolute; inset: 0; overflow: hidden; background: #080b24; }
+.scenes i { animation: fadein .7s ease-out both; animation-delay: calc(var(--at) - var(--s)); }
+.scenes b { position: absolute; background-size: 433.334% 100%; }
+.scenes i:last-child b { -webkit-mask: linear-gradient(transparent, #000 14%); mask: linear-gradient(transparent, #000 14%); }
+.scenes::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 11, 36, .74), rgba(8, 11, 36, .42) 46%, rgba(8, 11, 36, .16) 66%); }
+.on .t-farewell:has(.strip) .lines h2 span, .on .t-farewell:has(.strip) .lines h2 > :not(.ch) { animation-delay: calc(350ms + var(--l) * 1500ms + var(--k) * 45ms - var(--s)); }
+.on .strip svg { animation-delay: calc(5650ms - var(--s)); }
+.on .strip img { animation-delay: calc(6950ms - var(--s)), calc(7500ms - var(--s)); }
 
 /* ---------- one bows, then the whole room ---------- */
 .crowdof { position: absolute; inset: 0; overflow: hidden; -webkit-mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); }
@@ -409,6 +424,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .ticket::after { content: ""; position: absolute; inset: auto 0 0; height: 12px; border-top: 4px solid #fff; background: linear-gradient(90deg, #ff3b2f 25%, #00b85c 0 50%, #7b4dff 0 75%, #ffb800 0); }
 .ticket .letter { position: absolute; z-index: -1; left: -10px; bottom: -34px; font: 400 230px/1 var(--head); color: rgba(255, 255, 255, .16); }
 .ticket.bare .letter { left: auto; right: 16px; top: 16px; bottom: auto; font-size: 128px; color: #fff; text-shadow: 0 .05em 0 rgba(0, 0, 0, .28); } /* nothing drawn */
+.ticket .letter .spice { display: block; width: 210px; height: 210px; margin: 0 0 20px 0; opacity: .34; }
+.ticket.bare .letter .spice { width: 128px; height: 128px; margin: 0; opacity: 1; filter: drop-shadow(0 5px 0 rgba(0, 0, 0, .28)); }
 .ticket .brand { display: block; font: 400 min(14px, 3.6vw)/1 var(--head); }
 .ticket strong { display: block; margin-top: 11px; font-size: min(50px, calc((100vw - 76px) * .44 / var(--n))); font-weight: 900; line-height: 1.15; white-space: nowrap; text-shadow: 0 3px 0 rgba(0, 0, 0, .28); }
 .ticket .drawn { position: absolute; right: 8px; top: 8px; height: 74%; aspect-ratio: 1; animation: hopping 1.9s ease-in-out infinite; transform-origin: 50% 90%; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .28)); }
@@ -454,6 +471,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 #stamps .plus { width: 44px; min-width: 44px; height: 44px; margin: 0 5px 0 3px; background: #ffe100; }
 .stamp b { font-weight: inherit; } .stamp.word { grid-auto-flow: column; justify-content: center; } /* one line in the air */
 .stamp { font-weight: 400; }
+.stamp .spice { display: block; width: 88%; height: 88%; }
 #air { position: absolute; inset: 0; }
 #sky .fly { will-change: transform; }
 .on:not(.still) #air .fly { translate: none; left: 0; bottom: 0; }
@@ -553,6 +571,17 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .map text.japan { font: 400 2.5px/1 var(--head); fill: #fff; }
 .on .map-places button[aria-pressed=true] { background: #fff; color: #0d0a12; box-shadow: 0 0 0 4px #ffe100; }
 .map .halo { opacity: .42; }
+/* Everyone's line home, and how far the farthest is (map.js, tie). */
+.map .ties path { fill: none; stroke-width: .34; stroke-linecap: round; stroke-dasharray: 1; opacity: .75; }
+.map .ties .top { stroke-width: .62; opacity: 1; }
+.map .far { position: absolute; left: 0; top: 27%; max-width: 52%; display: flex; flex-direction: column; gap: 2px; pointer-events: none; transform-origin: 0 50%; color: #fff; font-weight: 800; font-size: 14px; line-height: 1.35; white-space: pre-line; text-shadow: 0 0 6px #0d0a12, 0 0 3px #0d0a12; }
+.map .far[hidden] { display: none; }
+.map .far b { font: 400 clamp(25px, 8.4vw, 36px)/1.15 var(--head); color: #ffe100; white-space: nowrap; }
+.map .far small { font-size: 13px; }
+.map .far.wide { top: 5%; max-width: none; font-size: 17px; }
+.map .far.wide b { font-size: clamp(34px, 12vw, 52px); }
+.map .far.wide small { font-size: 15px; }
+@media (max-height: 640px) { .map .far { font-size: 12.5px; max-width: 47%; } .map .far b { font-size: 21px; } .map .far small { font-size: 12px; } .map .far.wide { top: 1%; font-size: 15px; } .map .far.wide b { font-size: 34px; } }
 
 /* ---------- a title that fills the screen ---------- */
 .on .slam { margin: auto 0; font-weight: 400; line-height: 1.12; color: #fff; text-shadow: .035em .035em 0 #7a0038, .07em .07em 0 #7a0038; letter-spacing: -.03em; }
@@ -612,3 +641,48 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on .yellow.t-quiz.p-show .opt { background: #5c2a00; }
 .on .map-places button:not([aria-pressed=true]) { background: #26232d; }
 .on[data-card=map] #sky { opacity: .45; } /* the map is made of dots */
+
+/* ---------- who is with you ---------- */
+/* How many of each building: under a question, and all four on Start (wrap.js, teams). */
+.teams { display: flex; gap: 4px; } /* one row, or the choices would move when the fifth comes in */
+.teams > span { --d: clamp(18px, 6.2vw, 26px); flex: none; display: flex; align-items: center; gap: 4px; height: calc(var(--d) + 5px); padding: 0 7px 0 3px; border-radius: 99px; background: var(--c); color: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+.teams > span[hidden] { display: none; }
+.teams > span:nth-child(4) { color: #1d1000; }
+.teams .own { box-shadow: 0 0 0 3px #fff; }
+.teams i { width: var(--d); height: var(--d); display: grid; place-items: center; font: 400 calc(var(--d) * .6)/1 var(--head); }
+.teams .spice { width: 100%; height: 100%; }
+.teams b { min-width: .7em; font: 400 calc(var(--d) * .7)/1 var(--head); text-align: center; font-variant-numeric: tabular-nums; }
+.sofar { flex: none; display: flex; flex-direction: column; gap: 7px; }
+.sofar .count { min-height: 1.5em; font-size: min(14px, 4vw); line-height: 1.5; white-space: nowrap; } /* always one line, so the choices never move */
+.t-start .teams { flex-wrap: wrap; position: absolute; left: 0; right: 0; bottom: 14%; justify-content: center; gap: 12px 8px; padding: 0 8px; }
+.t-start .teams > span { --d: clamp(26px, 8.4vw, 40px); padding: 0 9px 0 4px; box-shadow: 0 0 0 3px #fff, 0 5px 0 3px rgba(0, 0, 0, .35); }
+.t-start .teams .own { scale: 1.14; margin: 0 5px; box-shadow: 0 0 0 4px #ffe100, 0 5px 0 4px rgba(0, 0, 0, .35); }
+.on .t-start .teams > span { animation: deal .45s var(--pop) both; animation-delay: calc(900ms + var(--i) * 110ms - var(--s)); }
+/* Why you are asked, right under the question. */
+#gate h2 small { display: block; margin-top: 5px; font: 800 14px/1.4 var(--body); letter-spacing: 0; text-shadow: 0 0 5px #08080e, 0 1px 3px #08080e; }
+/* Your building, on the waiting screen. */
+#crowd .team { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin: 0; color: #fff; font: 400 20px/1.2 var(--head); text-shadow: 0 0 5px #08080e, 0 2px 4px #08080e; }
+#crowd .team[hidden] { display: none; }
+.team .spice { flex: none; width: 34px; height: 34px; margin: -4px 0; }
+.team span { color: #ffe100; }
+.team small { flex: 1 0 100%; font: 800 13.5px/1.35 var(--body); }
+/* Three of one building stamped together (stamps.js, together). */
+#sky .united { position: absolute; left: 50%; bottom: calc(var(--dock) + 4vh); display: grid; justify-items: center; translate: -50% 0; animation: united 2.5s cubic-bezier(.2, .7, .3, 1) both; }
+.united .spice { width: min(58vw, 260px); height: min(58vw, 260px); filter: drop-shadow(0 8px 0 rgba(0, 0, 0, .35)); }
+.united p { display: flex; align-items: center; gap: 9px; margin: -8px 0 0; padding: 7px 18px 8px; border: 4px solid #fff; border-radius: 99px; background: var(--c); color: #fff; font: 400 min(6.4vw, 27px)/1.1 var(--head); white-space: nowrap; }
+.united b { font-weight: 400; } .united span { color: #ffe100; text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 4px rgba(0, 0, 0, .5); }
+@keyframes united { 0% { opacity: 0; transform: translateY(60%) scale(.2) rotate(-14deg); } 14% { opacity: 1; transform: translateY(-6%) scale(1.14) rotate(5deg); } 22% { transform: none; } 78% { opacity: 1; transform: translateY(-4%); } 100% { opacity: 0; transform: translateY(-34%) scale(.94); } }
+.still .united { animation: fadein .3s both; }
+#app:not([data-mode=wait]) .united .spice { width: min(38vw, 170px); height: min(38vw, 170px); } #app:not([data-mode=wait]) .united p { font-size: min(5vw, 21px); padding: 5px 14px 6px; border-width: 3px; } /* the card comes first */
+/* Everyone, on the last page. */
+.everyone > div { display: flex; flex-direction: column; gap: 7px; }
+.everyone > div + div { margin-top: 6px; }
+.everyone p { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; }
+.everyone p > b { font: 400 18px/1.2 var(--head); }
+.everyone p > b + span { margin-left: 3px; font: 400 18px/1.2 var(--head); color: #ffe100; }
+.everyone .spice { flex: none; width: 34px; height: 34px; }
+.everyone .names span { padding: 4px 10px; border-radius: 99px; background: var(--c); color: #fff; font-size: 14px; font-weight: 800; line-height: 1.3; }
+.everyone > div:nth-of-type(4) .names span { color: #1d1000; }
+.everyone .names .me { box-shadow: 0 0 0 2.5px #fff; }
+.everyone .names small { font-size: 13px; font-weight: 700; opacity: .85; }
+@media (max-height: 640px) { .sofar .teams > span { --d: min(6vw, 20px); } .sofar { gap: 4px; } #gate h2 small { display: none; } #crowd .team { font-size: 16px; } .team .spice { width: 26px; height: 26px; } }

@@ -79,6 +79,27 @@
   // The world lies in the same picture, as wide as Japan was.
   const Z = (W + 0.4) / 53.5, EARTH = GLOBE.map(([x, y]) => [x * Z - 0.2, 15 + y * Z * 1.12]);
   const spot = (at) => (at >= WORLD ? EARTH[at - WORLD] : CELLS[at]);
+  // Where a dot is on the globe, [latitude, longitude], fitted to the land the dots
+  // were made from (within about 40 km in Japan, 400 km in the world). The dots in
+  // the frame were moved, so theirs are written out: Amami, Okinawa, Yaeyama.
+  const SOUTH = [[28.4, 129.4], [28.4, 129.7], [28.1, 129.3], [27.8, 128.9], [26.7, 128.0], [26.8, 128.3], [26.4, 127.8], [26.1, 127.7], [24.4, 123.8], [24.5, 124.2], [24.3, 123.7]];
+  const on = (at) => {
+    if (at >= WORLD) { const [x, y] = GLOBE[at - WORLD]; return [81 - 6.654 * y, 6.6946 * x - 24.1]; }
+    const [x, y] = CELLS[at], i = at - (CELLS.length - SOUTH.length);
+    return i >= 0 ? SOUTH[i] : [45.45 - 0.32374 * y, 128.65 + 0.39898 * x];
+  };
+  function km(a, b) {
+    const [[p, l], [q, m]] = [on(a), on(b)].map((x) => x.map((d) => (d * Math.PI) / 180));
+    return 12742 * Math.asin(Math.sqrt(Math.min(1, Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin((m - l) / 2) ** 2)));
+  }
+  // To the nearest 10 km, for long ways the nearest 100: a dot is no finer than that.
+  const round = (d) => (d < 3000 ? Math.round(d / 10) * 10 : Math.round(d / 100) * 100);
+  // The two dots of a list that are farthest apart: { a, b, d }.
+  function farthest(ats) {
+    let best = null;
+    ats.forEach((a, i) => { for (const b of ats.slice(i + 1)) { const d = km(a, b); if (!best || d > best.d) best = { a, b, d }; } });
+    return best;
+  }
   // Is this an answer? places: the card's own.
   const okay = (v, places) => Number.isInteger(v) && v >= 0 && (v < CELLS.length || (v >= WORLD ? v < WORLD + GLOBE.length : !!places[v - PLACE] && !places[v - PLACE].world));
 
@@ -116,16 +137,19 @@
     const world = make('g', {}, ...EARTH.map(([cx, cy]) => make('circle', { cx, cy, r: 0.29, fill: GREY, class: 'land' })));
     const frame = make('rect', { x: FRAME[0], y: FRAME[1], width: FRAME[2], height: FRAME[3], rx: 1, class: 'frame' });
     world.style.display = 'none';
-    const pins = make('g', {}), who = make('g', {});
+    const pins = make('g', {}), who = make('g', {}), ties = make('g', { class: 'ties' });
     const svg = make('svg', { viewBox: `-0.8 -0.8 ${W + 1.6} ${H + 2.4}`, role: 'img' },
-      land, world, frame, who, pins);
+      land, world, frame, ties, who, pins);
     const spots = el('div', { class: 'map-places' });
     const home = el('button', { type: 'button', class: 'map-home', hidden: true, onclick: () => turn(false) });
-    const box = el('div', { class: 'map' }, svg, spots, home);
+    const far = el('div', { class: 'far', hidden: true });
+    const box = el('div', { class: 'map' }, svg, spots, home, far);
     let s = { places: [], colors: [] };
     let abroad = false; // the world is showing
     let shown = null, later = null; // since when everyone is on the map
     let nodes = new Map(); // one per person: key -> element
+    let tied = new Map(); // the same for the lines between people
+    let said = ''; // the distance on show
 
     const pop = (n, delay) => { if (!still.matches) n.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.5)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 500, delay, easing: 'ease-out', fill: 'backwards' }); };
     // The tap runs across the map in your colour.
@@ -178,6 +202,8 @@
       into.style.display = '';
       frame.style.display = to ? 'none' : '';
       nodes = new Map(); // everyone lights up anew
+      tied = new Map();
+      said = '';
       draw();
       document.dispatchEvent(new CustomEvent('wrap:world', { detail: { to, all: !s.open } }));
       if (still.matches) return;
@@ -185,6 +211,52 @@
         const [x, y] = a[Math.floor((i * a.length) / z.length)];
         n.animate([{ transform: `translate(${x - z[i][0]}px, ${y - z[i][1]}px)` }, { transform: 'none' }], { duration: 750, delay: (i % 40) * 5, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'backwards' });
       });
+    }
+
+    // Once the time is up a line runs from everyone home to the dorm, and it says
+    // how far away the farthest one is. On the world: the two farthest apart.
+    const bend = ([x, y], [u, v], k = 0.18) => { const dx = u - x, dy = v - y, up = dx > 0 ? 1 : -1; return `M${x} ${y}Q${(x + u) / 2 + dy * k * up} ${(y + v) / 2 - dx * k * up} ${u} ${v}`; };
+    function tie(seen, people) {
+      const dorm = s.places.find((p) => p.at !== undefined)?.at;
+      const at = (v) => (v >= PLACE && v < WORLD ? s.places[v - PLACE]?.at : v); // a pin is where its dot is
+      const lines = [];
+      let top = null; // { a, b, d }
+      if (!s.open && s.by) {
+        const ats = [...new Set(people.map((p) => at(p.at)).filter((v) => v !== undefined))];
+        if (abroad) {
+          top = farthest(ats);
+          for (const d of seen) lines.push({ key: d.key, from: [d.x, d.y], to: EARTH[JAPAN], b: d.b });
+          const ends = top && [top.a, top.b].map((v) => EARTH[v >= WORLD ? v - WORLD : JAPAN]);
+          if (ends && ends[0] !== ends[1]) lines.push({ key: 'top', from: ends[0], to: ends[1] });
+        } else if (dorm !== undefined) {
+          for (const v of ats) if (v < WORLD && v !== dorm) { const d = km(dorm, v); if (!top || d > top.d) top = { a: dorm, b: v, d }; }
+          for (const d of seen) if (d.at < CELLS.length && d.at !== dorm) lines.push({ key: d.key, from: [d.x, d.y], to: CELLS[dorm], b: d.b });
+          if (top) lines.push({ key: 'top', from: CELLS[top.b], to: CELLS[dorm] });
+        }
+      }
+      const old = tied, wait = old.size ? 0 : abroad ? 1100 : 900;
+      tied = new Map();
+      ties.replaceChildren(...lines.map(({ key, from, to, b }) => {
+        const fresh = !old.has(key), n = fresh ? make('path', { pathLength: 1 }) : old.get(key);
+        n.setAttribute('d', bend(from, to));
+        n.setAttribute('class', key);
+        n.setAttribute('stroke', key === 'top' ? '#ffe100' : s.colors[b]);
+        tied.set(key, n);
+        if (fresh && !still.matches) n.animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], { duration: 700, delay: wait + (key === 'top' ? 550 : Math.random() * 400), easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
+        return n;
+      }));
+      const d = top && round(top.d), mine = s.mine === undefined || dorm === undefined ? undefined : at(s.mine);
+      far.hidden = !(d >= 10) || !s.far;
+      if (far.hidden) { said = ''; return; }
+      far.style.top = abroad || !spots.offsetHeight ? '' : spots.offsetHeight + 10 + 'px'; // under the button for abroad
+      const own = mine === undefined || mine === dorm || (mine >= WORLD) !== abroad ? null : { d: round(km(dorm, mine)), top: mine === top.a || mine === top.b };
+      const words = s.far({ world: abroad, d, own }), text = JSON.stringify(words);
+      if (text === said) return;
+      const first = !said;
+      said = text;
+      far.className = 'far' + (abroad ? ' wide' : '');
+      far.replaceChildren(...[words.what && el('span', null, words.what), el('b', null, words.d), words.own && el('small', null, words.own)].filter(Boolean));
+      if (first && !still.matches) far.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.08)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: wait + 750, easing: 'ease-out', fill: 'backwards' });
     }
 
     function draw() {
@@ -229,9 +301,11 @@
             return keep(x, n);
           })));
       }).filter(Boolean));
+      tie(seen, people);
     }
     // state: { open, mine, b: own building, by: { value: [people per building] }, places: [{ name, at, world }],
     //   colors, label, home: the words on the way back to Japan, japan(n): "n in Japan",
+    //   far({ world, d, own: { d, top } }): { what, d, own }, the words for the distance,
     //   since: ms since everyone is shown, locked: the page turns the map by itself }
     return { box, set(state) {
       s = { ...s, ...state };
@@ -245,5 +319,5 @@
     } };
   }
 
-  return { CELLS, GLOBE, PLACE, WORLD, okay, map };
+  return { CELLS, GLOBE, PLACE, WORLD, okay, map, km, farthest, round };
 });

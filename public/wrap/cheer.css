@@ -1,0 +1,27 @@
+/* Everyone makes noise (cheer.js). The scene and the big words are on the canvas. */
+.card.t-cheer { padding: 0 !important; overflow: hidden; }
+.t-cheer > button { display: none; } /* the trial's, under so many fingers */
+[data-card="cheer"] #stamps .plus { opacity: .3; pointer-events: none; } /* its sheet would cover it all */
+[data-card="cheer"] #clock { display: none; } /* the big words are there */
+.cheer { position: absolute; inset: 0; color: #fff; background: #07041a; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cheer canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.cheer .sum, .cheer .call { position: absolute; margin: 0; pointer-events: none; }
+.cheer .spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* What everyone has done together. */
+.cheer .sum { left: 0; right: 0; top: 47.5%; display: flex; justify-content: center; align-items: baseline; gap: 4px; white-space: nowrap; font: 400 min(23px, 5.9vw)/1 var(--head); -webkit-text-stroke: 6px #1d1000; paint-order: stroke fill; }
+.cheer .sum b { margin: 0 8px; font-weight: 400; font-size: min(56px, 14vw, 9.6vh); -webkit-text-stroke-width: 10px; color: #ffe100; font-variant-numeric: tabular-nums; }
+:lang(en) .cheer .sum { font-size: min(18px, 4.6vw); } :lang(en) .cheer .sum b { font-size: min(48px, 12vw); }
+.cheer.title .sum, .cheer.show .sum { visibility: hidden; }
+.cheer.show.all .sum { visibility: visible; animation: cheerup .4s cubic-bezier(.2, 1.7, .35, 1); }
+/* What to do, always in the same place. */
+.cheer .call { left: 12px; right: 12px; bottom: 10px; height: 66px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 22px; background: #ffe100; color: #1d1000; font: 400 clamp(25px, 8.4vw, 36px)/1 var(--head); letter-spacing: -.02em; box-shadow: 0 6px 0 rgba(0, 0, 0, .4); }
+.cheer .call i { flex: none; width: 46px; height: 46px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg stroke='%23ff2a1c' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M20 2v7M6 8l5 5M34 8l-5 5M3 21h6'/%3E%3C/g%3E%3Cpath d='M16 18a4 4 0 0 1 8 0v11l12 3c4 1 6 4 5 8l-2 8H20L9 35c-3-4 2-7 5-4l2 2z' fill='%23fff' stroke='%231d1000' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; transform-origin: 50% 90%; }
+.cheer.ask .call { animation: cheerbeat .25s ease-in-out infinite alternate; }
+.cheer.ask .call i { animation: cheertap .25s ease-in infinite alternate; }
+.cheer.title .call { font-size: clamp(19px, 6vw, 27px); }
+.cheer.show .call { display: none; }
+@keyframes cheerbeat { from { transform: none; box-shadow: 0 6px 0 rgba(0, 0, 0, .4); } to { transform: translateY(5px) scale(.985); box-shadow: 0 1px 0 rgba(0, 0, 0, .4); } }
+@keyframes cheertap { from { transform: translateY(-7px) rotate(8deg); } to { transform: translateY(5px) scale(.94); } }
+@keyframes cheerup { from { opacity: 0; transform: scale(2.2); } }
+@media (max-height: 640px) { .cheer .call { height: 54px; bottom: 8px; } .cheer .call i { width: 38px; height: 38px; } }
+@media (prefers-reduced-motion: reduce) { .cheer .call, .cheer .call i, .cheer .sum { animation: none !important; } }

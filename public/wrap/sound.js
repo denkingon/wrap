@@ -21,7 +21,7 @@
 
   let on = read() !== '0', asked = read(LOUD) === '1';
   let ctx = null, out = null, buses = null;
-  const files = { fx: null, music: null }; // { buffer, shift }
+  const files = { fx: null, music: null, cheer: null }; // { buffer, shift }
   // `ran`: it has been heard. `lost`: it stopped since, so the music is no longer
   // in step. `stalled`: the browser says "running" but its clock stands still.
   let ran = false, lost = false, stalled = false, clockAt = -1, movedAt = 0, triedAt = 0, brokenAt = 0, opening = false;
@@ -42,7 +42,7 @@
   function prepare() {
     if (loading || !on) return;
     loading = true;
-    load('fx').catch(() => {}).then(() => load('music')).then(tick).catch(() => {});
+    load('fx').catch(() => {}).then(() => load('music')).then(tick).catch(() => {}).then(() => load('cheer')).catch(() => {});
   }
 
   // ---------- on and off ----------
@@ -97,7 +97,7 @@
     if (ctx && brokenAt && perf() - brokenAt > 1500) {
       const old = ctx;
       old.onstatechange = null;
-      ctx = song = roar = null;
+      ctx = song = roar = mob = null;
       if (film) film.n = null;
       voices = brokenAt = 0;
       opening = stalled = false;
@@ -224,6 +224,33 @@
     level = x;
     mix(0.2);
   }
+  // The last card (cheer.js): a few, many, the whole hall, one on top of the
+  // other the wilder it gets (0 to 1), and then all in one shout (sound/sawage.py).
+  const HALL = { few: [0.654, 6], many: [7.144, 6], full: [13.634, 8], peak: [21.924, 6.4] };
+  let mob = null;
+  function uproar(h) {
+    if (!files.cheer && !mob) { if (h || level) crowd(h); return; } // not loaded: the crowd of the stamps
+    if (!ready() || (!mob && !h)) return;
+    const t = ctx.currentTime, { buffer, shift } = files.cheer, part = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+    mob ||= ['few', 'many', 'full'].map((name) => {
+      const [start, length] = HALL[name], n = ctx.createBufferSource(), g = ctx.createGain();
+      n.buffer = buffer; n.loop = true; n.loopStart = start + shift; n.loopEnd = n.loopStart + length; g.gain.value = 0;
+      n.connect(g).connect(buses.crowd);
+      n.start(t, n.loopStart + rnd(0, length));
+      return { n, g, was: 0 };
+    });
+    const to = h ? [h < 0.04 ? 0.22 : 0.5, 0.8 * part(h, 0.25, 0.7), part(h, 0.6, 1)] : [0, 0, 0];
+    mob.forEach((m, i) => { m.g.gain.setTargetAtTime(to[i], t, h ? (to[i] > m.was ? 0.15 : 0.6) : 0.1); m.was = to[i]; });
+    if (!h) { for (const m of mob) m.n.stop(t + 0.7); mob = null; }
+  }
+  function uwaa() {
+    uproar(0);
+    hit('drop', 1, { keep: true });
+    if (!ready()) return;
+    if (!files.cheer) { hit('waa3', 1.1, { at: 0.05, to: 'crowd', keep: true }); hit('waa3', 0.8, { at: 1.4, rate: 1.06, to: 'crowd', keep: true }); return; }
+    const [start, length] = HALL.peak, { buffer, shift } = files.cheer, n = ctx.createBufferSource();
+    n.buffer = buffer; n.connect(buses.crowd); n.start(ctx.currentTime, start + shift, length);
+  }
   function shout(mine) {
     if (perf() - lastShout < (mine ? 60 : 85)) return;
     lastShout = perf();
@@ -262,6 +289,7 @@
     firework: () => hit('firework', rnd(0.3, 0.55), { rate: rnd(0.8, 1.3), pan: rnd(-0.6, 0.6) }),
     stamp: () => hit('stamp', 0.55, { rate: rnd(0.9, 1.35) }),
     shout: (mine) => shout(mine),
+    uwaa: () => uwaa(),
     join: () => hit('join', 0.4),
     drop1: () => hit('ball', 0.4, { rate: rnd(0.8, 1.4) }),
     pop: () => hit('pop', 0.5, { rate: rnd(0.9, 1.2) }),
@@ -278,11 +306,11 @@
     if (!ctx) return;
     const t = ctx.currentTime;
     const under = film && (film.n || !film.buffer); // the closing video is heard over the music and the crowd
-    buses.music.gain.setTargetAtTime((1 - level * 0.4) * (under ? 0.25 : 1), t, slow);
-    buses.crowd.gain.setTargetAtTime(under ? 0.5 : 1, t, slow);
+    buses.music.gain.setTargetAtTime((1 - level * 0.4) * (!under ? 1 : film.alone ? 0 : 0.25), t, slow);
+    buses.crowd.gain.setTargetAtTime(!under ? 1 : film.alone ? 0 : 0.5, t, slow);
   }
   // The sound of the closing video (finale.js), at the place where the show is.
-  let film = null; // { at(): seconds into it, buffer, n, g }. Without a buffer the video is heard by itself.
+  let film = null; // { at(): seconds into it, buffer, n, g, alone: it brings its own song }. Without a buffer the video is heard by itself.
   function reel() {
     if (!film?.buffer || film.n) return;
     const f = film, t = ctx.currentTime, into = f.at() + 0.03 + (ctx.outputLatency || ctx.baseLatency || 0.02);
@@ -302,9 +330,9 @@
     g.gain.setTargetAtTime(0, t, secs / 3);
     n.stop(t + secs * 2);
   }
-  function soundtrack(at, buffer) {
+  function soundtrack(at, buffer, alone) {
     cut(0.2);
-    film = at ? { at, buffer, n: null } : null;
+    film = at ? { at, buffer, n: null, alone } : null;
     mix(0.3);
     tick();
   }
@@ -375,6 +403,7 @@
   // What plays on which card.
   function pick({ type, phase, mode }) {
     if (mode === 'wait') return ['wait', 0.4];
+    if (type === 'cheer') return phase === 'title' ? ['main', 0.1, 350] : ['main', 0.85]; // everybody makes noise
     if (phase === 'title') return ['main', 0.3, 500]; // under the big words
     if (type === 'farewell') return ['calm', 0.7];
     if (type === 'results') return ['calm', 0.5]; // over: quiet until midnight
@@ -401,6 +430,7 @@
     resting = 0;
     // A drumroll in silence, then the answer.
     if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) rest(2000 - d.since, 0.12);
+    else if (d.type === 'cheer' && d.phase === 'title' && d.since < 3900) rest(4000 - d.since, 0.2); // ready, in silence
     else if (d.held) rest(2650, 0.06);
     else if (d.since < -200) rest(-d.since, 0.06); // the end stands there first (fx.js)
     else tick();
@@ -409,7 +439,7 @@
   const api = window.WRAP_SOUND = {
     get on() { return on; },
     get loud() { return on && (asked || !(navigator.audioSession || /iP(hone|ad|od)/.test(navigator.userAgent))); }, // may a <video> be heard?
-    unlock, scene, crowd, film: soundtrack,
+    unlock, scene, crowd, uproar, film: soundtrack,
     play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
     get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
     get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },

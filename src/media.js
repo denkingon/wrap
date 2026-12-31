@@ -7,7 +7,7 @@ const LIST = 'media';
 const MAX_BYTES = 12 * 1024 * 1024;
 const MAX_ITEMS = 24;
 const MAX_VIDEO_SECS = 10;
-const MAX_FINALE_SECS = 40; // the closing video, one at most, plays in full
+const MAX_FINALE_SECS = 90; // the closing video, one at most, plays in full
 const PHOTO_SECS = 5;
 const PLACES = ['onsen']; // a photo that belongs on a card ("photo" in content.json), one each
 

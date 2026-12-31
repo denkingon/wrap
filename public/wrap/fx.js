@@ -320,7 +320,8 @@
     if (gap <= 0) return;
     const dt = Math.min(.05, gap / 1000);
     // Too much for this phone? Do less, before anyone notices.
-    if (!full && gap < 400 && P && running) {
+    const seenNow = running && app.dataset.card !== 'cheer'; // that one covers it all (cheer.js)
+    if (!full && gap < 400 && P && seenNow) {
       slow += gap; seen++;
       if (seen >= 80) { const mean = slow / seen; slow = seen = 0; if (mean > 27 && !P.worse() && mean > 42) plain(); }
     }
@@ -331,7 +332,7 @@
     odd = !odd;
     if (P) {
       if (P.lost) lost();
-      else if (running) { P.look.kick = kick; P.look.hush = hush; if (P.level < 2) P.frame(dt); else if (odd) P.frame(Math.min(.05, dt * 2)); }
+      else if (seenNow) { P.look.kick = kick; P.look.hush = hush; if (P.level < 2) P.frame(dt); else if (odd) P.frame(Math.min(.05, dt * 2)); }
     }
     behind.frame(dt);
     front.frame(dt);
@@ -345,7 +346,7 @@
   let champion = false; // you won the number game
   window.WRAP_LIVE?.on('champ', (x) => { champion = !!x?.n && x.p === window.WRAP_CROWD?.me?.p; });
 
-  let cur = null, scene = null, timers = [];
+  let cur = null, scene = null, timers = [], back = null; // back: photos behind the words
   const later = (ms, fn) => { if (ms > -350) timers.push(setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms))); };
   const ORIGINS = [[.5, .45], [.15, .8], [.85, .25], [.5, .95], [.12, .2], [.88, .75]];
   let turn = 0;
@@ -440,7 +441,7 @@
       own.querySelector('h3')?.remove();
       own.querySelector('.score')?.remove();
       own.prepend(el('div', { class: 'ticket' + (drawn ? '' : ' bare'), style: `--c:${['#f02a1e', '#00914a', '#6f3dff', '#e07f00', '#4b5160'][me.b]};--n:${Math.max(3.4, wide(name)).toFixed(1)}` },
-        el('i', { class: 'letter', 'aria-hidden': 'true' }, 'PBRTH'[me.b]),
+        el('i', { class: 'letter', 'aria-hidden': 'true' }, window.WRAP_SPICE?.svg(me.b) || 'PBRTH'[me.b]),
         el('b', { class: 'brand' }, 'H Village Wrap 2026'),
         el('strong', null, name),
         drawn ? el('div', { class: 'drawn' + (champion ? ' won' : '') }, window.WRAP_STROKES.svg(drawn.s, true)) : null,
@@ -577,8 +578,9 @@
     photos() { energy = .1; flash('#fff', .5, 260); sound('shutter'); },
     farewell(d, s) {
       energy = 0;
-      const pic = d.node.querySelector('.left-behind img');
-      if (pic && !still) arrival(pic, s);
+      const pic = d.node.querySelector('.left-behind img'), strip = pic?.closest('.strip');
+      if (strip) requestAnimationFrame(() => { if (pic.isConnected) back = behindWords(pic, s); });
+      if (pic && !still) arrival(pic, strip ? s - LATE : s);
       if (P) Object.assign(P.look, { wind: [0, 26], fade: .6, curl: 8 });
       sound('calm');
       scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
@@ -685,6 +687,8 @@
 
     for (const x of timers) clearTimeout(x);
     timers = [];
+    back?.remove();
+    back = null;
     clear();
     scene = flock = null;
     running = true;
@@ -822,8 +826,21 @@
   // The photo beside the mark of the last line (/admin) comes like a stamp too:
   // the crowd throws it, it pops up and lands in its place. Then more of it fly by.
   const LANDS = 5000; // ms into the card, as in look.css
+  // A WebP is a strip: three photos (3:4) for behind the words, one after the
+  // other, and then the cut-out (1:1), all of the same height.
+  const LATE = 1950; // the words take that much longer then
+  function behindWords(pic, s) {
+    const W = box.w, H = box.h, img = (k, w, x, y) => el('i', { style: `--at:${[0, 3000, 4700][k]}ms` }, el('b', { style: `left:${x}px;top:${y}px;width:${w}px;height:${w / .75}px;background-image:url("${pic.src}");background-position:${k * 30}% 0` }));
+    const cover = (k) => { const w = Math.max(W, H * .75); return img(k, w, (W - w) * .45, (H - w / .75) / 2); };
+    // The tub stands where the cut-out lands, so that it comes out of the water.
+    const r = pic.getBoundingClientRect(), x = r.left - box.left + pic.offsetWidth / 2, y = r.top - box.top + pic.offsetHeight * .97;
+    const w = Math.max(pic.offsetWidth * 3, (x / .56), (W - x) / .44, (H - y) / .46 * .75);
+    const n = el('div', { class: 'scenes', style: `--s:${Math.round(s)}ms` }, ...(still ? [] : [cover(0), cover(1)]), img(2, w, x - w * .56, y - w / .75 * .54));
+    air.before(n);
+    return n;
+  }
   function arrival(pic, s) {
-    const copy = (px) => el('div', { class: 'fly thrown' + (pic.parentNode.classList.contains('shape') ? ' shape' : ''), style: `--s:${Math.round(px)}px` }, el('img', { src: pic.src, alt: '' }));
+    const copy = (px) => el('div', { class: pic.parentNode.className.replace('left-behind', 'fly thrown'), style: `--s:${Math.round(px)}px` }, el('img', { src: pic.src, alt: '' }));
     later(LANDS - 1150 - s, () => {
       const r = pic.getBoundingClientRect(), n = copy(pic.offsetWidth), size = pic.offsetWidth, from = fan(-1, false);
       const x = r.left + r.width / 2 - box.left, y = box.h - (r.top + r.height / 2 - box.top); // y: up from the bottom
@@ -1016,10 +1033,12 @@
     const top = () => { const n = stage.querySelector('.t-cover .stack, .t-cover #crowd'); return n ? n.getBoundingClientRect().bottom - box.top : box.h * .5; };
     function picture(b) {
       const s = Math.ceil(b.r * 2 + 4);
-      return sprite(`ball ${b.b} ${b.name} ${Math.round(b.r)}`, s, (g) => {
+      const spice = window.WRAP_SPICE?.image(b.b, () => { dirty = true; }); // whoever gave no name wears it
+      return sprite(`ball ${b.b} ${b.name} ${Math.round(b.r)}${spice ? '' : ' plain'}`, s, (g) => {
         const c = s / 2, r = b.r;
         g.fillStyle = FILL[b.b]; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill();
         g.save(); g.clip(); g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c, c + r * .32, r * 1.18, 0, 7); g.rect(s, 0, -s, s); g.fill('evenodd'); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(c - r * .34, c - r * .58, r * .3, r * .15, -.5, 0, 7); g.fill(); g.restore();
+        if (spice && !b.name) { g.drawImage(spice, c - r * .8, c - r * .8, r * 1.6, r * 1.6); return; }
         g.fillStyle = b.b === 3 ? '#1d1000' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
         const text = b.name || LETTER[b.b], chars = Array.from(text), wide = chars.reduce((t, ch) => t + (ch < '\u0300' ? .62 : 1), 0);
         const rows = b.name && wide > 4.4 ? 2 : 1, size = Math.min(r * (b.name ? .72 : 1.15), (r * (rows === 2 ? 3.1 : 1.72)) / wide);
@@ -1195,7 +1214,8 @@
     tiles.forEach((b, i) => {
       b.style.setProperty('--c', [...SPICE, '#8a8f98'][i]);
       b.style.setProperty('--i', i);
-      b.dataset.letter = 'PBRTH'[i];
+      const spice = window.WRAP_SPICE?.svg(i);
+      if (spice) b.prepend(spice); else b.dataset.letter = 'PBRTH'[i];
       b.addEventListener('click', () => {
         const at = where(b);
         form.classList.add('picked');
