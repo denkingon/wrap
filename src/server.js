@@ -20,6 +20,7 @@ const { Draws } = require('./draws');
 const { Shouts } = require('./shouts');
 const { Champ } = require('./champ');
 const { Pairs } = require('./pairs');
+const { Record } = require('./record');
 const { ShowClock } = require('./show-clock');
 const { Media, ranged, MAX_BYTES } = require('./media');
 const wrapContent = require('../public/wrap/content.json');
@@ -70,11 +71,15 @@ function createServer(opts = {}) {
   const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const room = new Room(() => wrapWss.clients);
   const kept = new Map();
-  const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
+  const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); }, list: async ({ prefix }) => new Map([...kept].filter(([k]) => k.startsWith(prefix))) };
   const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {}, store, moved: () => clock.changed() });
   const media = new Media(store);
   const made = new Made({ room, store });
-  addStamps(room, undefined, made);
+  const record = new Record({
+    store, clock: () => clock, people: () => wrap.people, here: () => crowd.watching(),
+    writes: () => [...writes.qs].flatMap(([id, q]) => [...q.people].map(([p, texts]) => [id, p, texts])), draws: () => draws.all, every: opts.recordEvery || 10000,
+  });
+  addStamps(room, undefined, made, (p, kind, n) => record.stamp(p, kind, n));
   // There is no translator here, unless a test brings one.
   const words = new Words({
     store, cards: (opts.wrapContent || wrapContent).cards, run: opts.translate,
@@ -83,12 +88,12 @@ function createServer(opts = {}) {
   const writes = new Writes({ room, store, words, cards: (opts.wrapContent || wrapContent).cards });
   const draws = new Draws({ room, store });
   const champ = new Champ({ room, store, cards: wrapContent.cards, people: () => wrap.people, clock: () => clock });
-  const shouts = new Shouts({ room, store, words, cards: wrapContent.cards, first: (p) => champ.isWinner(p) });
+  const shouts = new Shouts({ room, store, words, cards: wrapContent.cards, first: (p) => champ.isWinner(p), said: (id, x) => record.shout(id, x) });
   const pairs = new Pairs({
     room, crowd, store, words, open: () => (opts.wrapContent || wrapContent).live.match !== false && clock.over(), startAt: () => clock.startAt,
   });
   const clock = new ShowClock({
-    content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => ({ ...wrap.results(), won: champ.number() }),
+    content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs, record }, media, results: () => ({ ...wrap.results(), won: champ.number() }),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', solo: opts.solo ?? process.env.WRAP_SOLO === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
     saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), pairs.clear(), crowd.clear()]); },
   });
@@ -98,13 +103,14 @@ function createServer(opts = {}) {
     const r = ranged(f.bytes, f.type, req.headers.range);
     res.status(r.status).set(r.headers).end(r.body && Buffer.from(r.body));
   });
-  app.all(['/api/wrap/show', '/api/wrap/crowd', '/api/wrap/made', '/api/wrap/writes', '/api/wrap/draws', '/api/wrap/shouts', '/api/wrap/pairs', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
+  app.all(['/api/wrap/show', '/api/wrap/crowd', '/api/wrap/made', '/api/wrap/writes', '/api/wrap/draws', '/api/wrap/shouts', '/api/wrap/pairs', '/api/wrap/record', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
     const bytes = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : null;
     const [status, json] = await clock.admin(req.method, req.path, req.get('x-key'), new URLSearchParams(req.query), bytes);
     res.status(status).json(json);
   });
   app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), balls: crowd.count(), live: clock.info() }));
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
+    record.look();
     if (clock.stale(req.body)) return res.json({ ...clock.totals(), live: clock.info() });
     if (req.body.leave) {
       crowd.forget(req.body.id);
@@ -113,7 +119,7 @@ function createServer(opts = {}) {
     }
     const r = wrap.merge(req.body?.id, req.body?.answers);
     if (!r.ok) return res.status(400).json({ error: r.error });
-    if (r.changed) clock.changed();
+    if (r.changed) { kept.set('wrap:' + req.body.id, r.answers); clock.changed(); }
     res.json({ ...clock.totals(), live: clock.info(), mine: r.answers });
   });
 
@@ -146,7 +152,7 @@ function createServer(opts = {}) {
   });
   wrapWss.on('connection', (ws) => {
     room.open(ws);
-    ws.on('message', (data) => room.message(ws, data.toString()));
+    ws.on('message', (data) => { record.look(); room.message(ws, data.toString()); });
     ws.on('close', () => room.close(ws));
     ws.on('error', () => {});
   });
@@ -171,11 +177,12 @@ function createServer(opts = {}) {
     draws.stop();
     shouts.stop();
     pairs.stop();
+    record.stop();
     for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, room, crowd, made, words, writes, draws, shouts, champ, pairs, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, crowd, made, words, writes, draws, shouts, champ, pairs, record, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {
