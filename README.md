@@ -12,7 +12,8 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 - The shared show: at `live.startAt` in `content.json` every open phone moves through the cards at the same moment, for about `live.secs` seconds. Before that people see a countdown, afterwards everyone can go at their own pace. Timing: `public/wrap/timeline.js`. Server side: `src/show-clock.js`.
 - `/admin#<key>`: change the start time on the day, start now, and add photos and short videos (kept in storage, not in git; `src/media.js`). The key works when its SHA-256 is set as `KEY_HASH`; without it `/admin` can change nothing.
 - Preview URLs run with `WRAP_TRIAL=1`: a start button on the cover, `/admin` without a key, and every start clears the votes. Production must never have it.
-- Stamps: the four building stamps in the header float up on every open phone. `public/wrap/stamps.js`, server side in `src/room.js`. They are not stored.
+- Coming in: people pick a building (stored as the answer `bld`, as before) and an optional nickname. `public/wrap/crowd.js`, server side `src/crowd.js`. Nicknames live on the open connection only; `/admin` can remove one or hide them all.
+- Stamps: your building's and a laugh float up on every open phone. `public/wrap/stamps.js`, server side in `src/room.js`. They are not stored.
 - Realtime: the page keeps one WebSocket, `/api/wrap/ws` (`window.WRAP_LIVE`). Add new events to it with `room.on` / `room.broadcast`.
 - On Cloudflare the answers live in their own Durable Object. To start again from zero, change `WRAP_ROOM` in `worker/index.js`.
 - Every branch push gets its own preview URL (see the Cloudflare comment on the pull request). Previews do not share answers with production.

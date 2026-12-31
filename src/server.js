@@ -12,6 +12,7 @@ const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
 const { Wrap } = require('./wrap');
 const { Room, addStamps } = require('./room');
+const { Crowd } = require('./crowd');
 const { ShowClock } = require('./show-clock');
 const { Media, ranged, MAX_BYTES } = require('./media');
 const wrapContent = require('../public/wrap/content.json');
@@ -62,10 +63,11 @@ function createServer(opts = {}) {
   const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const room = new Room(() => wrapWss.clients);
   addStamps(room);
+  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {} });
   const kept = new Map();
   const media = new Media({ get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } });
   const clock = new ShowClock({
-    content: opts.wrapContent || wrapContent, room, media, results: () => wrap.results(),
+    content: opts.wrapContent || wrapContent, room, crowd, media, results: () => wrap.results(),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
     saved: null, save: async () => {}, reset: async () => wrap.people.clear(),
   });
@@ -75,13 +77,14 @@ function createServer(opts = {}) {
     const r = ranged(f.bytes, f.type, req.headers.range);
     res.status(r.status).set(r.headers).end(r.body && Buffer.from(r.body));
   });
-  app.all(['/api/wrap/show', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
+  app.all(['/api/wrap/show', '/api/wrap/crowd', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
     const bytes = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : null;
     const [status, json] = await clock.admin(req.method, req.path, req.get('x-key'), new URLSearchParams(req.query), bytes);
     res.status(status).json(json);
   });
   app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), live: clock.info() }));
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
+    if (clock.stale(req.body?.run)) return res.json({ ...clock.totals(), live: clock.info() });
     const r = wrap.merge(req.body?.id, req.body?.answers);
     if (!r.ok) return res.status(400).json({ error: r.error });
     if (r.changed) clock.changed();
@@ -118,7 +121,7 @@ function createServer(opts = {}) {
   wrapWss.on('connection', (ws) => {
     room.open(ws);
     ws.on('message', (data) => room.message(ws, data.toString()));
-    ws.on('close', () => room.close());
+    ws.on('close', () => room.close(ws));
     ws.on('error', () => {});
   });
   const sockets = { '/ws': wss, '/api/wrap/ws': wrapWss };
@@ -136,11 +139,12 @@ function createServer(opts = {}) {
     clearInterval(timer);
     hub.stop();
     clock.stop();
+    crowd.stop();
     for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, room, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, crowd, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {

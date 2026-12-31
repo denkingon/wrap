@@ -87,13 +87,18 @@ test('photos: add, read, remove, and locked while the show runs', async () => {
 
 test('a trial can go back to the waiting screen and begin again from zero', async () => {
   await withServer({ trial: true }, async (call, base) => {
-    const vote = () => fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'device-0000-0000-0001', answers: { hour: 1 } }) });
-    await vote();
+    const vote = async (run) => (await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'device-0000-0000-0001', answers: { hour: 1 }, run }) })).json();
+    assert.equal((await vote()).people, 1);
     const back = (await call('POST', '/show', '{"action":"planned"}')).json;
     assert.equal(back.startAt, back.planned);
     assert.ok(back.run);
     assert.equal((await (await fetch(base)).json()).people, 0);
-    await vote();
+    // A phone that was closed meanwhile sends what it answered before.
+    const old = await vote();
+    assert.equal(old.people, 0);
+    assert.equal(old.mine, undefined);
+    assert.equal(old.live.run, back.run);
+    assert.equal((await vote(back.run)).people, 1);
     await new Promise((r) => setTimeout(r, 5));
     assert.notEqual((await call('POST', '/show', '{"action":"now"}')).json.run, back.run);
     assert.equal((await (await fetch(base)).json()).people, 0);
