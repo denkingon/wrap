@@ -449,7 +449,7 @@
       const says = own >= 0 && mine === M.PLACE + own;
       map.set({
         open, mine, b: answers.bld, by: !open && online && totals?.by?.[c.id],
-        places: c.places.map(L), colors: content.buildings.map((b) => b.color), label: L(c.title),
+        places: c.places.map((p) => ({ name: L(p), at: p.at })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
       return [el('div', { class: 'body' }, open && kicker(c.kicker), h2(c.title), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];

@@ -16,7 +16,7 @@
     { "type": "start", "theme": "black", "title": "Start" },
     { "type": "map", "id": "spot", "theme": "black", "kicker": { "ja": "地図をタップ", "en": "Tap the map" },
       "title": { "ja": "今どこにいる？", "en": "Where are you right now?" },
-      "places": [{ "ja": "寮", "en": "The dorm" }, { "ja": "その他", "en": "Somewhere else", "write": true }] },
+      "places": [{ "ja": "寮", "en": "The dorm", "at": 240 }, { "ja": "その他", "en": "Somewhere else", "write": true }] },
     { "type": "stat", "theme": "red", "kicker": { "ja": "今年、私たちは", "en": "This year, we sent" },
       "value": 1722, "unit": { "ja": "回", "en": "messages" },
       "title": { "ja": "自由広場LINEでしゃべった。", "en": "in the 自由広場 LINE group." },

@@ -159,6 +159,13 @@ test('a poll is counted by building', async () => {
   }, [...content.cards, { type: 'poll', id: 'best', choices: ['a', 'b', 'c'] }]);
 });
 
+test('a pin on the map stands in a dot', () => {
+  const { CELLS } = require('../public/wrap/map.js');
+  const pins = content.cards.filter((c) => c.type === 'map').flatMap((c) => c.places).filter((p) => p.at !== undefined);
+  assert.deepEqual(pins.map((p) => p.ja), ['寮']);
+  for (const p of pins) assert.ok(CELLS[p.at]);
+});
+
 test('on the map people can move, and only dots with someone on them are sent', async () => {
   const { CELLS, PLACE } = require('../public/wrap/map.js');
   await withServer(async ({ vote }) => {
