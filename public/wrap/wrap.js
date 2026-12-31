@@ -512,7 +512,7 @@
     },
     start(c) {
       return [el('div', { class: 'stripes', 'aria-hidden': 'true' }, content.buildings.slice(0, 4).map((b, i) => el('i', { style: `height:100%;background:${b.color};--i:${i}` }))),
-        el('h1', null, L(c.title)), crowd.all().length > 1 && teams(content.buildings.map((_, b) => crowd.all().filter((x) => x.b === b).length), 'lineup')];
+        el('h1', null, L(c.title)), crowd.everyone().length > 1 && teams(content.buildings.map((_, b) => crowd.everyone().filter((x) => x.b === b).length), 'lineup')];
     },
     stat(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c), rise(h2(c.title), 5), c.note && rise(note(c.note), 8)), nextBtn()];
@@ -672,7 +672,7 @@
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
-      const all = crowd.all();
+      const all = crowd.everyone();
       if (all.length > 1) body.append(el('section', { class: 'everyone' }, el('h3', null, u('came', { n: all.length })), content.buildings.map((b, i) => {
         const some = all.filter((x) => x.b === i), names = some.filter((x) => x.name), rest = some.length - names.length;
         return some.length > 0 && el('div', { style: `--c:${b.color}` }, el('p', null, window.WRAP_SPICE?.svg(i), el('b', null, L(b)), el('span', null, u('people', { n: some.length }))),
