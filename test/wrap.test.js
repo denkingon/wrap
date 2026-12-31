@@ -64,5 +64,10 @@ test('GET and POST /api/wrap', async () => {
     const r = await (await post({ id: id(1), answers: { bug: 0 }, v: 1 })).json();
     assert.deepEqual(r.mine, { bug: 0 });
     assert.equal((await (await fetch(url)).json()).q.bug[0], 1);
+    await post({ id: id(3), answers: { bug: 0 }, v: 1 });
+    assert.equal((await (await post({ id: id(4), leave: true, v: 1 })).json()).people, 2, 'someone who never came in');
+    const left = await (await post({ id: id(1), leave: true, v: 1 })).json(); // one phone starts over
+    assert.equal(left.people, 1);
+    assert.equal(left.q.bug[0], 1, 'the other one stays');
   } finally { await srv.close(); }
 });

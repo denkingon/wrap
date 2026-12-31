@@ -61,6 +61,18 @@
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   let content, cards, pos = 0, totals = null, online = true, poll = null;
+  // /?again: this phone forgets that it ever came in, the server too, and it is
+  // back at the entrance. Nobody else is touched.
+  if (/[?&]again\b/.test(location.search)) {
+    const was = store.get('id');
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('hvwrap26:')) localStorage.removeItem(k); } catch { /* private mode */ }
+    const home = () => location.replace('/');
+    if (was) fetch('/api/wrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: was, leave: true, v: 1 }) }).then(home, home);
+    else home();
+    return;
+  }
+  // Another tab did that: this one must not send the old answers again.
+  addEventListener('storage', () => { const now = store.get('id'); if (now && now !== id) location.reload(); });
   // Answers from the version before the live show don't count in it: begin again, once.
   if (store.get('show') !== 1) { for (const k of ['id', 'answers', 'seen', 'done', 'card', 'run', 'at', 'pos']) store.set(k, null); store.set('show', 1); }
   let id = store.get('id');
