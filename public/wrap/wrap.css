@@ -201,7 +201,7 @@ header.dark #watching::before { background: #14783f; }
 .nick input { font: inherit; font-size: 18px; font-weight: 700; width: 100%; height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; color: #111; }
 .nick input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .go:disabled { opacity: .4; }
-#crowd { display: flex; flex-wrap: wrap; gap: 7px; max-height: 68px; overflow: hidden; }
+#crowd { display: flex; flex-wrap: wrap; gap: 7px; overflow: hidden; }
 .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; max-width: 100%; padding: 3px 11px 3px 9px; border-radius: 15px; background: rgba(255, 255, 255, .16); font-size: 14px; font-weight: 700; }
 .chip::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
 #crowd [hidden] { display: none; }
@@ -221,6 +221,7 @@ header.dark #watching::before { background: #14783f; }
 [data-mode=wait] .t-cover .body { padding-top: 0; }
 [data-mode=wait] .left { font-size: clamp(48px, 15vw, 68px); }
 [data-mode=wait] .stripes { height: 13%; }
+@media (max-height: 720px) { [data-mode=wait] h1 { font-size: 40px; } [data-mode=wait] .left { font-size: 52px; } }
 @media (max-height: 640px) { [data-mode=wait] h1 { font-size: 28px; } [data-mode=wait] h1 span { display: inline; } [data-mode=wait] h1 span + span::before { content: " "; } [data-mode=wait] .t-cover .body { gap: 9px; } }
 
 /* Midnight (newyear.js). */
