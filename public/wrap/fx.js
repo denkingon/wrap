@@ -336,7 +336,7 @@
       if (node.querySelector('.chart')) list.classList.add('mini');
       if (d.phase === 'show') node.classList.add(d.right ? 'hit' : 'miss');
       // One short word per choice: small enough not to break in the middle.
-      const one = list.firstElementChild, room = one ? one.clientWidth - 2 * parseFloat(getComputedStyle(one).paddingLeft) - 2 : 140;
+      const one = list.firstElementChild, room = one ? one.clientWidth - 26 : 140;
       for (const b of list.children) { const n = b.querySelector(':scope > span:not(.pct):not(.tag)'), w = n && !/\s/.test(n.textContent) ? em(n.textContent) : 0; if (w > 3 && w < 10 && room / w < parseFloat(getComputedStyle(n).fontSize)) n.style.fontSize = Math.max(12, Math.floor(room / w)) + 'px'; }
     },
     poll(node) { node.querySelectorAll('.opt').forEach((b, i) => b.style.setProperty('--i', i)); },
