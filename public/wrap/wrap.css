@@ -411,3 +411,5 @@ header.dark #watching::before { background: #14783f; }
 @media (max-width: 350px) { #maker { padding-left: 14px; padding-right: 14px; } #maker .colors button { width: 30px; height: 30px; } }
 @media (max-height: 740px) { .t-number .cell { aspect-ratio: 1.2; } .t-number .grid { gap: 7px; } .asking .t-number .body { gap: 10px; } }
 @media (max-height: 640px) { .t-number .cell { aspect-ratio: 1.45; } .t-number .grid { gap: 6px; } .asking .t-number h2 { font-size: 21px; } .asking .t-number .body { gap: 8px; } }
+.typing .pairbox .note.bad { display: block; }
+.pairbox .note.bad { opacity: 1; font-weight: 800; color: #ffd23f; }

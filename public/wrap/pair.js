@@ -75,6 +75,7 @@
     input.placeholder = L('ph');
     input.setAttribute('aria-label', L('ph'));
     go.textContent = L('send');
+    small.classList.toggle('bad', bad && !sent);
     small.textContent = bad && !sent ? L('bad') : L('private', { n: them.length + 1 });
   }
 
