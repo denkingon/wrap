@@ -673,7 +673,7 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .united b { font-weight: 400; } .united span { color: #ffe100; text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 4px rgba(0, 0, 0, .5); }
 @keyframes united { 0% { opacity: 0; transform: translateY(60%) scale(.2) rotate(-14deg); } 14% { opacity: 1; transform: translateY(-6%) scale(1.14) rotate(5deg); } 22% { transform: none; } 78% { opacity: 1; transform: translateY(-4%); } 100% { opacity: 0; transform: translateY(-34%) scale(.94); } }
 .still .united { animation: fadein .3s both; }
-[data-mode=live] .united .spice { width: min(38vw, 170px); height: min(38vw, 170px); } [data-mode=live] .united p { font-size: min(5vw, 21px); padding: 5px 14px 6px; border-width: 3px; } /* the card comes first */
+#app:not([data-mode=wait]) .united .spice { width: min(38vw, 170px); height: min(38vw, 170px); } #app:not([data-mode=wait]) .united p { font-size: min(5vw, 21px); padding: 5px 14px 6px; border-width: 3px; } /* the card comes first */
 /* Everyone, on the last page. */
 .everyone > div { display: flex; flex-direction: column; gap: 7px; }
 .everyone > div + div { margin-top: 6px; }
