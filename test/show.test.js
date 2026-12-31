@@ -160,3 +160,22 @@ test('a song for the whole Wrap is no photo: the show stays as long as it was', 
   assert.equal((await media.add(big, { place: 'song' })).error, 'not a song');
   assert.equal((await media.add(m4a, { place: 'onsen' })).error, 'not a photo');
 });
+
+test('the cut-out that was sent through the box for photos is on its card, with no card of its own', async () => {
+  const { Media } = require('../src/media');
+  const T = require('../public/wrap/timeline.js');
+  const cards = require('../public/wrap/content.json').cards;
+  const video = { id: 'v', type: 'video/mp4', size: 9, secs: 56.8, caption: '', finale: true }, photo = { type: 'image/jpeg', size: 40869, secs: 5, caption: '' };
+  const kept = [video, { id: '9af94a835637e8a5834962d7', ...photo }, { id: 'another', ...photo }];
+  const store = new Map([['media', kept]]);
+  const media = new Media({ get: async (k) => store.get(k), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); } });
+  await media.load();
+  assert.deepEqual(media.items, [video, { ...kept[1], place: 'onsen', flat: true }, kept[2]]);
+  assert.deepEqual(kept[1], { id: '9af94a835637e8a5834962d7', ...photo }, 'the stored list stays as it is');
+  assert.deepEqual(T.build(cards, media.items), T.build(cards, [video, kept[2]]));
+  // Sent once more, through the right box, it takes the place of this one.
+  const { item } = await media.add(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0]), { place: 'onsen' });
+  await media.load();
+  assert.deepEqual(media.items, [video, kept[2], item]);
+  assert.equal(item.flat, undefined);
+});
