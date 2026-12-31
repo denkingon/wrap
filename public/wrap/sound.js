@@ -493,7 +493,7 @@
     if (song?.name === name && song.gain === gain && song.tone === tone) return;
     buses.tone.frequency.cancelScheduledValues(t);
     buses.tone.frequency.setTargetAtTime(tone, t, 0.05);
-    if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.cancelScheduledValues(t); song.g.gain.setTargetAtTime(gain, t, p[4] || 0.12); return; }
+    if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.cancelScheduledValues(t); song.g.gain.setTargetAtTime(gain, t, 0.12); return; }
     fade(0.25);
     if (whole) { perform(gain, tone); return; }
     const { buffer, shift } = files.music, start = LOOPS[name][0] + shift;
@@ -613,7 +613,7 @@
 
   // What plays on which card.
   function pick({ type, phase, mode }) {
-    if (whole && bed && type === 'results') return ['main', bed.level * 0.65, 20000, 0, 8]; // the ending: it only settles, slowly
+    if (whole && bed && type === 'results') return ['main', bed.level]; // the ending: as loud as before
     if (whole) return ['main', mode === 'wait' ? 0.45 : mode === 'live' ? 0.62 : type === 'results' ? 0.5 : 0.55]; // SCORE has the rest
     if (mode === 'wait') return ['wait', 0.4];
     if (type === 'cheer') return phase === 'title' ? ['main', 0.1, 350] : ['main', 0.85]; // everybody makes noise
