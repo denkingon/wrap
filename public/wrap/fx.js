@@ -320,7 +320,7 @@
     if (gap <= 0) return;
     const dt = Math.min(.05, gap / 1000);
     // Too much for this phone? Do less, before anyone notices.
-    const seenNow = running && app.dataset.card !== 'dig'; // that one covers it all (dig.js)
+    const seenNow = running && app.dataset.card !== 'cheer'; // that one covers it all (cheer.js)
     if (!full && gap < 400 && P && seenNow) {
       slow += gap; seen++;
       if (seen >= 80) { const mean = slow / seen; slow = seen = 0; if (mean > 27 && !P.worse() && mean > 42) plain(); }

@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "v": 2612312120, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
+  "live": { "v": 2612312125, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -87,18 +87,6 @@
       "lines": [ { "ja": "退寮します\nあざした", "en": "I’m moving out. Thanks." }, { "ja": "人生最高の１年半でした！！", "en": "Best year and a half of my life!!" }, { "ja": "ざこぶろーたちありがとう", "en": "Thank you, zako bros" }, { "ja": "またどこかで!!", "en": "See you somewhere!!" } ] },
     { "type": "farewell", "theme": "night", "secs": 10, "photo": "onsen", "kicker": { "ja": "退寮した人に、送られた言葉", "en": "Said to those who moved out" },
       "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" }, { "ja": "足湯は託された。", "en": "The foot bath is in our hands.", "icon": "onsen" } ] },
-    { "type": "dig", "theme": "night", "secs": [4, 10, 8], "layers": 3,
-      "title": { "ja": "みんなで\n温泉を\n掘り当てる", "en": "Let’s dig\na hot spring\ntogether" },
-      "ready": { "ja": "画面を連打する準備！", "en": "Get ready to tap!" },
-      "call": { "ja": "画面を連打！", "en": "Tap, tap, tap!" },
-      "splash": { "ja": "押すと、はねる！", "en": "Tap to splash!" },
-      "count": { "ja": "みんなで{n}回", "en": "{n} taps together" },
-      "mine": { "ja": "{n}回！", "en": "{n}!" },
-      "left": { "ja": "あと{n}m", "en": "{n} m to go" },
-      "met": { "ja": "つながった！", "en": "Connected!" },
-      "out": { "ja": "出た！！！", "en": "WATER!" },
-      "end": { "ja": "みんなで掘り当てた！", "en": "We found it!" },
-      "dug": { "ja": "{p}人で{n}回", "en": "{p} people, {n} taps" } },
     { "type": "write", "id": "wish", "theme": "green", "secs": [26, 10],
       "title": { "ja": "来年は、イータで何したい？", "en": "What should all of H Village do next year?" },
       "lead": { "ja": "イータ全員で", "en": "All of us:" },
@@ -114,6 +102,14 @@
     { "type": "bow", "theme": "red", "emoji": "🙇",
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
     { "type": "finale", "theme": "black" },
+    { "type": "cheer", "theme": "night", "secs": [4, 8, 4],
+      "title": { "ja": "せーの", "en": "Ready?" },
+      "ready": { "ja": "画面を連打する準備！", "en": "Get ready to tap!" },
+      "big": { "ja": "騒げ\nーー！！！", "en": "MAKE\nSOME NOISE!" },
+      "call": { "ja": "画面を連打！", "en": "Tap, tap, tap!" },
+      "peak": { "ja": "うわ\nーー！！！", "en": "WAAA\nAAAAAAH!" },
+      "count": { "ja": "みんなで{n}回", "en": "{n} taps" },
+      "sum": { "ja": "{p}人で{n}回", "en": "{p} people, {n} taps" } },
     { "type": "results", "theme": "black", "end": { "ja": "終", "en": "The End" } }
   ]
 }
