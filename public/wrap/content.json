@@ -77,7 +77,7 @@
       "choices": [ { "ja": "😭", "en": "😭" }, { "ja": "🙇", "en": "🙇" }, { "ja": "🔥", "en": "🔥" }, { "ja": "✨", "en": "✨" } ],
       "answer": 1,
       "explain": { "ja": "🙇 65回　😭 48回　🔥 48回　✨ 40回", "en": "🙇 65 · 😭 48 · 🔥 48 · ✨ 40" } },
-    { "type": "write", "id": "wish", "theme": "green", "secs": [20, 8], "secs": [26, 10],
+    { "type": "write", "id": "wish", "theme": "green", "secs": [26, 10],
       "title": { "ja": "来年は、イータで何したい？", "en": "What should all of H Village do next year?" },
       "lead": { "ja": "イータ全員で", "en": "All of us:" },
       "ideas": [ { "ja": "富士山行く", "en": "climb Mt. Fuji" }, { "ja": "鍋", "en": "have hot pot" }, { "ja": "サッカー観戦", "en": "watch football" } ] },
