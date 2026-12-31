@@ -41,6 +41,11 @@
     units: { ja: ['時間', '分', '秒'], en: ['h', 'm', 's'] },
     home: { ja: '日本にもどる', en: 'Back to Japan' },
     japan: { ja: '日本 {n}人', en: 'Japan {n}' },
+    farHome: { ja: '日本で、寮から\nいちばん離れている人', en: 'In Japan, farthest\nfrom the dorm' },
+    farPair: { ja: 'いちばん離れている2人', en: 'The two farthest apart' },
+    km: { ja: '約{d}km', en: '~{d} km' },
+    farOwn: { ja: 'あなたは寮から約{d}km', en: 'You: ~{d} km from the dorm' },
+    farYou: { ja: 'あなたです！', en: 'That’s you!' },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
@@ -529,6 +534,7 @@
       map.set({
         open, mine, b: answers.bld, by: (!open || mine !== undefined) && online && totals?.by?.[c.id],
         since: live ? Date.now() + offset - startAt - now.from : 0, locked: live && !open, home: u('home'), japan: (n) => u('japan', { n }),
+        far: ({ world, d, own }) => { const n = (x) => x.toLocaleString('en-US'); return { what: u(world ? 'farPair' : 'farHome'), d: u('km', { d: n(d) }), own: own && (own.top ? u('farYou') : u('farOwn', { d: n(own.d) })) }; },
         places: c.places.map((p) => ({ name: L(p), at: p.at, world: p.world })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
