@@ -147,6 +147,13 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 html[lang=en] .left { flex-wrap: wrap; }
 html[lang=en] .left small { flex: 0 0 100%; margin: 0 0 .1em; font-size: 22px; }
 .on:not(.still) #crowd .chip:not(.mine) { display: none; }
+/* How many have come in altogether. */
+.total { display: flex; align-items: baseline; margin: 0 0 0 auto; font: 400 30px/36px var(--head); letter-spacing: -.01em; white-space: nowrap; color: #ffe100; text-shadow: 0 0 5px #08080e, 0 2px 4px #08080e; transform-origin: right center; }
+.total b { font-weight: 400; } .total small { font-size: 18px; }
+.total[hidden], #gate.picked .total { display: none; }
+#gate .total { position: absolute; right: 22px; margin: 0; pointer-events: none; }
+:root:lang(en) #gate h2 { font-size: 24px; line-height: 36px; } :root:lang(en) #gate .total { font-size: 26px; } :root:lang(en) .total small { margin-left: .25em; font-size: 16px; }
+#crowd .mine { order: -2; } #crowd .total { order: -1; }
 .chip.mine { min-height: 36px; padding: 4px 14px 4px 11px; border-radius: 18px; font-size: 16px; font-weight: 800; }
 /* An iPhone on silent: see sound.js. */
 #louder, #touch { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: #ffe100; color: #1d1000; font-size: 14px; font-weight: 800; white-space: nowrap; }
@@ -426,13 +433,15 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .on .p-show .verdict { font-size: 30px; } .reveal { gap: 10px; } .chart { height: 60px; } .t-quiz.p-show .note { font-size: 14px; line-height: 1.45; }
   .cell { font-size: 18px; border-radius: 12px; } .grid { gap: 6px; }
   .bigpick .num { height: 130px; font-size: 84px; border-radius: 32px; }
-  #gate { --base: 108px; --grow: 50px; } #gate h2 { font-size: 26px; } #gate .opt { font-size: 12px; } #gate .opt::before { font-size: 52px; } #gate .opt:last-child { height: 42px; font-size: 14px; }
+  #gate { --base: 108px; --grow: 50px; } #gate h2 { font-size: 26px; } .total { font-size: 26px; } .total small { font-size: 16px; } #gate .opt { font-size: 12px; } #gate .opt::before { font-size: 52px; } #gate .opt:last-child { height: 42px; font-size: 14px; }
   #gate.picked { --base: 70px; --grow: 12px; } #gate.picked .opt:not(:last-child)::before { font-size: 36px; } #gate.picked .opt:last-child { height: 36px; } #gate.picked .nick { padding-top: 10px; } #gate .nick input { height: 48px; } #gate.picked > .go { min-height: 54px; margin-top: 10px; font-size: 22px; }
   [data-mode=wait] h1, .t-cover h1:only-child, #stage:empty::before { font-size: 34px; } #stage:empty::before { top: calc(62px + env(safe-area-inset-top)); }
   [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; }
   .t-farewell .lines { gap: 13px; } .t-farewell .lines h2 { font-size: 24px; }
 }
+@media (max-width: 380px) { :root:lang(en) #gate h2 { font-size: 22px; } :root:lang(en) #gate .total { font-size: 22px; } :root:lang(en) #gate .total small { font-size: 14px; } }
 @media (max-width: 350px) {
+  :root:lang(en) #gate h2 { font-size: 20px; } :root:lang(en) #gate .total { font-size: 21px; } :root:lang(en) #gate .total small { font-size: 13px; }
   #onair { font-size: 13px; } #onair > b { padding: 0 6px; font-size: 12px; } #onair .n { padding: 0 7px 0 6px; } #lang { padding: 0 9px; } #sound { width: 34px; } .tools { gap: 6px; }
   #stamps button { min-width: 40px; } #stamps .stamp { --s: 36px; } #stamps .word { --s: 32px; }
 }

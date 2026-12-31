@@ -16,6 +16,7 @@
     more: { ja: 'ほか{n}人', en: '+{n} more' },
     here: { ja: '{n}人', en: '{n}' },
     hereLabel: { ja: 'いま見ている人 {n}人', en: '{n} watching now' },
+    total: { ja: ['合計', '人'], en: ['', ' total'] },
   };
   const NAME_MAX = 10; // same as src/crowd.js
   const app = document.getElementById('app');
@@ -26,7 +27,19 @@
   const box = el('div', { id: 'crowd' });
   const mine = el('button', { class: 'chip mine', onclick: () => gate(true) });
   const more = el('span', { class: 'chip more', hidden: true });
-  box.append(mine, more);
+  // How many have come in altogether: next to your own name, and at the entrance.
+  const sum = el('p', { class: 'total', hidden: true }), sumAtDoor = el('p', { class: 'total', hidden: true });
+  let total = 0;
+  function drawTotal(pop) {
+    if (!opts) return;
+    const [a, z] = UI.total[opts.lang()] || UI.total.en;
+    for (const n of [sum, sumAtDoor]) {
+      n.hidden = !total;
+      n.replaceChildren(...[a && el('small', null, a), el('b', null, String(total)), el('small', null, z)].filter(Boolean));
+      if (pop) n.animate?.([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, 1.6, .35, 1)' });
+    }
+  }
+  box.append(mine, sum, more);
   // As many as fit in five lines (three on a short phone); the rest become a number.
   let fitting = false;
   function fit() {
@@ -35,7 +48,7 @@
     requestAnimationFrame(() => {
       fitting = false;
       if (!box.isConnected || !opts) return;
-      const all = [...box.children].filter((n) => n !== more && n !== mine);
+      const all = [...box.children].filter((n) => n !== more && n !== mine && n !== sum);
       for (const n of all) n.hidden = false;
       more.hidden = true;
       const limit = mine.offsetTop + mine.offsetHeight * (innerHeight > 640 ? 6.3 : 3.9);
@@ -140,7 +153,7 @@
     sheet = el('form', { id: 'gate', class: 'card black' + (anew ? ' anew' : '') },
       !edit && el('button', { type: 'button', class: 'swap', lang: other, onclick: () => { keepName(input.value); shut(); opts.setLang(other); gate(); } }, other === 'en' ? 'English' : '日本語'),
       el('div', { class: 'body' },
-        !edit && el('h2', null, L(opts.title)), list,
+        !edit && el('h2', null, L(opts.title)), !edit && sumAtDoor, list,
         anew && el('p', { class: 'anew' }, L(anew)),
         el('div', { class: 'nick' }, el('label', { for: 'nick' }, L(UI.name)), input, el('p', { class: 'note', id: 'nickhint' }, L(UI.hint)))),
       go);
@@ -163,7 +176,7 @@
   function shut() { sheet?.remove(); sheet = null; stage.inert = false; }
 
   const watchers = [];
-  function changed() { drawMine(); drawHere(); for (const fn of watchers) fn(); }
+  function changed() { drawMine(); drawHere(); drawTotal(); for (const fn of watchers) fn(); }
 
   window.WRAP_CROWD = {
     me, box,
@@ -172,6 +185,7 @@
     isHere: (p) => people.has(p),
     onChange(fn) { watchers.push(fn); },
     here(n) { here = n; drawHere(); },
+    total(n) { if (n === total) return; const more = total && n > total; total = n; drawTotal(more); fit(); },
     relang: changed,
     // o: { id, b, buildings, title, lang(), setLang(k), onEnter(b) }
     start(o) {

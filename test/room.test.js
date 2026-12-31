@@ -73,7 +73,9 @@ test('crowd: arrivals, two tabs, leaving, and hiding a name for good', async () 
   assert.equal(crowd.people().size, 0);
   room.message(a, fr('join', { id: id(1), b: 0, name: 'さむ' }));
   room.message(a2, fr('join', { id: id(1), b: 0, name: 'さむ' }));
+  assert.equal(crowd.watching(), 2, 'two tabs are one, and one is at the entrance');
   room.message(b, fr('join', { id: id(2), b: 1 }));
+  assert.equal(crowd.watching(), 2);
   const p = publicId(id(1)), q = publicId(id(2));
   assert.deepEqual(b.last('crowd'), { all: true, add: [[p, 0, 'さむ'], [q, 1, '']], del: [] });
   assert.ok(!JSON.stringify(b.got).includes(id(1)), 'ids stay on the server');

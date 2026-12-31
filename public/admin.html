@@ -128,7 +128,7 @@
   function clock() {
     if (!info) return;
     const s = Math.round((info.startAt - Date.now() - skew) / 1000);
-    $('state').textContent = (s > 0 ? `あと${s >= 3600 ? Math.floor(s / 3600) + '時間' : ''}${Math.floor(s / 60) % 60}分${s % 60}秒` : '開始時刻を過ぎています') + `・いま開いているスマホ ${info.here}台`;
+    $('state').textContent = (s > 0 ? `あと${s >= 3600 ? Math.floor(s / 3600) + '時間' : ''}${Math.floor(s / 60) % 60}分${s % 60}秒` : '開始時刻を過ぎています') + `・これまでに入った人 合計${info.total}人・いま開いているスマホ ${info.here}台`;
   }
   // Two taps for anything that everyone would notice.
   function twice(b, fn) {

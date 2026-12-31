@@ -1091,7 +1091,7 @@
     const most = Math.max(6, ...came.slice(0, 4)), unit = document.documentElement.lang === 'en' ? '' : '人';
     tiles.forEach((b, i) => { const n = came[i] || 0; b.style.setProperty('--n', i < 4 ? n / most : 0); b.dataset.n = n ? n + unit : ''; });
   }
-  const arrived = (t) => { came = t?.q?.bld || came; pillars(); if (t?.here) window.WRAP_CROWD?.here(t.here); };
+  const arrived = (t) => { came = t?.q?.bld || came; pillars(); if (came) window.WRAP_CROWD?.total(came.reduce((s, n) => s + n, 0)); if (t?.here) window.WRAP_CROWD?.here(t.here); };
   window.WRAP_LIVE?.on('totals', arrived);
   // Now and then a wave goes through them, and throws up whoever stands on top:
   // here is something to touch. Not in CSS: a running animation up here left an
@@ -1109,8 +1109,8 @@
   }
   // The question goes right under the words of the waiting screen.
   function ask() {
-    const h = document.querySelector('#gate h2'), last = [...(stage.querySelector('.t-cover:last-child')?.querySelectorAll('h1, .left, .note') || [])].pop();
-    if (h) h.style.top = (app.dataset.mode === 'live' || !last ? 60 : last.getBoundingClientRect().bottom - box.top + 14) + 'px';
+    const last = [...(stage.querySelector('.t-cover:last-child')?.querySelectorAll('h1, .left, .note') || [])].pop();
+    for (const n of document.querySelectorAll('#gate h2, #gate .total')) n.style.top = (app.dataset.mode === 'live' || !last ? 60 : last.getBoundingClientRect().bottom - box.top + 14) + 'px';
   }
   document.addEventListener('wrap:card', () => { if (document.getElementById('gate')) requestAnimationFrame(ask); });
   addEventListener('resize', () => requestAnimationFrame(ask));

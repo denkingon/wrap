@@ -38,16 +38,17 @@ function publicId(id) {
 }
 
 class Crowd {
-  // opts: { room, buildings: how many, save({ off, hidden }), store, every }
-  constructor({ room, buildings, save, store, every = 500 }) {
-    Object.assign(this, { room, buildings, save, store, every });
+  // opts: { room, buildings: how many, save({ off, hidden }), store, moved(): someone came in, every }
+  constructor({ room, buildings, save, store, moved, every = 500 }) {
+    Object.assign(this, { room, buildings, save, store, moved, every });
     this.guests = new Map(); // p -> { b, name, t }
     this.off = false; // all names hidden
     this.hidden = new Set(); // phones that may not show a name
     this.touched = new Set();
     this.timer = null;
-    room.on('join', (conn, j) => this.join(conn, j));
-    room.on('peek', (conn) => { if (!conn.tag) this.show(conn); });
+    this.asked = { door: 0, join: 0 }; // since the server started: phones at the entrance, phones that are in
+    room.on('join', (conn, j) => { this.asked.join++; this.join(conn, j); });
+    room.on('peek', (conn) => { this.asked.door++; if (!conn.tag) this.show(conn); });
     room.onClose((conn) => { if (conn.tag && !this.guests.has(conn.tag.p)) this.touch(conn.tag.p); });
   }
 
@@ -70,6 +71,10 @@ class Crowd {
     for (const c of this.room.conns()) { const t = c.tag; if (t) all.set(t.p, t); }
     return all;
   }
+  // How many are watching: a phone with two tabs, or with an old connection that
+  // has not been closed yet, is one. At the entrance every connection counts.
+  watching() { return this.online().size + this.door(); }
+  door() { return this.room.conns().filter((c) => !c.tag).length; }
   // Everyone who has come in, connected or not.
   people() {
     const all = new Map();
@@ -81,7 +86,7 @@ class Crowd {
   // were stored, and have not been back.
   count() {
     const all = [...this.people().values()], on = [...this.online().values()];
-    return { all: all.length, named: all.filter((t) => t.name).length, online: on.length, onlineNamed: on.filter((t) => t.name).length, early: [...this.guests].filter(([, g]) => !g.t).length, off: this.off, removed: this.hidden.size };
+    return { all: all.length, named: all.filter((t) => t.name).length, online: on.length, tabs: this.room.size - this.door(), door: this.door(), onlineNamed: on.filter((t) => t.name).length, early: [...this.guests].filter(([, g]) => !g.t).length, asked: this.asked, off: this.off, removed: this.hidden.size };
   }
   row(t) { return [t.p, t.b, this.off || this.hidden.has(t.p) ? '' : t.name]; }
 
@@ -96,7 +101,7 @@ class Crowd {
     conn.tag = { p, b: j.b, name, n: (old?.n || 0) + 1 };
     conn.emit('me', typed && !name && !this.hidden.has(p) ? { p, name, bad: true } : { p, name });
     this.keep(p, j.b, name);
-    if (!old) this.show(conn);
+    if (!old) { this.show(conn); this.moved?.(); }
     this.touch(p);
   }
   keep(p, b, name) {

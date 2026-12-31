@@ -71,7 +71,7 @@ function createServer(opts = {}) {
   const room = new Room(() => wrapWss.clients);
   const kept = new Map();
   const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
-  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {}, store });
+  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {}, store, moved: () => clock.changed() });
   const media = new Media(store);
   const made = new Made({ room, store });
   addStamps(room, undefined, made);
