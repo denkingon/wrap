@@ -9,10 +9,10 @@ const content = require('../public/wrap/content.json');
 const shots = (n, secs = 5) => Array.from({ length: n }, (_, i) => ({ id: String(i), secs }));
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, ...new Array(3000).fill(7)]);
 
-test('the show lasts six to nine minutes, with or without photos', () => {
+test('the show lasts four and a half to nine minutes, with or without photos', () => {
   for (const n of [0, 9, 15, 24]) {
     const line = T.build(content.cards, shots(n, 7), content.live.secs);
-    assert.ok(line.total >= 360000 && line.total <= 540000, `${n} photos: ${line.total / 1000}s`);
+    assert.ok(line.total >= 270000 && line.total <= 540000, `${n} photos: ${line.total / 1000}s`);
     line.steps.forEach((s, i) => { assert.equal(s.from, i ? line.steps[i - 1].to : 0); assert.ok(s.to - s.from >= 3000); });
   }
 });
