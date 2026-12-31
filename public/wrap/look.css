@@ -85,7 +85,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
    (--n, 0 to 1, from fx.js). Tap one and the way in opens under it. */
 .gated[data-mode=wait] #stage, .gated[data-mode=self] #stage, .gated:not([data-mode=live]) header { visibility: visible; }
 .gated #bar, .gated #back, .gated #lang, .gated #sound, .gated .t-cover .stack, .gated .t-cover .langs, .gated .t-cover .kicker, .gated .t-cover #crowd { visibility: hidden; }
-#gate { --base: 126px; --grow: 76px; justify-content: flex-end; padding: 0; pointer-events: none; }
+#gate { --base: 126px; --grow: 60px; justify-content: flex-end; padding: 0; pointer-events: none; }
 #gate > * { pointer-events: auto; }
 #gate .body { flex: none; display: block; padding: 0; pointer-events: none; }
 #gate .body > * { pointer-events: auto; }

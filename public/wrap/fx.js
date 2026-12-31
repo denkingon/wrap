@@ -906,7 +906,7 @@
     }
     live?.on('crowd', ({ all, add, del }) => { if (all) { const here = new Set(add.map((x) => x[0])); for (const p of balls.keys()) if (!here.has(p)) balls.delete(p); } for (const p of del) balls.delete(p); for (const [p, b, name] of add) put(p, b, name); dirty = true; });
     // At the entrance everyone stands on the pillar of their own building.
-    let cols = null, seen = '';
+    let cols = null, seen = '', turn = 0;
     function look() {
       if (now() - looked < (cols ? 90 : 400)) return;
       looked = now(); bottom = dockTop() - 4;
@@ -916,25 +916,29 @@
       if (s !== seen) { seen = s; dirty = true; calm = 0; }
     }
     function stand() {
-      const picked = app.classList.contains('picking'), low = (document.querySelector(picked ? '#left' : '#gate h2')?.getBoundingClientRect().bottom || box.top) - box.top, n = [0, 0, 0, 0];
-      for (const b of balls.values()) if (cols[b.b]) n[b.b]++;
-      const at = [0, 0, 0, 0];
-      for (const b of [...balls.values()].reverse()) { // the newest are the ones to see
-        const c = cols[b.b], wide = c ? c.hi - c.lo : 0, two = c && n[b.b] > 2, r = two ? wide / 4 - .5 : Math.min(picked ? 23 : 33, wide / 2 - 8);
-        b.off = !c || at[b.b]++ >= Math.max(1, Math.floor((c.top - low) / (r * 1.9)) * (two ? 2 : 1));
-        if (b.off) continue;
-        if (b.lo !== c.lo) { b.x = rnd(c.lo + r, c.hi - r); b.vx = rnd(-30, 30); }
-        Object.assign(b, { lo: c.lo, hi: c.hi, fl: c.top, r, pic: null });
-      }
+      const picked = app.classList.contains('picking'), low = (document.querySelector(picked ? '#left' : '#gate h2')?.getBoundingClientRect().bottom || box.top) - box.top;
+      const all = [...balls.values()].reverse().sort((a, b) => !!b.name - !!a.name); // the newest first, those with a name before the rest
+      for (const b of all) if (!cols[b.b]) b.off = true;
+      cols.forEach((c, i) => {
+        const line = all.filter((b) => b.b === i), wide = c.hi - c.lo, two = line.length > 2, r = two ? wide / 4 - .5 : Math.min(picked ? 23 : 33, wide / 2 - 8);
+        const room = Math.max(two ? 2 : 1, Math.floor((c.top - low) / (r * 1.9)) * (two ? 2 : 1)), from = line.length > room ? turn % line.length : 0;
+        line.forEach((b, k) => {
+          const away = b.off || b.lo !== c.lo;
+          b.off = (k - from + line.length) % line.length >= room; // they take turns
+          if (b.off) return;
+          if (away) { b.x = rnd(c.lo + r, c.hi - r); b.vx = rnd(-30, 30); if (turn) { b.y = -r - rnd(0, 80); b.vy = 0; } }
+          Object.assign(b, { lo: c.lo, hi: c.hi, fl: c.top, r, pic: null });
+        });
+      });
     }
     function layout() {
       dirty = false;
       if (cols) return stand();
       const named = [...balls.values()];
-      for (const b of named) Object.assign(b, { lo: 0, hi: W, fl: floor, off: false });
+      for (const b of named) { if (b.off) { b.x = rnd(40, W - 40); b.y = -rnd(40, 600); b.vy = 0; } Object.assign(b, { lo: 0, hi: W, fl: floor, off: false }); }
       const area = named.reduce((t, b) => t + Math.pow(b.name ? 33 : 22, 2) * 3.14, 0);
-      const free = W * Math.max(120, floor - top()) * .5;
-      unit = clamp(Math.sqrt(free / (area || 1)), .5, 1.35);
+      const free = W * Math.max(120, floor - top()) * (named.length > 40 ? .75 : .5);
+      unit = clamp(Math.sqrt(free / (area || 1)), .42, 1.35);
       for (const b of named) { b.r = (b.name ? 33 : 22) * unit; b.pic = null; }
     }
     const top = () => { const n = stage.querySelector('.t-cover .stack, .t-cover #crowd'); return n ? n.getBoundingClientRect().bottom - box.top : box.h * .5; };
@@ -976,6 +980,8 @@
     const api = {
       on: false,
       get size() { return balls.size; },
+      // At the entrance: where there are more than fit, others come down.
+      next() { if (cols) { turn++; dirty = true; } },
       // Everyone jumps, or is thrown away from a point.
       jump(power = 1, x, y) {
         calm = 0;
@@ -1098,6 +1104,7 @@
     waves = setInterval(() => {
       if (!form.isConnected || form.classList.contains('picked') || ++n > 40) return clearInterval(waves);
       if (!document.hidden) tiles.slice(0, 4).forEach((b, i) => { setTimeout(() => b.style.setProperty('--hop', '12px'), i * 120); setTimeout(() => b.style.removeProperty('--hop'), i * 120 + 170); });
+      if (!document.hidden) pit.next();
     }, 3200);
   }
   // The question goes right under the words of the waiting screen.
