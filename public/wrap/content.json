@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "v": 2612312085, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
+  "live": { "v": 2612312090, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -106,6 +106,6 @@
     { "type": "bow", "theme": "red", "emoji": "🙇",
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
     { "type": "finale", "theme": "black" },
-    { "type": "results", "theme": "black" }
+    { "type": "results", "theme": "black", "end": { "ja": "終", "en": "The End" } }
   ]
 }
