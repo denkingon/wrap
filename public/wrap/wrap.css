@@ -112,7 +112,7 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 .swell b { font-weight: 400; line-height: 1.1; will-change: transform; }
 .lines { display: flex; flex-direction: column; gap: 16px; }
 .lines h2 { font-size: clamp(30px, 9vw, 40px); }
-.lines svg { display: inline-block; width: 1.75em; height: 1.75em; margin: -.35em 0 -.35em .3em; vertical-align: middle; overflow: visible; }
+.lines svg { display: inline-block; width: 1.4em; height: 1.4em; margin: -.3em 0 -.2em -.25em; vertical-align: middle; overflow: visible; }
 .steam path { animation: steam 1.6s ease-in-out infinite alternate; }
 .steam path:nth-child(2) { animation-delay: -.8s; }
 @keyframes steam { from { transform: translateY(5px); } to { transform: translateY(-9px); } }
