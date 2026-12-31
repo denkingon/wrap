@@ -75,10 +75,10 @@ window.WRAP_POWDER = function (canvas) {
           vec3 base = mix(was, bg, smoothstep(-.012, .012, wipe.z * (.75 + lump * .55) - dist + (g - .5) * .16 * min(1., dist * 3.)));
           base *= 1. + depth * (.12 - .42 * smoothstep(.1, 1.05, distance(v, vec2(.5, .6)) * 1.1)) + (g2 - .5) * .03 + .05 * kick;
           float a = 1. - exp(-dot(d, vec4(1.)) * 2.);
-          vec4 w = d / max(max(d.x, d.y), max(max(d.z, d.w), 1e-4)); w *= w * w; w /= max(dot(w, vec4(1.)), 1e-4);
+          vec4 w = d / max(max(d.x, d.y), max(max(d.z, d.w), 1e-4)); w *= w; w *= w; w *= w; w /= max(dot(w, vec4(1.)), 1e-4);
           vec3 c = mat4x3(dust[0], dust[1], dust[2], dust[3]) * w;
           vec3 one = g2 < w.x ? dust[0] : g2 < w.x + w.y ? dust[1] : g2 < w.x + w.y + w.z ? dust[2] : dust[3];
-          c = mix(c, one, .22);
+          c = mix(c, one, .3);
           vec3 N = normalize(vec3(l - r, b - t, .42));
           float li = dot(N, vec3(-.42, .7, .57));
           c *= .78 + .42 * li + (g - .5) * .16;

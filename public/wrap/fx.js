@@ -32,7 +32,8 @@
     night: ['#080b24', '#ff8f6b', '#5fd0c5', '#6a5cff', '#ffd27a'],
   };
   const DEEP = ['#c0170c', '#007a3d', '#4b22d9', '#b26a00', '#3b404d']; // a whole screen in one building's colour
-  const TEN = ['#ff2a1c', '#0b52ff', '#008f4c', '#5a17e8', '#f0146c'];
+  // Ten to one: background, then powders dark or strong enough for a white number.
+  const TEN = [['#ff2a1c', '#8f0018', '#ff8a00', '#1a0a24', '#ff4f8f'], ['#0b52ff', '#001c8a', '#00b8c4', '#0d0a12', '#7b4dff'], ['#008f4c', '#00401f', '#ff8a00', '#0d0a12', '#00b8a0'], ['#5a17e8', '#24066b', '#f0146c', '#0d0a12', '#0b52ff'], ['#f0146c', '#6a1bff', '#ff8a00', '#5c0030', '#ff2a1c']];
 
   app.classList.add('on');
   if (still) app.classList.add('still');
@@ -85,13 +86,13 @@
   // ---------- powder ----------
   function burst(x, y, { n = 20, power = 1, kinds = [0, 1, 2, 3], amount = 1.5 } = {}) {
     if (!P) return;
-    const asp = box.w / box.h, big = Math.sqrt(power);
+    const asp = box.w / box.h, big = Math.sqrt(power), turn = rnd(0, 6.283);
     P.bang(x, y, .08 * big, .5 * power, 220);
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * 6.283 + rnd(-.3, .3), v = rnd(.8, 2.8) * power, long = rnd(1.8, 4.5), r = rnd(.025, .06) * big, d = r * long * .6;
-      P.throw(x + (Math.cos(a) * d) / asp, y + Math.sin(a) * d, r, kinds[i % kinds.length], rnd(.6, 1.4) * amount, Math.cos(a) * v, Math.sin(a) * v, long);
+      const a = turn + (i / n) * 6.283 + rnd(-.25, .25), v = rnd(.8, 2.8) * power, long = rnd(1.8, 4.5), r = rnd(.025, .06) * big, d = r * long * .6;
+      P.throw(x + (Math.cos(a) * d) / asp, y + Math.sin(a) * d, r, kinds[Math.floor((i / n) * kinds.length)], rnd(.6, 1.4) * amount, Math.cos(a) * v, Math.sin(a) * v, long);
     }
-    for (const k of kinds) P.throw(x + rnd(-.06, .06), y + rnd(-.04, .04), rnd(.08, .13) * big, k, .6 * amount);
+    kinds.forEach((k, i) => { const a = turn + ((i + .5) / kinds.length) * 6.283; P.throw(x + (Math.cos(a) * .07 * big) / asp, y + Math.sin(a) * .07 * big, rnd(.07, .11) * big, k, .7 * amount); });
   }
   // A pinch: for taps and stamps.
   let pinches = 0;
@@ -119,6 +120,8 @@
     app.style.setProperty('--bg', color);
     P?.base(rgb(color), x, y, ms);
   }
+
+  paint('black', .5, .5, 0);
 
   // ---------- things that fly ----------
   const px = (v) => v * box.w, py = (v) => v * box.h;
@@ -158,7 +161,7 @@
     });
   }
   // Lines rushing in from the edges, as in comics.
-  function rush(ms = 420, { color = '#fff', x = .5, y = .45, open = .3, n = 46, on = front } = {}) {
+  function rush(ms = 420, { color = '#fff', x = .5, y = .45, open = .3, n = 46, on = behind } = {}) {
     if (still) return;
     let t = 0, tick = 1, set = [];
     on.add((dt, g) => {
@@ -188,10 +191,10 @@
   // Speech bubbles flying at you, as many as were sent this year.
   function storm(total, ms) {
     if (still) return;
-    const pics = [['#ffffff', 0], ['#7ff08b', 1], ['#ffffff', 1], ['#ffe100', 0]].map(([c, flip], i) => sprite('bubble' + i, 64, (g) => {
+    const pics = [['#ff8a7d', 0], ['#b30d04', 1], ['#ffb38a', 1], ['#8f0018', 0]].map(([c, flip], i) => sprite('bubble' + i, 64, (g) => {
       g.fillStyle = c; if (flip) { g.translate(64, 0); g.scale(-1, 1); }
       g.beginPath(); g.roundRect(8, 14, 50, 32, 14); g.fill(); g.beginPath(); g.moveTo(12, 34); g.lineTo(4, 52); g.lineTo(26, 44); g.fill();
-      g.fillStyle = 'rgba(20,10,20,.55)'; g.fillRect(18, 24, 30, 4); g.fillRect(18, 32, 20, 4);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(18, 24, 30, 4); g.fillRect(18, 32, 20, 4);
     }));
     const all = []; let t = 0, made = 0;
     behind.add((dt, g) => {
@@ -275,7 +278,7 @@
     const gap = t - last;
     last = t;
     if (gap <= 0) return;
-    const dt = Math.min(.034, gap / 1000);
+    const dt = Math.min(.05, gap / 1000);
     // Too much for this phone? Do less, before anyone notices.
     if (!full && gap < 400 && P && running) {
       slow += gap; seen++;
@@ -333,12 +336,19 @@
     number(node) {
       node.querySelectorAll('.cell').forEach((b, i) => { b.style.setProperty('--i', i); b.style.setProperty('--c', ['#ff3b2f', '#ff7a1a', '#ffb800', '#00b85c', '#16a7ff', '#7b4dff'][i % 6]); });
     },
+    write(node, d) {
+      const wall = node.querySelector('.wall');
+      if (!wall) return;
+      if (wall.querySelector('i')) wall.classList.add('led');
+      // Late words make the page draw the wall again: carry on, don't start over.
+      if (d.phase === 'show') { const at = cur.at; new MutationObserver(() => { wall.classList.toggle('led', !!wall.querySelector('i')); node.style.setProperty('--s', Math.round(now() - at) + 'ms'); }).observe(wall, { childList: true }); }
+    },
     farewell(node) {
       node.querySelectorAll('.lines h2').forEach((h, i) => { const text = h.textContent; h.setAttribute('aria-label', text); h.style.setProperty('--l', i); h.replaceChildren(...Array.from(text).map((c, k) => (c === '\n' ? el('br') : el('span', { style: `--k:${k}`, 'aria-hidden': 'true' }, c)))); });
     },
     bow(node) {
       const e = node.querySelector('.emoji')?.textContent || '🙇';
-      node.prepend(el('div', { class: 'crowdof', 'aria-hidden': 'true' }, Array.from({ length: 54 }, (_, i) => el('i', { style: `--x:${i % 6};--y:${Math.floor(i / 6)}` }, e))));
+      node.prepend(el('div', { class: 'crowdof', 'aria-hidden': 'true' }, Array.from({ length: 54 }, (_, i) => el('i', { style: `--x:${i % 6};--y:${Math.floor(i / 6)};--o:${Math.round(Math.hypot((i % 6) - 2.5, Math.floor(i / 6) - 3.5) * 100) / 100}` }, e))));
     },
     photos(node) {
       const img = node.querySelector('.shot img');
@@ -361,16 +371,53 @@
     node.dataset.digits = k;
   }
 
+  // One ball for each of the dots on the card: they rain down, find their places
+  // and hop along with the beat. Tapping scatters them.
+  let flock = null;
+  function swarm(node, wait) {
+    if (still) return;
+    const colors = ['#ffffff', '#ff3ea5', '#ffc400', '#16c7ff', '#ff5a3c'];
+    const all = [...node.querySelectorAll('.dots i')].map((n, i) => {
+      const r = n.getBoundingClientRect(), x = r.left - box.left + r.width / 2, y = r.top - box.top + r.height / 2;
+      return { i, hx: x, hy: y, r: r.width / 2 + .5, x: x + rnd(-60, 60), y: -rnd(20, 500), vx: 0, vy: 0, at: wait / 1000 + (i % 15) * .018 + Math.floor(i / 15) * .05, c: pick(colors) };
+    });
+    const mine = flock = { all, hop(n) { for (const b of all) setTimeout(() => { b.vy -= 210; }, (n % 2 ? b.i % 15 : 14 - (b.i % 15)) * 26); }, blast(x, y) { for (const b of all) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, f = Math.max(0, 1 - d / 210) * 1500; b.vx += (dx / d) * f; b.vy += (dy / d) * f; } } };
+    const t0 = now();
+    behind.add((dt, g) => {
+      if (flock !== mine) return false;
+      const t = (now() - t0) / 1000;
+      for (const b of all) {
+        if (t < b.at) continue;
+        b.vx += ((b.hx - b.x) * 130 - b.vx * 9) * dt; b.vy += ((b.hy - b.y) * 130 - b.vy * 9) * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
+      }
+    });
+  }
+  // Rays turning behind the words, as long as the card is up.
+  function rays(x, y, color = 'rgba(255,255,255,.2)', wait = 0) {
+    if (still) return;
+    const mine = cur; let t = -wait / 1000, a = rnd(0, 1);
+    behind.items.unshift((dt, g) => {
+      if (cur !== mine) return false;
+      t += dt; if (t < 0) return;
+      a += dt * .32;
+      const R = Math.hypot(box.w, box.h) * Math.min(1, t * 4), n = 13;
+      g.globalAlpha = Math.min(1, t * 3) * (.75 + kick * .4); g.fillStyle = color; g.translate(px(x), py(y)); g.rotate(a); g.beginPath();
+      for (let i = 0; i < n; i++) { const q = (i / n) * 6.283; g.moveTo(0, 0); g.lineTo(Math.cos(q) * R, Math.sin(q) * R); g.lineTo(Math.cos(q + .24) * R, Math.sin(q + .24) * R); }
+      g.fill();
+    });
+  }
+
   // What happens once, when a card comes up or turns to its answer.
   const HIT = 1000; // two beats of not knowing, then the answer
   const scenes = {
     start() {
       energy = 1;
-      boom(.5, .5, { power: 2.1, shake: 16, light: 1, bits: 130 });
+      if (P) Object.assign(P.look, { fade: 1.9 });
+      boom(.5, .5, { power: 2, shake: 16, light: 1, bits: 130 });
+      rays(.5, .5, 'rgba(255,255,255,.13)');
       sound('drop');
-      later(500, () => boom(.25, .25, { power: 1.1, shake: 8, light: 0, bits: 30 }));
-      later(1000, () => boom(.75, .7, { power: 1.2, shake: 8, light: 0, bits: 30 }));
-      later(1500, () => boom(.5, .45, { power: 1.5, shake: 10, light: .5, bits: 60 }));
+      [[.2, .2, 0], [.82, .3, 1], [.18, .78, 2], [.84, .82, 3], [.5, .5, 0]].forEach(([x, y, k], i) => later(500 + i * 500, () => { boom(x, y, { power: i === 4 ? 1.7 : 1, kinds: i === 4 ? undefined : [k, k, k, (k + 1) % 4], shake: 9, light: i === 4 ? .5 : 0, bits: 26, colors: i === 4 ? SPICE : [SPICE[k], '#fff'] }); sound('stop', i); }));
     },
     stat(d, s) {
       energy = .9;
@@ -386,6 +433,8 @@
       sound('spin', end / 1000);
       for (let i = 0; i < digits; i++) later(750 + i * 250 - s, () => { quake(5 + i * 2, 160); sound('stop', i); buzz(20); });
       later(end - s, () => { boom(.5, .3, { power: 1.5, shake: 13, bits: 70, colors: ['#ff3ea5', '#16c7ff', '#ffc400', '#fff'] }); sound('hit'); sound('cheer'); });
+      requestAnimationFrame(() => swarm(d.node, end + 200 - s));
+      scene = { beat(n) { flock?.hop(n); } };
     },
     ask(d) { // any question
       energy = .55;
@@ -405,6 +454,7 @@
         if (d.right) {
           energy = 1;
           cut(text, 'win', 1100);
+          rays(.5, .4);
           boom(.5, .42, { power: 1.9, shake: 16, light: .9, bits: 90 });
           later(250, () => chips(50, 0, .75, { power: 1.25 }));
           later(500, () => chips(50, 1, .75, { power: 1.25 }));
@@ -419,7 +469,7 @@
         }
         later(700, () => { ring(at.x, at.y, { color: '#ffe100', size: .5, on: front }); sparks(26, at.x, at.y); });
         const c = about(d);
-        if (c?.big) later(300, () => rain(c.choices[c.answer].ja, 40));
+        if (c?.big) later(300, () => rain(c.choices[c.answer].ja, 16));
       });
     },
     reveal(d, s) { // answers of everyone: the map, the words, the number
@@ -503,7 +553,7 @@
 
     for (const x of timers) clearTimeout(x);
     timers = [];
-    scene = null;
+    scene = flock = null;
     running = true;
     hushTo = 0;
     if (P) Object.assign(P.look, { wind: [0, 0], fade: 1.1, drag: 1.6, curl: 14 });
@@ -538,19 +588,26 @@
 
   // ---------- ten, nine, eight ----------
   document.addEventListener('wrap:ten', safely(({ n }) => {
-    const x = n % 2 ? .3 : .7;
-    flood(n <= 3 ? ['', '#ff2a1c', '#f0146c', '#ff2a1c'][n] : TEN[n % TEN.length], x, .5, 260);
-    if (P) P.look.dust = [...'0123'].flatMap((k) => rgb(n % 2 ? ['#ffe100', '#ffffff', '#1a0a24', '#ffb800'][k] : ['#ffffff', '#ffe100', '#ff9ac6', '#1a0a24'][k]));
+    const x = n % 2 ? .3 : .7, [bg, ...dust] = TEN[n === 1 ? 0 : (n + 1) % 5];
+    flood(bg, x, .5, 260);
+    if (P) P.look.dust = dust.flatMap(rgb);
     hushTo = 0;
     theme = 'ten';
     pit.jump(1.1);
     burst(.5, .5, { power: 1 + (10 - n) * .11 });
     ring(.5, .5, { size: 1.2, width: 34 });
-    if (n <= 5) rush(300, { open: .34, color: '#fff', on: behind });
+    if (n <= 5) rush(300, { open: .34 });
     flash('#fff', n <= 3 ? .8 : .45, 160);
     quake(6 + (10 - n), 300);
     buzz(n <= 3 ? [50, 40, 80] : 35);
     sound('count', n);
+  }));
+
+  document.addEventListener('wrap:sheep', safely(({ n, of }) => {
+    if (!n) return;
+    const last = n === of;
+    sparks(last ? 40 : 7, .5, .56, { power: last ? 1 : .45 });
+    if (last) { chips(90, .5, .55, { power: 1.1 }); quake(12, 400); flash('#fff', .5); sound('hit'); } else { quake(2.5, 110); sound('stop', n % 8); }
   }));
 
   // ---------- midnight ----------
@@ -715,6 +772,7 @@
     const p = point(e), button = e.target.closest?.('button, input, a, label');
     lastTouch = p;
     if (!button) { pinch(p.x, p.y, -1, 1.5); sound('pop'); }
+    if (!button) flock?.blast(px(p.x), py(p.y));
     if (pit.on && !button && !app.classList.contains('gated')) { pit.jump(1, px(p.x), py(p.y)); ring(p.x, p.y, { size: .3, ms: 380, width: 14 }); buzz(10); }
   }
   function drag(e) {
@@ -773,6 +831,7 @@
         if (P) P.look.dust = (i < 4 ? [SPICE[i], '#ffffff', SPICE[i], '#ffe9c9'] : ['#ffffff', '#c9ced8', '#8a8f98', '#ffffff']).flatMap(rgb);
         theme = 'gate';
         boom(at.x, at.y, { power: 1.35, shake: 10, light: .35, lines: false });
+        quiet(form, 500, .92);
         sound('choose', i);
       });
     });
