@@ -436,6 +436,9 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on .t-quiz.p-show .reveal:has(.shouts) .opt .pct { position: static; font-size: 17px; }
 @media (max-width: 350px) { .on .t-quiz.p-show .reveal:has(.shouts) .opt > span:not(.pct) { font-size: 12.5px !important; } .on .t-quiz.p-show .reveal:has(.shouts) .opt .pct { font-size: 14px; } }
 
+/* ---------- the number game's winner, on their own phone ---------- */
+.on .me .crown .kicker { font: 400 min(6.4vw, 27px)/1.2 var(--head); }
+
 /* ---------- hold on! ---------- */
 .on #hold { --s: 0ms; background: #ff2a1c; }
 .on #hold .slam { text-shadow: .035em .035em 0 #7d0007, .07em .07em 0 #7d0007; line-height: 1.16; }

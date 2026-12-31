@@ -290,10 +290,10 @@
     buzz(power > 1 ? [40, 30, 60] : 30);
   }
   // Words that fill the screen for a moment.
-  function cut(text, cls = '', ms = 1000) {
+  function cut(text, cls = '', ms = 1000, wide = Math.max(2.4, Array.from(text || '').length)) {
     if (still || !text) return;
     const n = el('div', { class: 'cut ' + cls, 'aria-hidden': 'true' }, Array.from(text).map((c, i) => el('b', { style: `--i:${i}` }, c)));
-    n.style.setProperty('--n', Math.max(2.4, Array.from(text).length));
+    n.style.setProperty('--n', wide);
     app.append(n);
     setTimeout(() => n.remove(), ms);
   }
@@ -558,11 +558,13 @@
       scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
       embers(16);
     },
-    // Every message that is taken back is heard, and what people wrote back lands.
+    // Every message that is taken back is heard, higher and higher. Then not a
+    // sound, until people write back. The music is there again with the last of them.
     unsent(d, s) {
       energy = .1;
-      d.node.querySelectorAll('.unsent [data-at]').forEach((n, i) => later(n.dataset.at - s, () => {
-        if (n.className === 'gone') return sound('stop', i % 12);
+      const all = [...d.node.querySelectorAll('.unsent [data-at]')], last = all.filter((n) => n.className === 'gone').length - 1;
+      all.forEach((n, i) => later(n.dataset.at - s, () => {
+        if (i <= last) { sound('stop', i * 11 / last); if (i === last && all[i + 1]) sound('silence', all.at(-1).dataset.at - n.dataset.at); return; }
         quake(4, 180);
         sound('hit');
         buzz(20);
@@ -584,7 +586,15 @@
         sound('hit');
       });
     },
-    champ(d, s) { energy = .5; later(350 - s, () => { boom(.3, .22, { power: 1.2, shake: 8, light: .5, bits: 90 }); sound('win'); }); },
+    champ(d, s) {
+      energy = .5;
+      later(350 - s, () => {
+        if (d.node.querySelector('.none')) { quake(8); sound('lose'); return; } // nobody won
+        cut(d.node.querySelector('.me .kicker')?.textContent, 'win', 1000, 8.4); // only on the winner's own phone
+        boom(.3, .22, { power: 1.2, shake: 8, light: .5, bits: 90 });
+        sound('win');
+      });
+    },
     results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: .9, bits: 70 }); sound('win'); },
     finale() { energy = 0; running = false; },
   };

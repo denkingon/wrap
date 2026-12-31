@@ -132,6 +132,10 @@
   }
 
   let newest = 0; // server time of the latest word on the show
+  // Until the server has said when the show is, there is only the title to see, so
+  // that nobody starts on their own while the others wait. Without a word, after 5 s.
+  const PATIENCE = 5000;
+  const unsure = () => mode === 'self' && !newest && performance.now() < PATIENCE;
   function clockFrom(info, sent) {
     if (!info || info.now < newest) return; // a slow reply from before the start was changed
     newest = info.now;
@@ -216,7 +220,7 @@
         if (now.phase === 'show' && c.id && c.type !== 'write' && !sock?.connected) sync().then(() => { if (cards[pos] === c) render('live'); });
       }
     } else if (now.k === 'wait') {
-      if (wasMode === 'live' || (mode === 'self' && pos === 0)) { mode = 'wait'; pos = 0; render(wasMode === 'live' ? 'back' : 'live'); }
+      if (mode !== 'wait') { const how = pos ? 'back' : 'live'; mode = 'wait'; pos = 0; render(how); }
     } else if (mode !== 'self') {
       mode = 'self';
       if (now.k === 'end' && wasMode === 'live') { if (matching()) pair.hold(); jump(cards.length - 1); }
@@ -398,25 +402,25 @@
       const open = missed(saved);
       const finished = store.get('done');
       const n = totals ? totals.people : 0;
-      const wait = mode === 'wait';
+      const wait = mode === 'wait', self = !wait && !unsure();
       const d = new Date(startAt);
       return [
         el('div', { class: 'stripes', 'aria-hidden': 'true' }, [62, 100, 44, 82].map((h, i) => el('i', { style: `height:${h}%;background:${content.buildings[i].color};--i:${i}` }))),
         el('div', { class: 'body' },
           rise(el('h1', null, el('span', null, 'H Village'), el('span', null, 'Wrap 2026')), 0),
           wait && rise(el('div', { class: 'left', id: 'left', role: 'timer', 'aria-live': 'off' }), 1),
-          rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, wait
+          (wait || self) && rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, wait
             ? u('at', { d: `${d.getMonth() + 1}/${d.getDate()}`, t: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }) : u('cover')), 2),
-          !wait && rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
+          self && rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
             el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
-          !wait && n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4),
+          self && n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4),
           wait && crowd.box),
         el('div', { class: 'stack' },
           trialBtn(),
-          wait ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
+          !self ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
-          !wait && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
-          !wait && finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
+          self && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
+          self && finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
       ];
     },
     start(c) {
@@ -766,6 +770,7 @@
       id, b: answers.bld, buildings: content.buildings, title: content.cards.find((c) => c.type === 'building').title,
       lang: () => lang, setLang, onEnter: (b) => { answers.bld = b; store.set('answers', answers); sync(); },
     });
+    setTimeout(() => { if (pos === 0 && mode === 'self') render('live'); }, Math.max(0, PATIENCE + 50 - performance.now()));
     await sync();
     if (pos === 0) render('live');
     // Without the live connection, still notice a changed start time.

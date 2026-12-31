@@ -3,15 +3,15 @@
 // people wrote back. Only the wording of the chat, and nobody's name.
 (function () {
   'use strict';
-  const LINE = 52, REPLY = 66, FIRST = 500, BREAK = 1000; // px, px, ms, ms
+  const LINE = 52, REPLY = 66, FIRST = 500, BREAK = 1000, BEAT = 500; // px, px, ms, ms, ms (the music's)
 
   // When each one comes up, in ms from the start of the card.
   function times(lines, replies) {
     const at = [];
     let t = FIRST;
     for (let i = 0; i < lines; i++) { at.push(t); t += Math.max(95, 900 * 0.72 ** i); }
-    t += BREAK;
-    for (let i = 0; i < replies; i++) { at.push(t); t += 480; }
+    t = Math.ceil((t + BREAK) / BEAT) * BEAT;
+    for (let i = 0; i < replies; i++) { at.push(t); t += BEAT; }
     return at.map(Math.round);
   }
 
