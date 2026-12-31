@@ -594,7 +594,7 @@
         who, offlineNote()), nextBtn()];
     },
     slam(c) { return [slam(c.title)]; },
-    dig(c) { return [window.WRAP_DIG.box({ card: c, L, phase: now.phase, since: Math.max(0, Date.now() + offset - startAt - now.from), still: still.matches })]; },
+    dig(c) { return [window.WRAP_DIG.box({ card: c, L, names: content.buildings, phase: now.phase, since: Math.max(0, Date.now() + offset - startAt - now.from), still: still.matches })]; },
     champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
       const x = photos[Math.min(shot, photos.length - 1)];

@@ -21,11 +21,9 @@ function setup(startAt) {
 }
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('everyone digs: a month is a bar of the music, and the rock takes the rest', () => {
+test('everyone digs: a layer is a bar of the music, and the rock takes the rest', () => {
   const c = content.cards[card], [, secs] = c.secs;
-  assert.deepStrictEqual(c.months.map((x) => x.m), [12, 11, 10, 9, 8]);
-  assert.strictEqual(c.rockMonth, 7);
-  assert.strictEqual(secs, c.months.length * 2 + 4);
+  assert.strictEqual(secs, c.layers * 2 + 4);
   assert.strictEqual(ask.to - ask.from, secs * 1000, 'never squeezed');
 });
 
@@ -35,10 +33,12 @@ test('taps are added up and everyone hears who is digging', async () => {
   await rest(30);
   assert.strictEqual(s.sent.length, 1, 'one message for all of them');
   assert.strictEqual(s.sent[0].n, 12);
+  assert.deepStrictEqual(s.sent[0].by, [5, 0, 0, 7, 0], 'each building');
+  assert.strictEqual(s.sent[0].p, 2, 'and how many people');
   assert.deepStrictEqual(s.sent[0].who.sort(), [['a', 0, 5], ['b', 3, 7]]);
   assert.strictEqual(s.kept.get('dig').n, 12, 'and stored');
   s.tap(a, 0);
-  assert.deepStrictEqual(a.got, [{ n: 12 }], 'someone who comes late is told');
+  assert.deepStrictEqual(a.got, [{ n: 12, p: 2, by: [5, 0, 0, 7, 0] }], 'someone who comes late is told');
   s.dig.stop();
 });
 
@@ -61,6 +61,8 @@ test('only while it is time to dig, and each show begins at zero', async () => {
   assert.strictEqual(s.dig.count, 5);
   s.show.startAt += 500; // moved, or a new trial
   assert.strictEqual(s.dig.count, 0);
+  s.tap(s.phone('b', 1), 2);
+  assert.deepStrictEqual(s.dig.told, { n: 2, p: 1, by: [0, 2, 0, 0, 0] });
   s.dig.stop();
 });
 
@@ -68,7 +70,7 @@ test('in the hot spring taps only splash', async () => {
   const s = setup(Date.now() - ask.to - 6000), a = s.phone('a', 0);
   s.tap(a, 3);
   await rest(30);
-  assert.deepStrictEqual(s.sent, [{ n: 0, who: [['a', 0, 3]] }], 'the others see it, the total stays');
+  assert.deepStrictEqual(s.sent, [{ n: 0, p: 0, by: [0, 0, 0, 0, 0], who: [['a', 0, 3]] }], 'the others see it, the total stays');
   assert.strictEqual(s.kept.size, 0);
   s.show.startAt -= 20000; // the next card
   s.tap(a, 3);
@@ -82,6 +84,7 @@ test('a room with a big crowd sends short messages', async () => {
   for (let i = 0; i < 130; i++) s.tap(s.phone('p' + i, i % 5), 6);
   await rest(30);
   assert.strictEqual(s.sent[0].n, 780);
+  assert.strictEqual(s.sent[0].p, 130);
   assert.strictEqual(s.sent[0].who.length, 10);
   assert.ok(JSON.stringify(s.sent[0]).length < 400);
   s.dig.stop();

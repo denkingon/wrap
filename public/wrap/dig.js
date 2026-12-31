@@ -1,25 +1,22 @@
-// A card of type "dig": everyone taps and digs one hole in the courtyard. It
-// goes back from December, a month a bar of the music, to the night in July when
-// a hot spring was promised, and there it comes up. How deep the hole is
-// follows the shared clock, so that every phone shows the same place and nobody
-// can hold it up. The taps throw the earth about and are counted for everyone.
-// Server side: src/dig.js. Drawings: dig-art.js. Words: content.json.
+// A card of type "dig": everyone taps and digs one hole in the courtyard, until
+// a hot spring comes up and everyone sits in it. How deep the hole is follows
+// the shared clock, a layer a bar of the music, so that every phone shows the
+// same place and nobody can hold it up. The taps throw the earth about and are
+// counted, for everyone together and for each building.
+// Server side: src/dig.js. Words: content.json.
 (function () {
   'use strict';
   const { el } = window.HV;
-  const room = window.WRAP_LIVE, crowd = window.WRAP_CROWD, ART = window.WRAP_DIG_ART;
+  const room = window.WRAP_LIVE, crowd = window.WRAP_CROWD;
   const BAR = 2000, BEAT = 500; // ms, the music's
   const LAYER = 300, ROCK = 210; // px
   const SEND = 500; // ms between two messages
   const MOST = 14; // taps in one message, as in src/dig.js
-  const UP = 250, OUT = 1750, BATH = 4100; // ms into the last part: the water comes, is out, is a bath
+  const HARD = 1200; // ms the rock is called hard
+  const UP = 250, OUT = 1750, BATH = 3700; // ms into the last part: the water comes, is out, is a bath
   const COLORS = ['#ff4a3d', '#1fae5f', '#7a5cff', '#ffb800', '#8a8f98'];
   const INK = '#1d1000', YELLOW = '#ffe100';
-  // The ground of each month: earth, the hole in it, what lies about (small), how large the find is.
-  const GROUND = {
-    12: ['#d4e8ff', '#6f98cc', '❄️🎁🍨⛄', 150], 11: ['#ffc933', '#b87412', '🎮👠🍫🍂', 140], 10: ['#6d2fe0', '#3a1290', '🎃🚗👻🍁', 186],
-    9: ['#ff5b2e', '#a82a0a', '🌽🎺🍖🔥', 168], 8: ['#0f74e0', '#083c86', '👻🍉🌻🎐', 176],
-  };
+  const GROUND = [['#ffc933', '#b87412'], ['#ff5b2e', '#a82a0a'], ['#6d2fe0', '#3a1290']]; // each layer: earth, the hole in it
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const out = (x) => 1 - (1 - clamp(x)) ** 3;
   const both = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2; };
@@ -35,23 +32,18 @@
   let g = canvas.getContext('2d');
   const before = el('span'), count = el('b', null, '0'), after = el('span');
   const total = el('p', { class: 'sum' }, before, count, after);
+  const parts = COLORS.map((x) => el('i', { style: `background:${x}` })), share = el('div', { class: 'share', 'aria-hidden': 'true' }, parts); // whose taps they are
   const finger = el('i', { 'aria-hidden': 'true' }), order = el('span');
   const call = el('p', { class: 'call' }, finger, order);
   const words = el('div', { class: 'words' });
-  const box = el('div', { class: 'dig' }, canvas, words, total, call);
+  const box = el('div', { class: 'dig' }, canvas, words, total, share, call);
 
-  let c = null, L = null, still = false, phase = 'title', from = 0, k = 1, W = 390, H = 592;
-  let months = [], down = 1, sum = 0, mine = 0, unsent = 0, waiting = null, ready = false, running = false;
+  let c = null, L = null, names = [], still = false, phase = 'title', from = 0, k = 1, W = 390, H = 592;
+  let layers = 3, down = 1, sum = 0, people = 0, by = [0, 0, 0, 0, 0], mine = 0, unsent = 0, waiting = null, ready = false, running = false;
   const ms = () => performance.now() - from;
 
   // ---------- the pictures, made once ----------
-  const pics = {}, sheets = new Map();
-  for (const [name, [w, h, svg]] of Object.entries(ART)) {
-    const img = new Image(w * 2, h * 2);
-    img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * 2}" viewBox="-12 -24 ${w + 24} ${h + 36}">${svg}</svg>`);
-    img.decode?.().catch(() => {});
-    pics[name] = { img, r: (h + 36) / (w + 24) };
-  }
+  const sheets = new Map();
   function sheet(key, w, h, paint) {
     let s = sheets.get(key);
     if (s) return s;
@@ -83,29 +75,23 @@
     for (let X = 0; X <= w + 8; X += 8) x.lineTo(X, EDGE + Math.sin(a + X / w * b * 6.3) * 7 + Math.sin(a * 2 + X / 23) * 3);
     x.lineTo(w + 8, 400); x.closePath();
   }
-  // One month's earth, as wide as the screen.
+  // One layer of earth, as wide as the screen.
   function earth(i) {
     return sheet('e' + i, W, LAYER + EDGE + 2, (x) => {
-      const m = months[i], [base, dark, bits] = GROUND[m.m], r = seeded(m.m * 77);
+      const [base, dark] = GROUND[i], r = seeded(i * 77 + 9);
       wavy(x, r, W); x.fillStyle = base; x.fill(); x.save(); x.clip();
-      stones(x, r, W, LAYER, 34, [mix(base, dark, .28), mix(base, '#ffffff', .3), mix(base, dark, .16)]);
+      stones(x, r, W, LAYER, 40, [mix(base, dark, .28), mix(base, '#ffffff', .3), mix(base, dark, .16)]);
       x.lineWidth = 3; x.strokeStyle = mix(base, dark, .3);
       for (let j = 0; j < 4; j++) { const Y = 60 + j * 66 + r() * 20, X = r() * W; x.beginPath(); x.moveTo(X - 60, Y); x.quadraticCurveTo(X, Y - 16 + r() * 32, X + 60, Y + 6); x.stroke(); }
       x.restore();
-      wavy(x, seeded(m.m * 77), W); x.lineWidth = 6; x.strokeStyle = mix(base, '#ffffff', .55); x.stroke();
-      // Small things in the walls, where the hole does not reach.
-      const small = window.Intl?.Segmenter ? Array.from(new Intl.Segmenter('ja').segment(bits), (s) => s.segment) : Array.from(bits);
-      small.forEach((e, j) => {
-        const left = j % 2 === 0, X = left ? W * .075 : W * .925, Y = 72 + Math.floor(j / 2) * 138 + (left ? 0 : 58);
-        x.save(); x.translate(X, Y); x.rotate((r() - .5) * .9); x.font = `${Math.round(W * .092)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 0, 0); x.restore();
-      });
+      wavy(x, seeded(i * 77 + 9), W); x.lineWidth = 6; x.strokeStyle = mix(base, '#ffffff', .55); x.stroke();
     });
   }
   // The hole through it: the wall behind, darker, with ragged sides.
   function hole(i) {
-    const rock = i >= months.length, h = rock ? ROCK : LAYER;
+    const rock = i >= layers, h = rock ? ROCK : LAYER;
     return sheet('h' + i, W, h + 2, (x) => {
-      const r = seeded(i * 31 + 5), dark = rock ? '#241d2b' : GROUND[months[i].m][1], sides = [[], []];
+      const r = seeded(i * 31 + 5), dark = rock ? '#241d2b' : GROUND[i][1], sides = [[], []];
       for (let Y = 0; Y <= h + 2; Y += 15) { sides[0].push([LEFT() + (r() - .5) * 13, Y]); sides[1].push([RIGHT() + (r() - .5) * 13, Y]); }
       sides[0][0][0] = sides[0].at(-1)[0] = LEFT(); sides[1][0][0] = sides[1].at(-1)[0] = RIGHT();
       x.beginPath(); for (const p of sides[0]) x.lineTo(...p); x.lineTo(LEFT(), h + 2); x.lineTo(RIGHT(), h + 2); for (const p of sides[1].reverse()) x.lineTo(...p); x.closePath();
@@ -114,7 +100,7 @@
       for (const [a, b] of [[LEFT() - 8, LEFT() + 34], [RIGHT() + 8, RIGHT() - 34]]) { const s = x.createLinearGradient(a, 0, b, 0); s.addColorStop(0, 'rgba(0,0,0,.42)'); s.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = s; x.fillRect(Math.min(a, b), 0, 42, h + 2); }
     });
   }
-  // The hard rock at the bottom, with the night it all began cut into it.
+  // The hard rock at the bottom.
   function rock() {
     return sheet('rock', W, H + ROCK, (x) => {
       const r = seeded(419), h = H + ROCK;
@@ -255,47 +241,33 @@
   }
 
   // ---------- digging ----------
-  // How deep, in px, ms after the digging began: a quarter of a month on every beat.
+  // How deep, in px, ms after the digging began: a quarter of a layer on every beat.
   function depth(t) {
-    const deep = months.length * LAYER, end = months.length * BAR;
+    const deep = layers * LAYER, end = layers * BAR;
     if (t >= end) return deep + ROCK * .42 * clamp((t - end) / (down - end));
     const b = Math.max(0, t) / BEAT, i = Math.floor(b), f = b - i;
     return Math.max(0, (i + f * .55 + out(f / .42) * .45) * LAYER / 4);
   }
-  const at = (y) => clamp(Math.floor(y / LAYER), 0, months.length);
-  const monthName = (m) => L(c.month).replace('{m}', m).replace('{name}', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]);
+  const at = (y) => clamp(Math.floor(y / LAYER), 0, layers);
   function ground(cam) {
-    const rest = months.length * LAYER;
-    for (let i = 0; i <= months.length; i++) {
+    const rest = layers * LAYER;
+    for (let i = 0; i <= layers; i++) {
       const y = i * LAYER - cam;
-      if (y > H || (i < months.length && y + LAYER < -EDGE)) continue;
-      if (i < months.length) { const s = earth(i); g.drawImage(s, 0, y - EDGE, W, s.height / k); } else { const s = rock(); g.drawImage(s, 0, rest - cam - EDGE, W, s.height / k); }
+      if (y > H || (i < layers && y + LAYER < -EDGE)) continue;
+      if (i < layers) { const s = earth(i); g.drawImage(s, 0, y - EDGE, W, s.height / k); } else { const s = rock(); g.drawImage(s, 0, rest - cam - EDGE, W, s.height / k); }
     }
   }
   function shaft(cam, D) {
-    for (let i = 0; i <= months.length; i++) {
-      const h = i < months.length ? LAYER : ROCK, top = i * LAYER, y = top - cam, to = Math.min(h, D - top);
+    for (let i = 0; i <= layers; i++) {
+      const h = i < layers ? LAYER : ROCK, top = i * LAYER, y = top - cam, to = Math.min(h, D - top);
       if (to <= 0 || y > H || y + h < 0) continue;
       const s = hole(i);
       g.drawImage(s, 0, 0, s.width, Math.max(1, to * k), 0, y, W, to + .6);
     }
   }
-  function find(i, x, y, size, q = 0, dim = 0) {
-    const m = months[i], p = pics[m.art];
-    if (!p) return;
-    if (!p.img.complete || !p.img.naturalWidth) return; // not loaded yet
-    const full = SIZE(i) * 1.05, s = sheet('a' + m.art, full, full * p.r, (z) => z.drawImage(p.img, 0, 0, full, full * p.r));
-    g.save(); g.translate(x, y); g.rotate(q); if (dim) g.globalAlpha = 1 - dim;
-    g.drawImage(s, -size / 2, -size * p.r / 2, size, size * p.r);
-    g.restore();
-  }
-  const SIZE = (i) => GROUND[months[i].m][3] * clamp(Math.min(W / 390, H / 592), .74, 1.12);
-  const SPOT = .5; // where in its month the find lies: on the beat
-
-  let done = -1, rising = false;
+  let done = 0, rising = false;
   function digging(t, dt) {
-    const D = depth(t), F = H * .6 + (1 - out(t / 700)) * H * .13, end = months.length * BAR;
-    const cut = t - end - 900, roomy = F > 345; // the words in the rock, once the last find is gone; the month above them, if it fits
+    const D = depth(t), F = H * .6 + (1 - out(t / 700)) * H * .13, end = layers * BAR;
     const wobble = still ? 0 : jolt;
     const cam = D - F + (still ? 0 : kick), i = at(D);
     g.save();
@@ -304,56 +276,24 @@
     ground(cam);
     if (cam < 4) { g.fillStyle = '#fff'; g.fillRect(-9, -cam - 7, W + 18, 12); } // snow in the yard
     shaft(cam, D);
-    // The finds still in the ground.
-    for (let j = i; j < months.length && j < i + 3; j++) {
-      const y = (j + SPOT) * LAYER, s = SIZE(j);
-      if (D < y - s * pics[months[j].art].r * .32) find(j, W / 2, y - cam + s * .12, s, (j % 2 ? .16 : -.16));
-    }
-    const tones = i < months.length ? [GROUND[months[i].m][0], mix(GROUND[months[i].m][0], GROUND[months[i].m][1], .35), mix(GROUND[months[i].m][0], '#ffffff', .4)] : ['#8c829e', '#574f66', '#ffb84a', '#fff1c2'];
+    const tones = i < layers ? [GROUND[i][0], mix(GROUND[i][0], GROUND[i][1], .35), mix(GROUND[i][0], '#ffffff', .4)] : ['#8c829e', '#574f66', '#ffb84a', '#fff1c2'];
     // The bottom of the hole: loose earth.
-    const soil = i < months.length ? GROUND[months[i].m][0] : '#4a4356', r = seeded(Math.floor(t / 130));
-    g.fillStyle = soil;
+    const r = seeded(Math.floor(t / 130));
+    g.fillStyle = i < layers ? GROUND[i][0] : '#4a4356';
     for (let q = 0; q < 9; q++) { g.beginPath(); g.ellipse(LEFT() + (q + .5) * (RIGHT() - LEFT()) / 9, D - cam + 7, 24, 8 + r() * 9, 0, 0, 7); g.fill(); }
     if (t > end) cracks(D - cam, (t - end) / (down - end));
-    // The find of this month, just dug out.
-    const j = Math.floor(t / BAR), into = t - j * BAR - SPOT * BAR;
-    const now = into >= 0 ? j : j - 1, gone = into >= 0 ? into : into + BAR;
-    if (now >= 0 && now < months.length && gone < BAR - 130) {
-      const s = SIZE(now), u = pop(gone / 380), leave = clamp((gone - BAR + 420) / 290), lift = F - 150 * clamp(H / 592, .8, 1.15);
-      const y = (D - cam) + (lift - (D - cam)) * u - leave * leave * 420;
-      if (!still) rays(W / 2, y, s * .95, t, (1 - leave) * .5);
-      find(now, W / 2, y, s * (.55 + .5 * u), Math.sin(t / 130) * .06 + (1 - u) * .8);
-      if (done < now) { done = now; dirt(W / 2, D - cam, 22, tones, 1.5); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); }
-    }
+    if (i > done && i < layers) { done = i; dirt(W / 2, D - cam, 26, tones, 1.5); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); } // through to the next layer
     if (t > end && !rising) { rising = true; jolt = 12; sound('hit'); if (down - t > 1500) sound('rise', (down - t) / 1000); }
-    team(D - cam + 2, tones, t > end);
+    team(D - cam + 2, tones, true);
     loose(dt);
-    if (now >= 0 && now < months.length && gone < BAR - 130) {
-      const m = months[now], u = pop(gone / 260), leave = clamp((gone - BAR + 360) / 200), y = F - 62;
-      g.globalAlpha = 1 - leave;
-      line(L(m), W / 2, y, W - 34, 35 * (.6 + .4 * u), '#fff');
-      g.globalAlpha = 1;
-    }
-    if (t > end) {
-      const q = (t - end) / (down - end), w = c.rock.map(L), each = (down - end - 900) / w.length;
-      const n = clamp(Math.floor(cut / each), 0, w.length - 1), u = pop((cut - n * each) / 260);
-      if (cut > 0) line(w[n], W / 2 + (still ? 0 : rnd(-1, 1) * q * 4), roomy ? F - 102 : Math.max(F - 150, 186), W - (roomy ? 60 : 40), 54 * (.6 + .4 * u) * (1 + q * .08), YELLOW);
-      jolt = Math.max(jolt, 2 + q * 7);
-    }
+    if (t > end) jolt = Math.max(jolt, 2 + (t - end) / (down - end) * 7);
     g.restore();
-    // The month, always in the same place.
-    // It changes with the find, not with the earth, so that the two always belong together.
-    if (t > 250 && (t < end + 600 || (cut > 0 && roomy))) {
-      const which = Math.max(0, now), u = pop((cut > 0 ? cut : now < 0 ? t - 250 : gone + (which ? 0 : BAR)) / 280), px = 58 * (.5 + .5 * u);
-      const name = monthName(cut > 0 ? c.rockMonth : months[which].m), z = px * clamp(W / 390, .85, 1.1);
-      g.font = face(z);
-      type(name, 14 + g.measureText(name).width / 2, Math.max(184, F - 168), z, YELLOW);
+    // How far it still is, always in the same place.
+    if (t > 250) {
+      const q = clamp((t - end) / (down - end)), hard = t > end && t < end + HARD, u = pop((hard ? t - end : t > end ? t - end - HARD : t - 250) / 280);
+      const n = t < end ? Math.ceil(100 - 90 * D / (layers * LAYER)) : Math.max(1, Math.ceil(10 * (1 - q)));
+      line(hard ? L(c.rock) : L(c.left).replace('{n}', n), W / 2 + (still || t < end ? 0 : rnd(-1, 1) * q * 5), Math.max(F - 118, 200), W - 44, (60 + q * 16) * (.5 + .5 * u), hard ? '#fff' : YELLOW);
     }
-  }
-  function rays(x, y, r, t, a) {
-    g.save(); g.translate(x, y); g.rotate(t / 1600); g.fillStyle = '#fff'; g.globalAlpha = a * .55;
-    for (let i = 0; i < 12; i++) { g.rotate(.5236); g.beginPath(); g.moveTo(0, 0); g.lineTo(r * .16, -r); g.lineTo(-r * .16, -r); g.fill(); }
-    g.restore();
   }
   function cracks(y, u) {
     g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -398,11 +338,10 @@
     if (cam < H * .1) sky(y0, t);
     if (!inBath) {
       ground(cam); shaft(cam, deep);
-      // The water rises through the hole, all through the year.
+      // The water rises through the hole.
       const top = t < UP ? H * .6 : H * (.6 - .22 * Math.sin(u * 3.14));
       water(LEFT() + 6, RIGHT() - 6, top, t);
-      const m = months[at(cam + H * .5)];
-      if (t > UP && u > .02 && u < .97) { for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.5)'; const X = ((i * 97 + 31) % W); g.fillRect(X, ((i * 211 + t * 2.4) % (H + 220)) - 220, 3, 190); } if (m) type(monthName(m.m), W / 2, H * .3, 96, YELLOW); }
+      if (t > UP && u > .02 && u < .97) { for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.5)'; const X = ((i * 97 + 31) % W); g.fillRect(X, ((i * 211 + t * 2.4) % (H + 220)) - 220, 3, 190); } }
       if (!burst) drops(W / 2, top, 3, .8, 5);
     } else {
       if (!burst) { burst = true; sound('drop'); sound('blast'); jolt = 18; buzz([60, 40, 90, 40, 60]); drops(W / 2, y0, 120, 1.9, 2.4); }
@@ -470,7 +409,19 @@
       if (f.name && !f.me && labels < 12 && (jumped || (labels < 6 && (Math.floor(t / 1700) + Math.floor(f.w * 9)) % Math.max(1, Math.ceil(n / 7)) === 0))) { labels++; f.tag = [f.name, X, Y - r * 1.75 + (jumped ? bob : 0)]; } else f.tag = null;
     }
     for (const f of folk) if (f.tag) tag(...f.tag, 11);
+    thanks(t, y0);
     if (Math.random() < .5) steam.push(puff(x + rnd(-a, a) * .8, y + rnd(-b, b) * .5, rnd(20, 46)));
+  }
+  // What each building did, on its house.
+  function thanks(t, y0) {
+    const say = (i) => L(c.mine).replace('{n}', by[i].toLocaleString('en-US')).replace(/[!！]$/, '');
+    HOUSE.forEach(([X, w], i) => {
+      const u = pop((t - BATH + 300 - i * 130) / 320), x = (X + w / 2) * W;
+      if (u <= 0 || !by[i]) return;
+      line(L(names[i]), x, y0 - 72, w * W - 3, 17 * u, '#fff');
+      line(say(i), x, y0 - 45, w * W, 25 * u, YELLOW);
+    });
+    if (by[4] && t > BATH + 300) tag(L(names[4]) + ' ' + say(4), W / 2, y0 - 10, 11);
   }
   // A ball as a picture: with this many, drawing each one again takes too long.
   function doll(f, r, bathing) {
@@ -492,11 +443,10 @@
   function waitingUp(t) {
     const y = H * .73;
     // One picture a frame for what comes, so that nothing stops later.
-    for (let i = 0; i <= months.length; i++) { const n = sheets.size; if (i < months.length) { earth(i); find(i, 0, -999, 9); } else rock(); hole(i); if (sheets.size > n) break; }
+    for (let i = 0; i <= layers; i++) { const n = sheets.size; if (i < layers) earth(i); else rock(); hole(i); if (sheets.size > n) break; }
     sky(y, t);
     g.save(); g.translate(0, y); g.drawImage(earth(0), 0, -EDGE, W, LAYER + EDGE + 2); g.restore();
     g.fillStyle = '#fff'; g.fillRect(0, y - 7, W, 12);
-    find(0, W / 2, y + LAYER * SPOT, SIZE(0), -.16);
     swing = Math.max(0, 1 - (t % BEAT) / 230) * .6;
     team(y - 4, ['#fff', '#d4e8ff']);
   }
@@ -542,7 +492,12 @@
 
   // ---------- tapping ----------
   const shown = () => sum + unsent;
-  function write() { count.textContent = shown().toLocaleString('en-US'); total.hidden = phase === 'show' && !shown(); }
+  function write() {
+    const [a, z] = L(phase === 'show' ? c.dug : c.count).replace('{p}', Math.max(people, mine ? 1 : 0)).split('{n}');
+    before.textContent = a; after.textContent = z;
+    by.forEach((n, i) => { parts[i].style.flexGrow = n; });
+    count.textContent = shown().toLocaleString('en-US'); total.hidden = phase === 'show' && !shown();
+  }
   let wet = 0; // splashes nobody else has seen yet
   function flush() {
     waiting = null;
@@ -562,7 +517,7 @@
       mine++; unsent++;
       write();
       swing = 1; kick = Math.min(26, kick + 9); jolt = Math.min(9, jolt + 3.2);
-      const i = at(depth(ms())), tones = i < months.length ? [GROUND[months[i].m][0], mix(GROUND[months[i].m][0], '#ffffff', .4), GROUND[months[i].m][1]] : ['#ffb84a', '#fff1c2', '#8c829e'];
+      const i = at(depth(ms())), tones = i < layers ? [GROUND[i][0], mix(GROUND[i][0], '#ffffff', .4), GROUND[i][1]] : ['#ffb84a', '#fff1c2', '#8c829e'];
       dirt(W / 2 + rnd(-30, 30), H * .6, 6, tones);
       dirt(x, Math.max(y, H * .6), 4, tones, .8);
       const many = mine % 25 === 0;
@@ -582,7 +537,7 @@
     const t = performance.now();
     for (const [p, , n] of rows) { const f = p !== crowd.me.p && folk.find((x) => x.p === p), m = Math.min(n, 3); if (f) f.hops = Array.from({ length: m }, (_, i) => t + (i + Math.random() * .6) * (SEND / m)); }
   }
-  room.on('dig', (x) => { sum = Math.max(sum, x.n); if (x.who) (phase === 'show' ? hop : seen)(x.who); write(); });
+  room.on('dig', (x) => { sum = Math.max(sum, x.n); if (x.by) { by = x.by; people = x.p; } if (!c) return; if (x.who) (phase === 'show' ? hop : seen)(x.who); write(); });
 
   // o: { card, L, phase, since (ms this part has been up), secs, still }
   window.WRAP_DIG = {
@@ -590,20 +545,18 @@
       const news = c !== o.card || o.phase !== phase || !box.isConnected;
       c = o.card; L = o.L; still = o.still; phase = o.phase;
       from = performance.now() - o.since;
-      months = c.months; down = c.secs[1] * 1000;
-      if (news && phase !== 'show') { burst = rising = false; landed = 0; done = phase === 'ask' ? Math.floor((o.since - SPOT * BAR) / BAR) : -1; bits = []; steam = []; }
-      if (news && phase === 'title') { sum = mine = unsent = wet = 0; crew.length = 0; }
+      layers = c.layers; names = o.names; down = c.secs[1] * 1000;
+      if (news && phase !== 'show') { burst = rising = false; landed = 0; done = phase === 'ask' ? at(depth(o.since)) : 0; bits = []; steam = []; }
+      if (news && phase === 'title') { sum = mine = unsent = wet = people = 0; by = [0, 0, 0, 0, 0]; crew.length = 0; }
       if (news && phase === 'show') { gather(); burst = o.since > OUT + 400; flush(); if (o.since < 600) { sound('hit'); sound('roll', 1.4); } }
       if (news && room.connected) room.emit('dig', 0); // how many so far
       box.className = 'dig ' + phase;
-      const [a, z] = L(phase === 'show' ? c.dug : c.count).split('{n}');
-      before.textContent = a; after.textContent = z;
       order.textContent = L({ title: c.ready, ask: c.call, show: c.splash }[phase]);
       words.replaceChildren(...(phase === 'title' ? [el('h1', { class: 'slam' }, L(c.title).split('\n').map((x, i) => el('span', { style: `--i:${i}` }, x)))] : phase === 'show' ? [el('strong', null, L(c.out)), el('h2', null, L(c.end))] : []));
       write();
       ready = false;
       if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
-      document.fonts?.load?.(face(40), '月連打！').catch(() => {});
+      document.fonts?.load?.(face(40), 'あとm連打！').catch(() => {});
       return box;
     },
   };
