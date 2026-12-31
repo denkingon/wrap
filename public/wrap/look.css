@@ -439,3 +439,4 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 @media (max-height: 600px) { .on [data-digits="3"] .num { font-size: min(36vw, 20.5dvh); } .t-people .body { gap: 8px; } .on.asking .map { --w: min(100%, (100dvh - 300px) * .87); } }
 .ny #sky { z-index: 2; }
 .on.asking[data-card=map] #sky { opacity: .35; }
+.kept { word-break: keep-all; overflow-wrap: anywhere; }
