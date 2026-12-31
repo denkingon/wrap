@@ -48,13 +48,36 @@
   }
 
   // Another song for the whole Wrap, uploaded from /admin (never in this
-  // repository): two loops of 8 bars at 140 a minute, the quiet one and the one
-  // that pushes. Until it is here, or if it cannot be read, the usual music plays.
+  // repository). Until it is here, or if it cannot be read, the usual music plays.
+  // A short file is two loops of 8 bars at 140 a minute, the quiet one and the one
+  // that pushes. A long one is a whole song, which starts one second into the
+  // file; SCORE and PARTS say which of its bars play when.
+  const BAR = 1.681791, DROP = 1 + 27.08; // seconds: a bar, and where the first chorus (bar 0) begins in the file
+  // The show: [bar of the show, bar of the song, bars, loudness, low-pass from, to].
+  // Bar 0 of the show is the winner of the number game, 156 seconds after the start,
+  // and there the first chorus comes. Every change is on a bar.
+  const WINNER = 156;
+  const SCORE = [
+    [-96, -14, 8, 0.68], [-88, -14, 8, 0.72], [-80, -14, 8, 0.76], // the intro
+    [-72, 16, 16, 0.69], [-56, 24, 8, 0.75], [-48, 16, 8, 0.74], // the quizzes
+    [-40, 0, 8, 0.73, 500, 900], [-32, 8, 8, 0.76, 900, 2200], // the chorus, still far away
+    [-24, 24, 8, 0.84], [-16, -16, 16, 1.02], // the number: holding back
+    [0, 0, 12, 1.05], // the winner
+    [12, 16, 8, 0.63], [20, -14, 8, 0.72], [28, -14, 8, 0.81], // those who left, and next year
+    [36, 24, 8, 0.75], [44, 24, 8, 0.84], [52, -8, 8, 1.07], // the sheep
+    [60, 32, 16, 1.12], [76, 48, 5, 1.18], // the last chorus, up to the video
+  ];
+  // Alone, and after the show: [bar of the song, bars, loudness], round and round.
+  const PARTS = {
+    calm: [[-14, 8, 0.76]], verse: [[16, 16, 0.73]], near: [[24, 8, 0.84]], rise: [[-14, 6, 0.89], [-8, 8, 1.01]], chorus: [[32, 16, 1.06], [48, 8, 1.05]],
+    whole: [[-16, 16, 0.91], [0, 16, 1], [16, 16, 0.82], [32, 16, 1], [48, 14, 0.99]],
+  };
+  let whole = false;
   let tuneUrl = null, tuneTries = 0, tuneAt = 0, swap = null, during = false;
   const usual = { music: null, loops: LOOPS };
   function tune(url) {
     if (url === tuneUrl) return;
-    if (tuneUrl && LOOPS !== usual.loops) { files.music = usual.music; LOOPS = usual.loops; LOOP = 16; fade(0.4); }
+    if (tuneUrl && LOOPS !== usual.loops) { files.music = usual.music; LOOPS = usual.loops; LOOP = 16; whole = false; fade(0.4); }
     swap = null;
     tuneUrl = url; tuneTries = 0; tuneAt = perf() + Math.random() * 3000; // not all phones at once
   }
@@ -72,6 +95,7 @@
         files.music = x;
         LOOPS = { wait: quiet, calm: quiet, think: quiet, main: push, final: push };
         LOOP = 13.71429;
+        whole = x.buffer.duration > 60;
         fade(0.4);
       };
       if (!during) { swap(); tick(); } // in the show, only when the card changes (scene)
@@ -360,7 +384,7 @@
     f.n.buffer = f.buffer;
     f.n.connect(f.g).connect(buses.film);
     const n = f.n;
-    n.onended = () => { if (f.n === n) { f.n = null; mix(0.4); } };
+    n.onended = () => { if (f.n === n) { f.n = null; if (f.alone) encore(f); mix(0.4); } };
     n.start(t + 0.03, into);
     mix(0.15);
   }
@@ -373,9 +397,19 @@
   }
   function soundtrack(at, buffer, alone) {
     cut(0.2);
+    if (!at && film?.alone) encore(film);
     film = at ? { at, buffer, n: null, alone } : null;
     mix(0.3);
     tick();
+  }
+
+  // A video with a song of its own is over: the song begins again, once.
+  function encore(f) {
+    if (!whole || f.over) return;
+    f.over = true;
+    alone = true;
+    part = 'whole';
+    fade(0.05);
   }
 
   // What should be playing: a list of [loop, loudness, how open the sound is in
@@ -388,7 +422,8 @@
   const NEWYEAR = [['final', 1, 20000, 64], ['calm', 0.5, 20000, 64], ['wait', 0.35, 20000, 64]];
   const AFTER = [['wait', 0.35, 20000, 32], ['calm', 0.4, 20000, 64], ['wait', 0.35, 20000, 64]];
   function due() {
-    if (!list || perf() < resting) return null;
+    if (!list) return null;
+    if (perf() < resting) return whole ? ['main', 0.12] : null; // a whole song never stops, it only steps back
     if (list.length === 1 || (starts && starts - Date.now() < NEAR)) return list[0];
     // Changes fall on the first beat of a loop.
     let t = (perf() - zero) / 1000 - Math.round((since - zero) / 1000 / LOOP) * LOOP;
@@ -401,7 +436,7 @@
   let timer = null;
   function rest(ms, secs) {
     resting = perf() + ms;
-    fade(secs);
+    if (whole) tick(); else fade(secs);
     clearTimeout(timer);
     timer = setTimeout(tick, ms + 5);
   }
@@ -411,6 +446,7 @@
     reel();
     fetchTune();
     if (!files.music) return;
+    if (tuneUrl && tuneTries < 2 && !during && !song && LOOPS === usual.loops) return; // the right song is on its way: not another one first
     const p = due();
     if (p) section(p); else fade(0.4);
   }
@@ -424,12 +460,14 @@
     s.n.stop(t + secs * 2);
   }
   function section(p) {
-    const [name, gain, tone = 20000] = p, t = ctx.currentTime;
+    const [, gain, tone = 20000] = p, name = whole ? 'whole' : p[0], t = ctx.currentTime;
+    if (whole && song?.name === 'whole') ahead();
     if (song?.name === name && song.gain === gain && song.tone === tone) return;
     buses.tone.frequency.cancelScheduledValues(t);
     buses.tone.frequency.setTargetAtTime(tone, t, 0.05);
     if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.setTargetAtTime(gain, t, 0.12); return; }
     fade(0.25);
+    if (whole) { perform(gain, tone); return; }
     const { buffer, shift } = files.music, start = LOOPS[name][0] + shift;
     const n = ctx.createBufferSource(), g = ctx.createGain();
     n.buffer = buffer; n.loop = true; n.loopStart = start; n.loopEnd = start + LOOP;
@@ -442,8 +480,103 @@
     song = { name, gain, tone, n, g };
   }
 
+  // ---------- a whole song ----------
+  // Together with the others it follows SCORE by the show's clock, alone the part
+  // that fits the card. Each piece is laid down before the last one ends, on the beat.
+  let alone = true, part = 'whole', shared = null, laid = []; // laid: { bar, bars, at, end, n, g, gain, i }
+  function perform(gain, tone) {
+    const hub = ctx.createGain(), t = ctx.currentTime;
+    hub.gain.value = 0;
+    hub.gain.setTargetAtTime(gain, t, 0.03);
+    hub.connect(buses.tone);
+    const mine = laid = [];
+    song = { name: 'whole', gain, tone, g: hub, n: { stop(at) { for (const x of mine) try { x.n.stop(at); } catch { /* over */ } } } };
+    const late = ctx.outputLatency || ctx.baseLatency || 0.02;
+    if (alone) lay(PARTS[part][0], t + 0.05, 0, 0);
+    else { const x = scored((perf() - shared) / 1000 + late + 0.05); lay(x.p, t + 0.05 - x.into, x.into, x.i); }
+    ahead();
+  }
+  // The piece of the show at this second. Before the show the intro and the verse take turns.
+  function scored(secs) {
+    const bar = (secs - WINNER) / BAR, first = SCORE[0][0], last = SCORE.length - 1;
+    if (bar < first) {
+      const back = Math.floor((bar - first) / 8), p = [first + back * 8, ...[[-14, 8, 0.72], [24, 8, 0.75], [16, 8, 0.69], [-14, 8, 0.76]][(((-1 - back) % 4) + 4) % 4]];
+      return { i: null, p: p.slice(1), into: (bar - p[0]) * BAR };
+    }
+    const i = SCORE.findIndex((x) => bar < x[0] + x[2]);
+    if (i >= 0) return { i, p: SCORE[i].slice(1), into: (bar - SCORE[i][0]) * BAR };
+    const over = bar - SCORE[last][0] - SCORE[last][2]; // the show became longer
+    return { i: null, p: [32, 8, 1.12], into: (over % 8) * BAR };
+  }
+  function lay(p, at, into, i) {
+    const [bar, bars, gain, low, high] = p, end = at + bars * BAR, from = Math.max(at + into, ctx.currentTime + 0.02);
+    const { buffer, shift } = files.music, n = ctx.createBufferSource(), g = ctx.createGain();
+    n.buffer = buffer;
+    g.gain.setValueAtTime(0, 0);
+    g.gain.setValueAtTime(0, from - 0.01);
+    g.gain.linearRampToValueAtTime(gain, from + 0.01);
+    g.gain.setValueAtTime(gain, end - 0.01);
+    g.gain.linearRampToValueAtTime(0, end + 0.01);
+    let last = n;
+    if (low) {
+      const f = ctx.createBiquadFilter(), k = (t) => low * Math.pow(high / low, Math.min(1, Math.max(0, (t - at) / (end - at))));
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(k(from), from - 0.01);
+      f.frequency.exponentialRampToValueAtTime(high, end);
+      last = n.connect(f);
+    }
+    last.connect(g).connect(song.g);
+    n.start(from - 0.01, Math.max(0, shift + DROP + bar * BAR + (from - at) - 0.01));
+    n.stop(end + 0.02);
+    n.onended = () => g.disconnect();
+    laid.push({ bar, bars, at, end, n, g, gain, i });
+    while (laid.length > 4) laid.shift();
+  }
+  function ahead() {
+    const x = laid[laid.length - 1];
+    if (!x || x.end - ctx.currentTime > 1.5) return;
+    if (alone) { const list = PARTS[part], i = x.i === null ? 0 : (x.i + 1) % list.length; lay(list[i], x.end, 0, i); return; }
+    const late = ctx.outputLatency || ctx.baseLatency || 0.02, y = scored((perf() - shared) / 1000 + late + (x.end - ctx.currentTime) + 0.3);
+    lay(y.p, x.end, 0, y.i);
+  }
+  // Another part: from the next pair of bars on.
+  function turn(name) {
+    if (part === name) return;
+    part = name;
+    if (!alone || song?.name !== 'whole' || !laid.length) return;
+    const t = ctx.currentTime, x = laid.find((y) => t < y.end) || laid[laid.length - 1];
+    const cut = x.at + Math.ceil((t + 0.1 - x.at) / (2 * BAR)) * 2 * BAR;
+    for (const y of laid.splice(laid.indexOf(x) + 1)) { y.g.gain.cancelScheduledValues(0); y.g.gain.value = 0; y.n.stop(); }
+    if (cut < x.end - 0.05) {
+      x.g.gain.cancelScheduledValues(t);
+      x.g.gain.setValueAtTime(x.gain, Math.max(t, cut - 0.01));
+      x.g.gain.linearRampToValueAtTime(0, cut + 0.01);
+      x.n.stop(cut + 0.02);
+      x.end = cut;
+    }
+    x.i = null;
+    lay(PARTS[part][0], x.end, 0, 0);
+  }
+  function follow(start) { // null: no longer together
+    if (start === null) { shared = null; alone = true; return; }
+    if (shared === null || Math.abs(start - shared) > 250) {
+      if (whole && (shared !== null || alone)) fade(0.3);
+      alone = false;
+      shared = start;
+    }
+  }
+  function fits({ type, phase }) {
+    if (type === 'results' || type === 'finale') return 'whole';
+    if (type === 'bow' || type === 'champ' || (type === 'number' && phase === 'show')) return 'chorus';
+    if (type === 'number') return 'rise';
+    if (type === 'draw' || type === 'chart' || (type === 'quiz' && phase === 'show')) return 'near';
+    if (['quiz', 'write', 'unsent', 'poll'].includes(type)) return 'verse';
+    return 'calm';
+  }
+
   // What plays on which card.
   function pick({ type, phase, mode }) {
+    if (whole) return ['main', mode === 'wait' ? 0.45 : mode === 'live' ? 0.62 : type === 'results' ? 0.5 : 0.55]; // SCORE has the rest
     if (mode === 'wait') return ['wait', 0.4];
     if (type === 'cheer') return phase === 'title' ? ['main', 0.1, 350] : ['main', 0.85]; // everybody makes noise
     if (phase === 'title') return ['main', 0.3, 500]; // under the big words
@@ -461,11 +594,13 @@
     during = d.mode === 'live';
     swap?.();
     zero = d.zero ?? zero;
+    follow(during ? zero : d.mode === 'wait' ? perf() + d.left : null);
+    if (alone) turn(fits(d)); else part = 'whole';
     starts = d.mode === 'wait' && d.left > 0 ? Date.now() + d.left : 0;
     clearTimeout(timer);
     const p = pick(d);
-    if (starts) list = WAITING;
-    else if (d.mode === 'live') list = [p];
+    if (whole || d.mode === 'live') list = [p];
+    else if (starts) list = WAITING;
     else { // somebody may stay here for long
       const [name, gain, tone = 20000] = p, other = name === 'calm' ? 'wait' : 'calm';
       list = [[name, gain, tone, 48], [other, 0.4, 20000, 64], [name === 'calm' ? 'calm' : 'wait', 0.35, 20000, 64]];
@@ -487,7 +622,7 @@
     tune, // fetched once the sound is on
     play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
     get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
-    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
+    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, laid: laid.map((x) => [x.bar, x.bars, +x.at.toFixed(3), +x.end.toFixed(3)]), gain: song?.gain, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
   };
   Object.assign(api, { uproar, hall });
   offer();
