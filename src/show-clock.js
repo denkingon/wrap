@@ -23,7 +23,7 @@ class ShowClock {
     Object.assign(this, opts);
     this.planned = Date.parse(this.content.live?.startAt) || 0;
     this.timer = null;
-    this.room.on('sync', (conn, sent) => conn.emit('sync', { ...this.info(), sent: typeof sent === 'number' ? sent : undefined }));
+    this.room.on('sync', (conn, asked) => conn.emit('sync', { ...this.info(), asked: typeof asked === 'number' ? asked : undefined }));
     this.room.onOpen(() => this.changed());
     this.room.onClose(() => this.changed());
   }

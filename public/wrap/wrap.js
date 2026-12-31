@@ -537,7 +537,7 @@
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
-    sock.on('sync', (info) => clockFrom(info, info.sent));
+    sock.on('sync', (info) => clockFrom(info, info.asked));
     sock.on('totals', (t) => { if (cards) onTotals(t); });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
