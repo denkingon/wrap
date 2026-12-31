@@ -350,6 +350,15 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .left-behind img { flex: none; width: min(100% - 106px, 32dvh, 250px); aspect-ratio: 1; object-fit: cover; border: 7px solid #fff; border-radius: 6px; box-shadow: 0 12px 34px rgba(0, 0, 0, .55); rotate: 3deg; }
 .on .left-behind { animation: photo .55s var(--slam) both; animation-delay: calc(3700ms - var(--s)); }
 .on .t-farewell:has(.left-behind) .body { gap: 14px; } .on .t-farewell:has(.left-behind) .lines { gap: 12px; }
+/* It flies in the way a stamp does and lands beside the mark (LANDS in fx.js). */
+.shape img { object-fit: contain; border: 0; border-radius: 0; box-shadow: none; }
+.on .left-behind { animation: none; }
+.on .left-behind svg { animation: photo .55s var(--slam) both; animation-delay: calc(3700ms - var(--s)); }
+.on .left-behind img { animation: lands .55s ease-out both, sways 2s ease-in-out infinite; animation-delay: calc(5000ms - var(--s)), calc(5550ms - var(--s)); }
+@keyframes lands { 0% { opacity: 0; transform: scale(1.3); } 1% { opacity: 1; } 30% { transform: scale(.86, .8); } 62% { transform: scale(1.1); } }
+@keyframes sways { 25% { transform: rotate(-4deg) translateY(-4px); } 75% { transform: rotate(4deg) translateY(-4px); } }
+.thrown img { width: var(--s); height: var(--s); object-fit: cover; border: 5px solid #fff; border-radius: 6px; }
+.thrown.shape img { object-fit: contain; border: 0; border-radius: 0; }
 
 /* ---------- one bows, then the whole room ---------- */
 .crowdof { position: absolute; inset: 0; overflow: hidden; -webkit-mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); }
