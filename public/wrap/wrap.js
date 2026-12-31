@@ -135,7 +135,8 @@
   // Until the server has said when the show is, there is only the title to see, so
   // that nobody starts on their own while the others wait. Without a word, after 5 s.
   const PATIENCE = 5000;
-  const unsure = () => mode === 'self' && !newest && performance.now() < PATIENCE;
+  let asked = 0; // when the page began to ask
+  const unsure = () => mode === 'self' && !newest && performance.now() - asked < PATIENCE;
   function clockFrom(info, sent) {
     if (!info || info.now < newest) return; // a slow reply from before the start was changed
     newest = info.now;
@@ -752,6 +753,7 @@
   (async function boot() {
     try {
       content = await (await fetch('/wrap/content.json')).json();
+      asked = performance.now();
       cards = content.cards.filter((c) => c.type !== 'building'); // asked on the way in
       // Before the first tick: that may already draw one of these cards.
       writing.start({ cards, lang: () => lang });
@@ -770,7 +772,7 @@
       id, b: answers.bld, buildings: content.buildings, title: content.cards.find((c) => c.type === 'building').title,
       lang: () => lang, setLang, onEnter: (b) => { answers.bld = b; store.set('answers', answers); sync(); },
     });
-    setTimeout(() => { if (pos === 0 && mode === 'self') render('live'); }, Math.max(0, PATIENCE + 50 - performance.now()));
+    setTimeout(() => { if (pos === 0 && mode === 'self') render('live'); }, PATIENCE + 50);
     await sync();
     if (pos === 0) render('live');
     // Without the live connection, still notice a changed start time.
