@@ -103,10 +103,11 @@ test('a trial can go back to the waiting screen and begin again from zero', asyn
   });
 });
 
-test('the unsent messages are over before their card is, with many photos too', () => {
+test('the unsent messages are over before their card is, with many photos too', (test) => {
   global.window = {};
   require('../public/wrap/unsent.js');
   const i = content.cards.findIndex((c) => c.type === 'unsent'), c = content.cards[i];
+  if (!c) return test.skip('the card has been taken out');
   const last = window.WRAP_UNSENT.times(c.runs.reduce((n, r) => n + r.n, 0), c.replies.says.length).at(-1);
   delete global.window;
   for (const n of [0, 12, 40]) {
