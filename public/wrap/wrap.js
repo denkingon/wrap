@@ -34,8 +34,6 @@
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
     score: { ja: 'あなたの正解', en: 'Your score' },
     of: { ja: '問中', en: 'of' },
-    bld: { ja: '棟ごとの正解率', en: 'Score by building' },
-    none: { ja: 'まだ回答なし', en: 'No answers yet' },
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
@@ -49,8 +47,8 @@
     trialBack: { ja: '試し用：待つ画面に戻す', en: 'Trial: back to the waiting screen' },
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
+    done: { ja: 'できた', en: 'Done' },
     toPair: { ja: 'ペアとのチャットを見る', en: 'See your chat' },
-    prefs: { ja: '都道府県', en: 'prefectures' },
     sound: { ja: '音を出す', en: 'Turn on sound' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
@@ -79,6 +77,7 @@
   const crowd = window.WRAP_CROWD;
   const writing = window.WRAP_WRITE;
   const pair = window.WRAP_PAIR;
+  const drawing = window.WRAP_DRAW;
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
@@ -102,11 +101,10 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && c.type !== 'write' && answers[c.id] === undefined && !seen.has(c.id));
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && c.type !== 'write' && c.type !== 'draw' && answers[c.id] === undefined && !seen.has(c.id));
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
-  const JAPAN = window.WRAP_JAPAN;
   const sock = window.WRAP_LIVE;
   let mode = 'self'; // 'self', 'wait' or 'live'
   let now = { k: 'none' }; // where the show is
@@ -117,8 +115,10 @@
   const talking = () => onPair() && now.left <= T.TALK && pair.has(); // the chat is open
   let wasTalking = false;
 
+  let newest = 0; // server time of the latest word on the show
   function clockFrom(info, sent) {
-    if (!info) return;
+    if (!info || info.now < newest) return; // a slow reply from before the start was changed
+    newest = info.now;
     if (typeof sent === 'number') {
       const trip = Date.now() - sent;
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
@@ -141,6 +141,7 @@
       for (const k of Object.keys(answers)) if (k !== 'bld') delete answers[k];
       seen.clear();
       writing.reset();
+      drawing.reset();
       pair.reset();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? answers : null);
       if (answers.bld !== undefined) sync(); // the votes were cleared there too
@@ -221,11 +222,13 @@
 
   // Midnight (newyear.js). A trial has its own, soon after the show, to try it out.
   function midnight() {
-    window.WRAP_NEWYEAR.set({
+    const s = {
       start: mode === 'wait' ? startAt : 0,
       at: !trial ? Date.parse(content.live.newYear) || 0 : now.k === 'none' ? 0 : startAt + line.total + 40000,
       now: () => Date.now() + offset, ready: mode !== 'live', bar: now.k === 'end', lang, colors: content.buildings.map((b) => b.color),
-    });
+    };
+    window.WRAP_NEWYEAR.set(s);
+    window.WRAP_FENCE.set({ ...s, from: startAt + line.total });
   }
 
   // Time left to answer. Only shown while an answer is possible.
@@ -335,7 +338,7 @@
       counts && el('i', { class: 'fill', style: `--p:${pct(counts[i], total)}%` }),
       el('b', { style: `background:${COLORS[i]}` }, 'ABCDE'[i]),
       c.icons?.length === c.choices.length && icon(c.icons[i]),
-      el('span', null, L(ch), tag && el('small', { class: 'tag' }, tag)),
+      el('span', null, el('span', { class: 'word' }, L(ch)), tag && el('small', { class: 'tag' }, tag)),
       counts && el('span', { class: 'pct', style: 'flex:none' }, pct(counts[i], total) + '%'));
       return b;
     }));
@@ -441,39 +444,14 @@
       });
       return [el('div', { class: 'body' + (r.total > 90 ? ' many' : '') }, h2(c.title), places, offlineNote()), nextBtn()];
     },
-    // Prefectures: a list to tap, then a map with a dot for every person.
-    map(c) {
-      const mine = answers[c.id];
-      const open = mode === 'live' ? asking() : mine === undefined && !seen.has(c.id);
-      const all = JAPAN.choices(c), k = JAPAN.PREFS.length;
-      if (open) {
-        const buttons = all.map((x, i) => el('button', {
-          class: i === mine ? 'yes' : mine !== undefined ? 'no' : null, disabled: mine !== undefined,
-          style: i < k ? `--c:var(--r${JAPAN.REGIONS.filter((r) => r <= i).length - 1})` : null,
-          onclick: () => { buttons.forEach((b, j) => { b.disabled = true; b.className = i === j ? 'yes' : 'no'; }); answer(c.id, i, buttons[i]); },
-        }, L(x)));
-        // The card's own places (the dorm, abroad) come first.
-        const list = el('div', { class: 'prefs ' + lang }, el('div', null, buttons.slice(k)), buttons.slice(0, k));
-        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), list, status(c))];
-      }
-      const counts = tally(c.id);
-      if (!counts) return [el('div', { class: 'body' }, h2(c.title), offlineNote()), nextBtn()];
-      const inJapan = counts.slice(0, k);
-      const { size, all: spots } = JAPAN.dots(inJapan);
-      const at = (x, y, w, h) => `left:${x / JAPAN.COLS * 100}%;top:${y / JAPAN.ROWS * 100}%;width:${w / JAPAN.COLS * 100}%;height:${h / JAPAN.ROWS * 100}%`;
-      const me = spots.findIndex((d) => d.p === mine);
-      const top = counts.map((n, i) => [n, i]).filter(([n, i]) => n && i < k).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 5);
-      const people = (n, i) => el('span', { class: i === mine ? 'mine' : null }, L(all[i]), el('b', null, u('people', { n })));
-      return [el('div', { class: 'body' }, h2(c.title),
-        el('div', { class: 'japan' },
-          JAPAN.PREFS.map((p, i) => el('i', { class: inJapan[i] ? 'on' : null, style: at(p.x + .05, p.y + .05, p.w - .1, p.h - .1) })),
-          spots.map((d, i) => el('i', { class: i === me ? 'dot me' : 'dot', style: at(d.x - size / 2, d.y - size / 2, size, size) + `;--i:${i}` })),
-          el('div', { class: 'sum' }, el('p', null, el('strong', null, inJapan.filter(Boolean).length), u('prefs')), counts.slice(k).map((n, i) => people(n, k + i)))),
-        el('div', { class: 'most' }, top.map(([n, i]) => people(n, i))), offlineNote()), nextBtn()];
-    },
     write(c) {
       const open = mode !== 'live' || asking();
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
+    },
+    draw(c) {
+      const open = mode === 'live' ? asking() : !drawing.has();
+      return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), open && h2(c.title), drawing.box(open, mode === 'live' ? now.left : 0)),
+        mode !== 'live' && (open ? btn(u('done'), () => { drawing.finish(); if (drawing.has()) render('stay'); }) : nextBtn())];
     },
     pair() {
       pair.ask();
@@ -527,7 +505,7 @@
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(h2(x), i)))), nextBtn()];
     },
     bow(c) {
-      return [el('div', { class: 'body' }, el('div', { class: 'emoji bowing' }, c.emoji), rise(h2(c.title), 6)),
+      return [el('div', { class: 'body' }, el('div', { class: 'emoji' }, el('div', { class: 'bowing' }, c.emoji)), rise(h2(c.title), 6)),
         mode !== 'live' && btn(u(pairOpen() ? 'next' : 'toResults'), () => go(1))];
     },
     results() {
@@ -551,12 +529,6 @@
       const w = winner();
       body.append(el('section', null, el('h3', null, u('game')), el('div', { class: 'score' }, w ?? '－'),
         answers.num && el('p', { class: 'note' }, `${u('you')}: ${answers.num}`)));
-
-      const bl = totals.buildings.map((b, i) => ({ ...b, i, p: pct(b.correct, b.answered) })).sort((a, b) => (b.answered > 0) - (a.answered > 0) || b.p - a.p);
-      body.append(section(UI.bld, bl.map((b) => {
-        const def = content.buildings[b.i];
-        return row(L(def), b.p, b.answered ? `${b.p}%` : u('none'), b.i === answers.bld, def.color + 'aa', u('people', { n: b.people }));
-      })));
 
       body.append(section(UI.quizRate, qs.map((c) => {
         const a = tally(c.id);
@@ -587,22 +559,49 @@
     const node = el('section', { class: `card t-${c.type} ${c.theme}${c.tape ? ' tape' : ''}` });
     node.append(...draw[c.type](c).filter(Boolean));
     if (mode === 'live' && trial) node.append(trialBtn());
-    if (how === 'fwd') node.classList.add('in');
+    const landing = how === 'fwd' && old && c.type === 'bow' && grows(cards[pos - 1]) && old.classList.contains('t-quiz') && !still.matches;
+    if (how === 'fwd' && !landing) node.classList.add('in');
     if (how === 'back') node.classList.add('inback');
     if (how === 'live') { node.classList.add('calm'); node.querySelectorAll('.rise').forEach((n) => n.classList.remove('rise')); }
     stage.append(node);
+    if (mode === 'live' && now.phase === 'show' && grows(c)) swell(c, node);
+    if (landing) land(node.querySelector('.emoji'), node);
     tell(c, node, how);
     if (how === 'live' && old) node.scrollTop = old.scrollTop;
     const drop = () => olds.forEach((x) => x.remove());
-    if (how === 'fwd') setTimeout(drop, 430); else drop();
+    if (how === 'fwd' && !landing) setTimeout(drop, 430); else drop();
     olds.forEach((x) => { x.inert = true; });
     chrome();
   }
+  // When a quiz's answer is the emoji of the next card, it grows over the last
+  // seconds of the result until it is that card, and there it lands in its place.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const GROW = 4000; // ms
+  const grows = (c) => c?.type === 'quiz' && cards[cards.indexOf(c) + 1]?.emoji === c.choices[c.answer].ja;
+  const middle = (n, node) => { const a = n.getBoundingClientRect(), b = node.getBoundingClientRect(); return { x: a.x - b.x + a.width / 2, y: a.y - b.y + a.height / 2, w: b.width, h: b.height, size: parseFloat(getComputedStyle(n).fontSize) }; };
+  const huge = (m) => Math.min(m.w * .95, m.h * .6); // px, how large it gets
+  function swell(c, node) {
+    const from = node.querySelectorAll('.opt')[c.answer]?.querySelector('.word');
+    if (!from || still.matches) return;
+    const next = cards[cards.indexOf(c) + 1], m = middle(from, node), size = huge(m);
+    const face = el('b', { style: `font-size:${size}px` }, next.emoji), disc = el('i', { class: next.theme });
+    node.append(el('div', { class: 'swell', 'aria-hidden': 'true' }, disc, face));
+    const time = { duration: GROW, delay: startAt + now.to - GROW - Date.now() - offset, fill: 'both' };
+    const at = `translate(${m.x - m.w / 2}px, ${m.y - m.h / 2}px)`;
+    face.animate([{ transform: `${at} scale(${m.size / size})`, opacity: 0, easing: 'step-start' }, { transform: `${at} scale(${m.size / size})`, opacity: 1, offset: .001, easing: 'cubic-bezier(.55, .1, .85, .6)' }, { transform: 'none', opacity: 1 }], time);
+    from.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, fill: 'forwards' }); // the mark itself is what grows
+    disc.animate([{ clipPath: 'circle(0%)' }, { clipPath: 'circle(0%)', offset: .55, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { clipPath: 'circle(75%)' }], time);
+  }
+  function land(face, node) {
+    const m = middle(face.firstChild, node);
+    face.animate([{ transform: `translate(${m.w / 2 - m.x}px, ${m.h / 2 - m.y}px) scale(${huge(m) / m.size})` }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.5, 0, .2, 1.25)', fill: 'backwards' });
+  }
+
   // For the effects (fx.js), every time a card is drawn. `how` is 'live' or
   // 'stay' when it is the same card again. Times are in ms, by the shared clock.
   function tell(c, node, how) {
     const live = mode === 'live';
-    const phase = live ? now.phase : (c.choices || c.type === 'map') && answers[c.id] === undefined ? 'ask' : 'show';
+    const phase = live ? now.phase : c.choices && answers[c.id] === undefined ? 'ask' : 'show';
     const t = live ? Date.now() + offset - startAt : null;
     document.dispatchEvent(new CustomEvent('wrap:card', { detail: {
       node, how, mode, phase, type: c.type, id: c.id, mine: answers[c.id], hit: score(),
@@ -648,7 +647,7 @@
     online = true;
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
-    if (showing() && cards[pos].id && cards[pos].type !== 'write') render('live');
+    if (showing() && cards[pos].id && !['write', 'draw'].includes(cards[pos].type)) render('live');
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
@@ -669,7 +668,7 @@
   const go = (d) => jump(pos + d);
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); render('live'); crowd.relang(); if (line) midnight(); }
+  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); render('live'); crowd.relang(); if (line) midnight(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   // While someone types, the page is only as tall as what the keyboard leaves.
@@ -691,9 +690,10 @@
       cards = content.cards.filter((c) => c.type !== 'building'); // asked on the way in
       // Before the first tick: that may already draw one of these cards.
       writing.start({ cards, lang: () => lang });
+      drawing.start({ lang: () => lang, buildings: content.buildings });
       pair.start({
         lang: () => lang, buildings: content.buildings,
-        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.type === 'map' ? L(JAPAN.choices(c)[v]) : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
+        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
         onNews() { if (!stage.firstChild) return; chrome(); if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
       });
       line = T.build(cards, media, content.live.secs);

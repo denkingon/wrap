@@ -28,7 +28,7 @@
   const SEND_EVERY = 200; // ms
   const MAX_PER_SEND = 10; // same limits as src/room.js
   const MAX_KINDS = 5;
-  const MAX_ON_SCREEN = 40;
+  const MAX_ON_SCREEN = 60;
   const MAX_ROW = 12; // made ones kept in the row
   const FLY_MS = 2600;
   const KEY = 'hvwrap26:row';
@@ -81,14 +81,28 @@
   }
 
   // Each one also raises "wrap:stamp" on window, with the colour of the building it came from.
+  // Your own always appears: when the screen is full, someone else's oldest makes room.
+  const flying = []; // { n, mine }, oldest first
+  function land(x) {
+    const i = flying.indexOf(x);
+    if (i >= 0) flying.splice(i, 1);
+    x.n.remove();
+  }
   function fly(kind, p) {
-    if (sky.childElementCount >= MAX_ON_SCREEN || !kindOf(kind)) return;
-    const mine = p === me.p, name = mine ? me.name : crowd.nameOf(p);
+    if (!kindOf(kind)) return;
+    const mine = p === me.p;
+    if (flying.length >= MAX_ON_SCREEN) {
+      if (!mine) return;
+      land(flying.find((x) => !x.mine) || flying[0]);
+    }
+    const name = mine ? me.name : crowd.nameOf(p);
     const n = el('div', { class: 'fly' }, face(kind), name && el('span', null, name));
-    n.style.cssText = `--x:${(4 + Math.random() * 74).toFixed(1)}%;--s:${Math.round(56 + Math.random() * 30)}px;--r:${Math.round(Math.random() * 36 - 18)}deg;--dx:${Math.round(Math.random() * 60 - 30)}px`;
+    n.style.cssText = `--x:${(4 + Math.random() * 92).toFixed(1)}%;--s:${Math.round(56 + Math.random() * 30)}px;--r:${Math.round(Math.random() * 36 - 18)}deg;--dx:${Math.round(Math.random() * 40 - 20)}px`;
     sky.append(n);
+    const x = { n, mine };
+    flying.push(x);
     dispatchEvent(new CustomEvent('wrap:stamp', { detail: { node: n, color: STAMPS[crowd.buildingOf(p)]?.color || null, mine } }));
-    setTimeout(() => n.remove(), FLY_MS);
+    setTimeout(land, FLY_MS, x);
   }
 
   function flush() {

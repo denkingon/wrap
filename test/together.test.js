@@ -10,7 +10,6 @@ const { MAX_CHARS } = require('../src/writes');
 const { WebSocket } = require('ws');
 const content = require('../public/wrap/content.json');
 const T = require('../public/wrap/timeline.js');
-const JAPAN = require('../public/wrap/japan.js');
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const idOf = (i) => 'device-0000-0000-' + String(i).padStart(4, '0');
@@ -84,7 +83,7 @@ test('a pair can talk, nobody else sees it, and either can leave', async () => {
     four[0].send('pair');
     await nap(100);
     assert.deepEqual(four[0].got.pair, [null], 'not before the card has come up');
-    for (const [i, a] of [[1, 0], [2, 0], [3, 1], [4, 1]]) await vote(i, { where: a, hour: a, bld: 0 });
+    for (const [i, a] of [[1, 0], [2, 0], [3, 1], [4, 1]]) await vote(i, { borrow: a, hour: a, bld: 0 });
     four[0].send('write', 'wish', ['鍋']);
     four[1].send('write', 'wish', ['鍋', '旅行']);
     await admin('show', { action: 'at', at: Date.now() - TOTAL + 15000 });
@@ -92,7 +91,7 @@ test('a pair can talk, nobody else sees it, and either can leave', async () => {
     await nap(200);
     const [v0, v1, v2] = four.map((x) => x.got.pair[0]);
     assert.deepEqual(v0.with, [{ p: four[1].p, b: 1, name: 'い' }]);
-    assert.deepEqual(v0.q.sort(), ['hour', 'where'], 'the building itself is not a match');
+    assert.deepEqual(v0.q.sort(), ['borrow', 'hour'], 'the building itself is not a match');
     assert.deepEqual(v0.w, [['wish', '鍋']]);
     assert.equal(v2.with[0].name, 'え');
     assert.equal(v1.with[0].p, publicId(idOf(1)));
@@ -178,23 +177,6 @@ test('people talk for the last 20 seconds of the pair card, not before', async (
     a.send('say', 'はじめまして');
     await nap(50);
     assert.equal(b.got.said[0][1], 'はじめまして');
-  });
-});
-
-test('prefectures: 47, each in its own square, and a dot for everyone', async () => {
-  assert.equal(new Set(JAPAN.PREFS.map((p) => p.ja)).size, 47);
-  const squares = JAPAN.PREFS.flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`));
-  assert.equal(new Set(squares).size, squares.length);
-  assert.ok(JAPAN.PREFS.every((p) => p.x + p.w <= JAPAN.COLS && p.y + p.h <= JAPAN.ROWS));
-  const { all, size } = JAPAN.dots(JAPAN.PREFS.map((p) => (p.ja === '東京' ? 200 : 2)));
-  assert.equal(all.length, 292);
-  assert.ok(all.every((d) => d.x >= size / 2 && d.y >= size / 2 && d.x <= JAPAN.COLS && d.y <= JAPAN.ROWS));
-  await withServer(async ({ vote }) => {
-    await vote(1, { where: 46 });
-    await vote(2, { where: 49 }); // not a place
-    const t = await (await vote(3, { where: 48 })).json();
-    assert.equal(t.q.where.length, 49);
-    assert.deepEqual([t.q.where[46], t.q.where[48], t.people], [1, 1, 2]);
   });
 });
 

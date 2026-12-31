@@ -2,18 +2,15 @@
 // Self-paced Wrap: keeps each device's answers and turns them into totals.
 // Shared by the Cloudflare Worker and the local Node server.
 
-const JAPAN = require('../public/wrap/japan.js');
-
 const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 
 // What values each question accepts, read from the same file the page uses.
 function questionsOf(content) {
   const qs = {};
   for (const c of content.cards) {
-    if (!c.id || c.type === 'write') continue; // what people write is in src/writes.js
+    if (!c.id || c.type === 'write' || c.type === 'draw') continue; // kept in src/writes.js and src/draws.js
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
-    else if (c.type === 'map') qs[c.id] = { min: 0, max: JAPAN.choices(c).length - 1 };
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };
   }
   return qs;
