@@ -43,7 +43,7 @@
       "answer": 2, "chart": [75, 19, 24, 7, 6, 1, 9, 6, 21, 67, 64, 114, 94, 79, 121, 95, 80, 91, 104, 116, 153, 143, 167, 66],
       "explain": { "ja": "夜10時台が167件。\n朝5時台は、1年でたった1件。", "en": "167 messages at 10 PM. Just one, all year, at 5 AM." } },
     { "type": "quiz", "id": "bug", "theme": "yellow", "icons": ["bug"],
-      "title": { "ja": "投稿された一枚の虫の写真。\nQ.その虫を特定されるのにかかった時間は？", "en": "Someone posted a photo of a bug.\nQ. How long until it was identified?" },
+      "title": { "ja": "投稿された一枚の虫の写真。\nQ.その虫が特定されるのにかかった時間は？", "en": "Someone posted a photo of a bug.\nQ. How long until it was identified?" },
       "choices": [
         { "ja": "1分未満", "en": "Under 1 minute" }, { "ja": "10分未満", "en": "Under 10 minutes" },
         { "ja": "1時間未満", "en": "Under 1 hour" }, { "ja": "24時間未満", "en": "Under 24 hours" } ],
