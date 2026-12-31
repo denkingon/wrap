@@ -141,3 +141,22 @@ test('the unsent messages are over before their card is, with many photos too', 
     assert.ok(s.to - s.from >= last + 1500, `${n} photos`);
   }
 });
+
+test('a song for the whole Wrap is no photo: the show stays as long as it was', async () => {
+  const { Media } = require('../src/media');
+  const T = require('../public/wrap/timeline.js');
+  const cards = require('../public/wrap/content.json').cards;
+  const store = new Map();
+  const media = new Media({ get: async (k) => store.get(k), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); } });
+  const m4a = new Uint8Array(2000); m4a.set([0, 0, 0, 28, 0x66, 0x74, 0x79, 0x70]);
+  assert.ok((await media.add(m4a, { secs: 90, finale: true })).item);
+  const before = T.build(cards, media.items);
+  assert.equal((await media.add(m4a, { place: 'song' })).item.place, 'song');
+  assert.deepEqual(T.build(cards, media.items), before);
+  assert.equal((await media.add(m4a, { place: 'song' })).item.finale, undefined);
+  assert.equal(media.items.length, 2, 'a new song takes the place of the old one');
+  assert.equal((await media.add(new Uint8Array([0xff, 0xd8, 0xff, 0, 0]), { place: 'song' })).error, 'not a song');
+  const big = new Uint8Array(1024 * 1024 + 1); big.set(m4a);
+  assert.equal((await media.add(big, { place: 'song' })).error, 'not a song');
+  assert.equal((await media.add(m4a, { place: 'onsen' })).error, 'not a photo');
+});
