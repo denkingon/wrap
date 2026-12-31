@@ -9,7 +9,7 @@
   // Seconds per card, all even. Questions have [time to answer, time to see the
   // result]. A card in content.json can have its own `secs`.
   const SECS = {
-    quiz: [12, 8], number: [16, 8], poll: [12, 8], map: [16, 10], write: [20, 8],
+    quiz: [10, 6], number: [12, 6], poll: [10, 6], write: [12, 6],
     start: 4, stat: 6, people: 6, tags: 8, farewell: 8, bow: 6, pair: 26, draw: [20, 10],
   };
   const TALK = 20000; // ms: pairs can talk for the last part of their card, and never after it
