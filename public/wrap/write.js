@@ -18,6 +18,13 @@
   let lang = () => 'ja';
   const L = (k) => t(UI[k], lang());
   const qs = new Map();
+  // Ideas lie about: each has its own tilt and place, always the same one. All are one size, but for one marked "big".
+  function strew(b, text) {
+    let h = 7;
+    for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+    const r = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return (h >>> 8) / 16777216; };
+    for (const [k, v] of Object.entries({ '--t': (r() * 18 - 9).toFixed(1) + 'deg', '--mx': Math.round(r() * 26) + 'px', '--y': Math.round(r() * 20 - 10) + 'px' })) b.style.setProperty(k, v);
+  }
 
   // lead: optional words that every idea starts with. They are shown once, never sent.
   function question(id, ideas, lead) {
@@ -27,6 +34,7 @@
     // Ideas from content.json are counted in Japanese and shown in either language.
     // What people wrote comes with a translation a moment later.
     const say = (text) => { const idea = ideas.find((x) => x.ja === text); return idea ? t(idea, lang()) : said.get(text)?.[lang()] || text; };
+    const big = (text) => !!ideas.find((x) => x.ja === text)?.big;
     const first = () => (lead ? t(lead, lang()) + (lang() === 'ja' ? '' : ' ') : '');
     const bare = (text) => { for (const x of Object.values(lead || {})) if (text.startsWith(x)) return text.slice(x.length).trim(); return text; };
 
@@ -80,6 +88,8 @@
           let b = buttons.get(text);
           if (!b) {
             b = el('button', { type: 'button', class: 'new', onclick: () => toggle(text) }, el('span'), el('small'));
+            strew(b, text);
+            if (big(text)) b.classList.add('big');
             buttons.set(text, b);
             chips.append(b);
           }
@@ -90,7 +100,7 @@
       } else {
         const some = [...all].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         const top = some[0]?.[1] || 1;
-        wall.replaceChildren(lead && some.length ? el('p', { class: 'lead' }, first()) : '', ...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
+        wall.replaceChildren(lead && some.length ? el('p', { class: 'lead' }, first()) : '', ...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${big(text) ? Math.max(.5, n / top) : n / top};--i:${Math.min(i, 20)}` }, el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
       }
     }
     draw();
@@ -103,6 +113,7 @@
         draw();
         return box;
       },
+      flush() { if (open && input.value.trim()) write(); },
       focus: () => input.focus(),
       list: () => list.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([text, n]) => ({ text: first() + say(text), n, mine: mine.includes(text) })),
       hello() { unanswered = 0; if (mine.length) { unanswered++; live.emit('write', id, mine); } unanswered++; live.emit('write', id, null); },
@@ -130,6 +141,7 @@
       hello();
     },
     box: (id, open) => qs.get(id).box(open),
+    flush: (id) => qs.get(id).flush(),
     focus: (id) => qs.get(id).focus(),
     list: (id) => qs.get(id).list(),
     relang() { for (const q of qs.values()) q.draw(); },

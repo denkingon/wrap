@@ -147,11 +147,20 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 html[lang=en] .left { flex-wrap: wrap; }
 html[lang=en] .left small { flex: 0 0 100%; margin: 0 0 .1em; font-size: 22px; }
 .on:not(.still) #crowd .chip:not(.mine) { display: none; }
+/* How many have come in altogether. */
+.total { display: flex; align-items: baseline; margin: 0 0 0 auto; font: 400 30px/36px var(--head); letter-spacing: -.01em; white-space: nowrap; color: #ffe100; text-shadow: 0 0 5px #08080e, 0 2px 4px #08080e; transform-origin: right center; }
+.total b { font-weight: 400; } .total small { font-size: 18px; }
+.total[hidden], #gate.picked .total { display: none; }
+#gate .total { position: absolute; right: 22px; margin: 0; pointer-events: none; }
+:root:lang(en) #gate h2 { font-size: 24px; line-height: 36px; } :root:lang(en) #gate .total { font-size: 26px; } :root:lang(en) .total small { margin-left: .25em; font-size: 16px; }
+#crowd .mine { order: -2; } #crowd .total { order: -1; }
 .chip.mine { min-height: 36px; padding: 4px 14px 4px 11px; border-radius: 18px; font-size: 16px; font-weight: 800; }
 /* An iPhone on silent: see sound.js. */
-#louder { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: #ffe100; color: #1d1000; font-size: 14px; font-weight: 800; white-space: nowrap; }
+#louder, #touch { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: #ffe100; color: #1d1000; font-size: 14px; font-weight: 800; white-space: nowrap; }
 #louder::after { content: "マナーモードでも鳴らす"; }
 [lang=en] #louder::after { content: "Play sound on silent"; }
+#touch::after { content: "画面にさわると、曲が続きます"; }
+[lang=en] #touch::after { content: "Tap to go on with the music"; }
 
 /* ---------- ten to one, and nothing else ---------- */
 .on #ten { background: none !important; }
@@ -204,13 +213,29 @@ html[lang=en] .left small { flex: 0 0 100%; margin: 0 0 .1em; font-size: 22px; }
 .t-quiz .opt .tag { font: 800 13px/1.3 var(--body); opacity: 1; letter-spacing: 0; }
 html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 /* The one you took jumps out, the rest step back. */
-.t-quiz.p-ask .opt.no { opacity: .42; background: var(--k); box-shadow: 0 0 0 0 #fff; transform: scale(.93); animation: none; }
-.t-quiz.p-ask .opt.yes { z-index: 1; box-shadow: 0 0 0 5px #ffe100, 0 0 0 9px #1d1000; transform: scale(1.05) rotate(-1.5deg); animation: none; }
+.t-quiz.p-ask .opt.no { background: linear-gradient(rgba(8, 8, 14, .55), rgba(8, 8, 14, .55)), var(--k); color: #fff; box-shadow: 0 0 0 0 #fff; transform: scale(.95); animation: none; }
+.t-quiz.p-ask .opt.yes { z-index: 1; box-shadow: 0 0 0 5px #ffe100, 0 0 0 9px #1d1000; transform: scale(1.03) rotate(-1deg); animation: none; }
+/* Then the others pop up on what they chose, a ball each (wrap.js, peers). */
+.t-quiz .locked .opt { justify-content: flex-start; padding-top: 11px; }
+.t-quiz .locked .opt > b { display: none; }
+.t-quiz .locked .opt svg { position: absolute; left: 7px; top: 5px; width: 32px; height: 32px; }
+.t-quiz .locked .opt svg + span { padding: 0 2px 0 32px; font-size: 17px; letter-spacing: -.04em; }
+.t-quiz .locked.big .opt > span:not(.pct) { font-size: 36px; }
+.peers { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-wrap: wrap; place-content: center; gap: 3px; overflow: hidden; }
+.peers i { flex: none; width: var(--d); height: var(--d); display: grid; place-items: center; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 1px rgba(0, 0, 0, .4); color: #fff; font: 400 calc(var(--d) * .5)/1 var(--head); font-style: normal; animation: peer .42s var(--pop) both; animation-delay: var(--l); }
+.peers.tiny i { box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px rgba(0, 0, 0, .4); font-size: 0; }
+@keyframes peer { from { opacity: 0; transform: scale(0); } 55% { opacity: 1; transform: scale(1.5); } }
+/* A hint, when half the time is up. */
+.hint { align-self: flex-start; margin: -2px 0 0; padding: 7px 16px 8px; border-radius: 14px; background: #ffe100; color: #1d1000; font-size: 17px; font-weight: 900; rotate: -1.5deg; animation: sticker .5s var(--pop) both; animation-delay: calc(4000ms - var(--s)); }
 .t-quiz .talk { animation: none; }
 .on .t-quiz .talk p { animation: said .35s var(--pop) both; animation-delay: calc(250ms - var(--s)); }
 .on .t-quiz .talk p:nth-child(2) { animation-delay: calc(750ms - var(--s)); }
 .on .t-quiz .talk p:nth-child(3) { animation-delay: calc(1250ms - var(--s)); }
 .on .t-quiz .talk p:nth-child(4) { animation-delay: calc(1750ms - var(--s)); }
+/* After the answer: the reply that came at once. */
+.on .t-quiz.p-show .talk p { animation-delay: calc(var(--hit) - var(--s)); }
+.on .t-quiz.p-show .talk p + p { animation-delay: calc(var(--hit) + 700ms - var(--s)); }
+.on .t-quiz.p-show .talk { animation: fadein .3s ease-out both; animation-delay: calc(var(--hit) - var(--s)); }
 .on .tape::before { background-size: 50.9px 100%; }
 
 /* ---------- the answer: bars race, then bang ---------- */
@@ -235,6 +260,9 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .t-quiz.p-show .mini .opt { min-height: 68px; padding: 25px 6px 5px; font-size: 17px; border-radius: 16px; }
 .t-quiz.p-show .mini .pct { font-size: 17px; }
 .t-quiz.p-show .note { font-size: 15.5px; font-weight: 700; }
+/* Small words here are in the plain bold type, without a shadow: the heavy one clogs up. */
+.on .t-quiz.p-show .opts:not(.big) .opt > span:not(.pct) { font-family: var(--body); font-weight: 900; letter-spacing: 0; text-shadow: none; }
+.on .t-quiz.p-show .opt.no .fill { opacity: .55; }
 .chart { height: 88px; }
 .chart i { background: rgba(255, 255, 255, .5); }
 .chart i.hi { background: #ffe100; }
@@ -257,8 +285,11 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .line-in button { background: #ffe100; color: #1d1000; font: 400 18px/1 var(--head); box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
 .line-in button:active { transform: translateY(4px); box-shadow: none; }
 .writes button { min-height: 46px; border-radius: 15px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, .85); font-size: 17px; transition: transform .25s var(--pop); }
-.writes button:nth-child(odd) { transform: rotate(-1.6deg); } .writes button:nth-child(3n) { transform: rotate(1.8deg); }
-.writes button[aria-pressed=true] { background: #ffe100; color: #1d1000; box-shadow: 0 0 0 3px #1d1000, 0 0 0 5.5px #fff; transform: scale(1.07) rotate(-2deg); }
+/* Ideas lie about, all of one size (write.js, strew). */
+.on .writes:not(.wall) { gap: 13px 2px; justify-content: space-evenly; padding: 14px 6px 16px; margin: 0 -14px; }
+.writes button { margin: 0 calc(26px - var(--mx, 13px)) 0 var(--mx, 13px); margin: 0 calc((26px - var(--mx, 13px)) * .5) 0 calc(var(--mx, 13px) * .5); translate: 0 var(--y, 0); rotate: var(--t, 0deg); }
+.on .writes button.big { order: -1; flex: 0 0 auto; min-height: 74px; padding: 10px 20px; border-radius: 22px; font: 400 clamp(22px, 7.2vw, 32px)/1.2 var(--head); white-space: nowrap; rotate: -2.5deg; translate: none; margin: 2px 0; }
+.writes button[aria-pressed=true] { background: #ffe100; color: #1d1000; box-shadow: 0 0 0 3px #1d1000, 0 0 0 5.5px #fff; transform: scale(1.07); }
 .wall { gap: 11px; }
 .wall span { --k2: #fff; padding: 7px 14px 8px; border-radius: 13px; background: var(--k2); color: #1d1000; font: 900 calc(18px + 18px * var(--k))/1.25 var(--body); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
 .wall span:nth-child(4n+2) { --k2: #ffd1e3; } .wall span:nth-child(4n+3) { --k2: #c9f7a5; } .wall span:nth-child(4n) { --k2: #bfe6ff; }
@@ -280,6 +311,10 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .on .t-number.p-show .bigpick .num { animation: won2 .6s var(--pop) both; animation-delay: calc(900ms - var(--s)); }
 .on .t-number.p-show h2, .on .t-number.p-show .note { animation: punch .45s var(--pop) both; animation-delay: calc(1100ms - var(--s)); }
 .on .t-number.p-show .note { animation-delay: calc(1500ms - var(--s)); }
+/* The winner, a moment after the time to pick is up. */
+.victor { margin: 0; font: 400 26px/1.35 var(--head); }
+.victor.yet { visibility: hidden; }
+.on .t-number.p-show .victor { color: #ffe100; animation: punch .45s var(--pop) both; animation-delay: var(--ago, 0ms); }
 
 /* In a trial, the button to stop takes no room from the card. */
 [data-mode=live] .card > .go.ghost.small { position: absolute; bottom: 3px; left: 50%; width: max-content; min-height: 24px; padding: 3px 12px; font-size: 11px; opacity: .75; transform: translateX(-50%); }
@@ -299,6 +334,13 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .t-farewell .lines h2 { font-size: clamp(27px, 8.3vw, 38px); line-height: 1.32; color: #fff4dc; }
 .on .t-farewell .lines h2 { text-shadow: 0 0 26px rgba(255, 196, 110, .5); }
 .on .t-farewell .lines h2 span { animation: ink .9s ease-out both; animation-delay: calc(350ms + var(--l) * 850ms + var(--k) * 45ms - var(--s)); }
+
+/* The photo beside the mark of the last line (/admin). */
+.left-behind { display: flex; align-items: center; gap: 14px; margin: 0; }
+.left-behind svg { flex: none; width: 92px; height: 92px; overflow: visible; }
+.left-behind img { flex: none; width: min(100% - 106px, 32dvh, 250px); aspect-ratio: 1; object-fit: cover; border: 7px solid #fff; border-radius: 6px; box-shadow: 0 12px 34px rgba(0, 0, 0, .55); rotate: 3deg; }
+.on .left-behind { animation: photo .55s var(--slam) both; animation-delay: calc(3700ms - var(--s)); }
+.on .t-farewell:has(.left-behind) .body { gap: 14px; } .on .t-farewell:has(.left-behind) .lines { gap: 12px; }
 
 /* ---------- one bows, then the whole room ---------- */
 .crowdof { position: absolute; inset: 0; overflow: hidden; -webkit-mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); }
@@ -336,13 +378,40 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .score { font-weight: 400; font-size: 92px; color: #ffe100; }
 .score small { color: #fff; }
 .row { padding: 12px 14px; border-radius: 13px; background: rgba(255, 255, 255, .14); font-weight: 800; }
+/* Your own card (fx.js), for people to photograph. --n is how long the name is. */
+.on .t-results .res .mycard { gap: 14px; padding: 0; background: none; box-shadow: none; }
+.ticket { position: relative; isolation: isolate; height: clamp(206px, 100vh - 420px, 270px); height: clamp(206px, 100dvh - 420px, 270px); padding: 15px 16px; border: 5px solid #fff; border-radius: 26px; overflow: hidden; background: var(--c) repeating-conic-gradient(from 4deg at 70% 44%, rgba(255, 255, 255, .16) 0 10deg, transparent 0 20deg); color: #fff; box-shadow: 0 9px 0 rgba(0, 0, 0, .45); animation: sticker .5s var(--slam) both; animation-delay: calc(150ms - var(--s)); }
+.ticket::after { content: ""; position: absolute; inset: auto 0 0; height: 12px; border-top: 4px solid #fff; background: linear-gradient(90deg, #ff3b2f 25%, #00b85c 0 50%, #7b4dff 0 75%, #ffb800 0); }
+.ticket .letter { position: absolute; z-index: -1; left: -10px; bottom: -34px; font: 400 230px/1 var(--head); color: rgba(255, 255, 255, .16); }
+.ticket.bare .letter { left: auto; right: 16px; top: 16px; bottom: auto; font-size: 128px; color: #fff; text-shadow: 0 .05em 0 rgba(0, 0, 0, .28); } /* nothing drawn */
+.ticket .brand { display: block; font: 400 min(14px, 3.6vw)/1 var(--head); }
+.ticket strong { display: block; margin-top: 11px; font-size: min(50px, calc((100vw - 76px) * .44 / var(--n))); font-weight: 900; line-height: 1.15; white-space: nowrap; text-shadow: 0 3px 0 rgba(0, 0, 0, .28); }
+.ticket .drawn { position: absolute; right: 8px; top: 8px; height: 74%; aspect-ratio: 1; animation: hopping 1.9s ease-in-out infinite; transform-origin: 50% 90%; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .28)); }
+.ticket .drawn svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ticket .won::before { content: "👑"; position: absolute; z-index: 1; left: 50%; top: -4px; font-size: 40px; line-height: 1; transform: translateX(-50%) rotate(-6deg); }
+.ticket .wants { position: absolute; left: 14px; right: 14px; bottom: 24px; display: flex; flex-wrap: wrap; gap: 7px 6px; align-items: center; }
+.ticket .wants p { flex: 0 0 100%; font: 400 17px/1.1 var(--head); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+.ticket .wants span { padding: 6px 12px 7px; border-radius: 12px; background: #fff; color: #1d1000; font-size: 21px; font-weight: 900; line-height: 1.15; box-shadow: 0 4px 0 rgba(0, 0, 0, .28); transform: rotate(-2deg); }
+.ticket .wants span:nth-of-type(2) { background: #ffe100; transform: rotate(1.5deg); }
+.ticket .wants span:only-of-type { font-size: 27px; }
+@media (max-height: 640px) { .ticket .wants span:only-of-type { font-size: 23px; } .ticket .wants span:nth-of-type(n + 2) { display: none; } }
+@keyframes hopping { 0%, 52%, 100% { transform: rotate(-5deg); } 14% { transform: translateY(-9px) rotate(1deg); } 27% { transform: rotate(-3deg) scale(1.03, .96); } 40% { transform: translateY(-5px) rotate(-7deg); } }
+.still .ticket, .still .ticket .drawn { animation: none; }
+/* Everyone's results, each in the colour its card had. */
+.on .t-results .res .r0 { padding: 8px 2px 0; background: none; box-shadow: none; }
+.on .t-results .res .r1 { background: #008f4c; box-shadow: none; } .on .t-results .res .r2 { background: #5a17e8; box-shadow: none; }
+.on .t-results .res .r3 { background: #0a2a75; box-shadow: none; } .on .t-results .res .r4 { background: #f0146c; box-shadow: none; } .on .t-results .res .r5 { background: #0b52ff; box-shadow: none; }
+.on .res .row { background: rgba(0, 0, 0, .3); }
+.on .res .row .fill { background: rgba(255, 255, 255, .26); }
+.on .res section > .stack > .row:first-child:not(:only-child) { color: #1d1000; }
+.on .res section > .stack > .row:first-child:not(:only-child) .fill { background: #ffe100; }
 
 /* ---------- midnight ---------- */
 .on #newyear { background: none; }
 .on #newyear .stripes, .on:not(.still) #newyear .confetti { display: none; }
 #newyear .greet { text-align: center; padding-bottom: 10vh; }
 #newyear strong { font-weight: 400; font-size: min(26.6vw, 128px); letter-spacing: -.03em; color: #fff; text-shadow: .03em .03em 0 #ff3b2f, .06em .06em 0 #ffb800, .09em .09em 0 #00b85c, .12em .12em 0 #7b4dff; animation: smash .8s var(--slam) both; }
-#newyear h2 { font-size: clamp(36px, 12.4vw, 60px); animation: punch .6s var(--pop) .5s both; text-shadow: 0 4px 18px rgba(0, 0, 0, .55); }
+#newyear h2 { font-size: clamp(36px, 12.4vw, 60px); animation: punch .6s var(--pop) .5s both; text-shadow: .06em 0 #0d0a12, -.06em 0 #0d0a12, 0 .06em #0d0a12, 0 -.06em #0d0a12, .043em .043em #0d0a12, -.043em .043em #0d0a12, .043em -.043em #0d0a12, -.043em -.043em #0d0a12, 0 4px 18px rgba(0, 0, 0, .55); }
 #until { background: #ffe100; border-radius: 14px; }
 #until b { font-weight: 400; }
 
@@ -359,7 +428,11 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 #sky .fly { will-change: transform; }
 .on:not(.still) #air .fly { translate: none; left: 0; bottom: 0; }
 #sky .fly span { font-weight: 800; background: rgba(0, 0, 0, .72); }
-.on.asking #sky { z-index: 0; opacity: 1; } /* behind the question and its choices */
+/* Everyone's stamps pass behind the words, which stay readable however many fly.
+   Your own newest one goes over them, except while you choose. */
+.on #sky { z-index: auto; opacity: 1; }
+.on #sky .fly { z-index: 0; }
+.on:not(.asking) #sky .fly.own { z-index: 4; }
 
 /* ---------- words that fill the screen for a moment ---------- */
 .cut { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; rotate: -7deg; animation: cutout .22s ease-in .88s both; }
@@ -386,7 +459,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 @keyframes said { from { opacity: 0; transform: translateY(12px) scale(.7); transform-origin: left bottom; } }
 @keyframes tape { to { background-position-x: 50.9px; } }
 @keyframes rush { 0% { transform: scaleY(0); } 45% { transform: scaleY(.55); } 60% { transform: scaleY(.5); } 100% { transform: scaleY(1); } }
-@keyframes lost { to { opacity: .68; transform: scale(.95); } }
+@keyframes lost { to { box-shadow: 0 0 0 2px rgba(255, 255, 255, .45); transform: scale(.97); } }
 @keyframes won { 0% { transform: scale(1); } 30% { transform: scale(1.16) rotate(-3deg); } 100% { transform: scale(1.04); box-shadow: 0 0 0 5px #ffe100, 0 0 0 10px #1d1000, 0 0 44px 12px rgba(255, 225, 0, .6); } }
 @keyframes won2 { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-5deg); } 100% { transform: scale(1); } }
 @keyframes slap { from { opacity: 0; transform: scale(2.6); } 50% { opacity: 1; transform: scale(.92); } 100% { transform: scale(1); } }
@@ -402,6 +475,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 
 /* ---------- short phones (LINE's own browser included) ---------- */
 @media (max-height: 720px) {
+  .hint { font-size: 15px; padding: 4px 13px 5px; }
+  .left-behind svg { width: 84px; height: 84px; }
   .icons svg { width: 74px; }
   .t-quiz .opt svg { width: 58px; height: 58px; }
   .t-quiz .big .opt > span:not(.pct) { font-size: 52px; }
@@ -424,13 +499,16 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .on .p-show .verdict { font-size: 30px; } .reveal { gap: 10px; } .chart { height: 60px; } .t-quiz.p-show .note { font-size: 14px; line-height: 1.45; }
   .cell { font-size: 18px; border-radius: 12px; } .grid { gap: 6px; }
   .bigpick .num { height: 130px; font-size: 84px; border-radius: 32px; }
-  #gate { --base: 108px; --grow: 50px; } #gate h2 { font-size: 26px; } #gate .opt { font-size: 12px; } #gate .opt::before { font-size: 52px; } #gate .opt:last-child { height: 42px; font-size: 14px; }
+  #gate { --base: 108px; --grow: 50px; } #gate h2 { font-size: 26px; } .total { font-size: 26px; } .total small { font-size: 16px; } #gate .opt { font-size: 12px; } #gate .opt::before { font-size: 52px; } #gate .opt:last-child { height: 42px; font-size: 14px; }
   #gate.picked { --base: 70px; --grow: 12px; } #gate.picked .opt:not(:last-child)::before { font-size: 36px; } #gate.picked .opt:last-child { height: 36px; } #gate.picked .nick { padding-top: 10px; } #gate .nick input { height: 48px; } #gate.picked > .go { min-height: 54px; margin-top: 10px; font-size: 22px; }
   [data-mode=wait] h1, .t-cover h1:only-child, #stage:empty::before { font-size: 34px; } #stage:empty::before { top: calc(62px + env(safe-area-inset-top)); }
   [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; }
   .t-farewell .lines { gap: 13px; } .t-farewell .lines h2 { font-size: 24px; }
 }
+@media (max-width: 380px) { :root:lang(en) #gate h2 { font-size: 22px; } :root:lang(en) #gate .total { font-size: 22px; } :root:lang(en) #gate .total small { font-size: 14px; } }
 @media (max-width: 350px) {
+  .t-quiz .locked .opt svg { width: 26px; height: 26px; } .t-quiz .locked .opt svg + span { padding-left: 24px; font-size: 13.5px; }
+  :root:lang(en) #gate h2 { font-size: 20px; } :root:lang(en) #gate .total { font-size: 21px; } :root:lang(en) #gate .total small { font-size: 13px; }
   #onair { font-size: 13px; } #onair > b { padding: 0 6px; font-size: 12px; } #onair .n { padding: 0 7px 0 6px; } #lang { padding: 0 9px; } #sound { width: 34px; } .tools { gap: 6px; }
   #stamps button { min-width: 40px; } #stamps .stamp { --s: 36px; } #stamps .word { --s: 32px; }
 }
@@ -440,6 +518,10 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .on .map-places button { border-radius: 20px; background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .5); transition: transform .12s; }
 .on .map-places button:active { transform: scale(.94); }
 .on .p-ask .map-places button { animation: deal .5s var(--pop) both; animation-delay: calc(300ms - var(--s)); }
+.map-home { position: absolute; left: 0; top: 0; min-height: 46px; padding: 8px 18px; border-radius: 16px; background: #ffe100; color: #1d1000; font: 400 17px/1.2 var(--head); box-shadow: 0 5px 0 rgba(255, 255, 255, .28); }
+.map-home:active { transform: translateY(4px); box-shadow: none; }
+.map-home[hidden], .map-places[hidden] { display: none; }
+.map text.japan { font: 400 2.5px/1 var(--head); fill: #fff; }
 .on .map-places button[aria-pressed=true] { background: #fff; color: #0d0a12; box-shadow: 0 0 0 4px #ffe100; }
 .map .halo { opacity: .42; }
 
@@ -487,3 +569,17 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on.asking[data-card=map] #sky { opacity: .35; }
 .kept { word-break: keep-all; overflow-wrap: anywhere; }
 #app:not([data-mode]) #back { visibility: hidden; } /* nothing is loaded yet */
+
+/* ---------- words, and what flies behind them ---------- */
+/* Stamps and light sticks pass behind the words (see "stamps"). Those with
+   nothing solid under them carry an edge in a dark shade of their card. */
+.on .card { --e: #0d0a12; }
+.on .red { --e: #7a0a04; } .on .purple { --e: #26086e; } .on .blue { --e: #06277f; } .on .navy { --e: #050f2c; } .on .night { --e: #05071a; }
+.on .green { --e: #00401f; } .on .pink { --e: #7a0038; } .on .yellow { --e: #ffe9a6; }
+.on .card:not(.t-bow) :is(.body > h2, .body > p:not(.says, .hint), .body.reveal > div:not(.reporter, .talk) > p, .lines > h2, .crown strong, .crown p, .when, .lead, .axis, .herdbox > .num, .t-cover .left, .t-cover .stack p) {
+  text-shadow: .07em 0 var(--e), -.07em 0 var(--e), 0 .07em var(--e), 0 -.07em var(--e), .05em .05em var(--e), -.05em .05em var(--e), .05em -.05em var(--e), -.05em -.05em var(--e), 0 0 .3em var(--e);
+}
+.on .writes button:not([aria-pressed=true]), .on .p-show.t-quiz .opt { background: var(--e); }
+.on .yellow.t-quiz.p-show .opt { background: #5c2a00; }
+.on .map-places button:not([aria-pressed=true]) { background: #26232d; }
+.on[data-card=map] #sky { opacity: .45; } /* the map is made of dots */

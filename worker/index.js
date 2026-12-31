@@ -103,7 +103,7 @@ export class ShowRoom extends DurableObject {
     this.room = new Room(() => ctx.getWebSockets());
     this.made = new Made({ room: this.room, store: ctx.storage });
     addStamps(this.room, undefined, this.made);
-    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v), store: ctx.storage });
+    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v), store: ctx.storage, moved: () => this.clock.changed() });
     this.media = new Media(ctx.storage);
     this.words = new Words({
       store: ctx.storage, cards: wrapContent.cards,

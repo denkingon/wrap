@@ -23,25 +23,24 @@
     you: { ja: 'あなた', en: 'You' },
     correct: { ja: '正解', en: 'Answer' },
     offline: { ja: 'いま集計につながりません。答えはスマホに残っていて、つながったら送られます。', en: 'Can’t reach the tally right now. Your answers are saved and will be sent later.' },
-    numAlone: { ja: 'いまのところ、\nだれともかぶっていない。', en: 'Nobody else has it.\nSo far.' },
+    numAlone: { ja: 'だれともかぶっていない。', en: 'Nobody else has it.' },
     numDup: { ja: 'ほかに{n}人、\n同じ数字を選んでいる。', en: '{n} more picked\nthe same number.' },
-    numWinYou: { ja: 'しかも、いま勝っています。', en: 'And you are winning right now.' },
-    numWin: { ja: 'いま勝っている数字は「{w}」。', en: '{w} is winning right now.' },
-    numNone: { ja: 'いまは、勝っている数字がありません。', en: 'No number is winning right now.' },
-    numLater: { ja: 'あとから答える人で、まだ変わります。', en: 'It can still change as more people play.' },
+    numWinYou: { ja: '優勝です。', en: 'You won.' },
+    numWin: { ja: '優勝は「{w}」。', en: 'The winner is {w}.' },
+    numNone: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
     share: { ja: 'LINEで結果を送る', en: 'Share on LINE' },
     results: { ja: 'みんなの結果', en: 'Everyone’s results' },
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
-    score: { ja: 'あなたの正解', en: 'Your score' },
     of: { ja: '問中', en: 'of' },
     people: { ja: '{n}人', en: '{n}' },
-    game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
+    game: { ja: '数字の勝負：優勝は', en: 'Number game: the winner' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
-    shareText: { ja: '2026イータまとめ\nクイズは{total}問中{score}問正解でした。\n', en: '2026イータまとめ\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     remain: { ja: 'のこり', en: 'Time' },
     togo: { ja: 'あと', en: 'Starts in' },
     units: { ja: ['時間', '分', '秒'], en: ['h', 'm', 's'] },
+    home: { ja: '日本にもどる', en: 'Back to Japan' },
+    japan: { ja: '日本 {n}人', en: 'Japan {n}' },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
@@ -50,7 +49,7 @@
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
     done: { ja: 'できた', en: 'Done' },
-    sound: { ja: '音を出す', en: 'Turn on sound' },
+    play: { ja: '動画を再生', en: 'Play the video' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
 
@@ -119,7 +118,7 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && !['write', 'draw', 'champ'].includes(c.type) && answers[c.id] === undefined && !seen.has(c.id));
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && !['write', 'draw', 'champ'].includes(c.type) && !(c.type === 'number' && winner() !== undefined) && answers[c.id] === undefined && !seen.has(c.id));
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
@@ -131,15 +130,18 @@
   const showing = () => mode === 'live' && now.phase === 'show';
 
   // A newer version is out (live.v in content.json): load it, not all phones at
-  // once and not while someone types or answers.
+  // once and not while someone types or answers. A phone that loads again stays
+  // silent until it is touched. So while music plays on the waiting screen, wait
+  // until its owner has been away and comes back, or until ten minutes before.
   let renewing = null;
+  const listening = () => mode === 'wait' && startAt - Date.now() - offset > 600000 && window.WRAP_SOUND?.playing;
+  const reload = () => { store.set('renewed', Date.now()); location.reload(); };
   function renew() {
     if (renewing) return;
     renewing = setTimeout(() => {
       renewing = null;
-      if (asking() || document.hidden || document.activeElement?.matches('input, textarea') || Date.now() - (store.get('renewed') || 0) < 60000) return renew();
-      store.set('renewed', Date.now());
-      location.reload();
+      if (listening() || asking() || document.hidden || document.activeElement?.matches('input, textarea') || Date.now() - (store.get('renewed') || 0) < 60000) return renew();
+      reload();
     }, 1000 + Math.random() * 7000);
   }
 
@@ -161,7 +163,7 @@
     solo = !!info.solo;
     if (JSON.stringify(info.media) !== JSON.stringify(media)) {
       media = info.media || [];
-      photos = media.filter((x) => !x.finale);
+      photos = media.filter((x) => !x.finale && !x.place);
       finale = media.find((x) => x.finale) || null;
       preload();
       line = null;
@@ -206,7 +208,7 @@
     }
     loading = false;
   }
-  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'champ'].includes(c.type) && mode !== 'live');
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'slam', 'champ'].includes(c.type) && mode !== 'live');
 
   let awake = null;
   async function keepAwake(on) {
@@ -225,6 +227,7 @@
       mode = 'live';
       const moved = pos !== now.i || shot !== (now.m || 0) || wasMode !== 'live';
       if (moved || was.phase !== now.phase) {
+        if (wasMode === 'live' && moved && cards[pos].type === 'write') writing.flush(cards[pos].id); // time ran out while typing
         pos = now.i;
         shot = now.m || 0;
         const c = cards[pos];
@@ -299,17 +302,15 @@
 
   // Totals for one question. Without a connection, there is nothing to show.
   const tally = (cid) => (online && totals ? totals.q[cid] : null);
-  function winner() {
-    const a = tally('num');
-    if (a && totals.won !== undefined) return totals.won || null; // settled for the show
-    const i = a ? a.indexOf(1) : -1;
-    return i < 0 ? null : i + 1;
-  }
+  // The number game is settled once, a moment after the time to pick is up: the
+  // winning number, 0 if nobody won, undefined until then.
+  const winner = () => champ.won?.n ?? totals?.won;
 
   // ---------- pieces ----------
   const rise = (n, i) => { n.classList.add('rise'); n.style.setProperty('--i', i); return n; };
   const h2 = (x) => el('h2', null, L(x));
   const kicker = (x) => x && el('p', { class: 'kicker' }, L(x));
+  const slam = (x) => el('h1', { class: 'slam' }, L(x).split('\n').map((line, i) => el('span', { style: `--i:${i}` }, line)));
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
@@ -334,6 +335,8 @@
     countUp(n, c.value);
     return el('div', { class: 'num' }, n, el('small', null, L(c.unit)));
   }
+  // Messages as LINE shows them; one can be a picture.
+  const talk = (all, long = all.some((w) => w.photo)) => el('div', { class: 'talk' + (long ? ' long' : '') }, all.map((w, i) => rise(el('p', { class: w.photo ? 'pic' : null }, el('i', { 'aria-hidden': 'true' }), el('span', null, w.photo ? icon(w.photo) : L(w)), el('time', null, w.at)), i * 5)));
   const offlineNote = () => !online && el('p', { class: 'err' }, u('offline'));
 
   function answer(cid, v, node) {
@@ -377,7 +380,33 @@
       counts && el('span', { class: 'pct', style: 'flex:none' }, pct(counts[i], total) + '%'));
       return b;
     }));
+    if (open && !free) { list.classList.add('locked'); [...list.children].forEach((b) => b.append(el('div', { class: 'peers', 'aria-hidden': 'true' }))); queueMicrotask(() => peers(true)); }
     return { list, open, mine, counts, total };
+  }
+  // Once you have chosen, the others pop up on what they chose: one small ball
+  // each, in the colour of their building. Before that they would give it away.
+  function peers(first) {
+    const c = cards[pos], node = stage.lastElementChild;
+    if (!asking() || answers[c.id] === undefined) return;
+    if (c.type === 'map') return map.set({ by: online && totals?.by?.[c.id] });
+    const by = online && totals?.by?.[c.id], boxes = [...node.querySelectorAll('.peers')];
+    if (!by || !boxes.length) return;
+    const all = boxes.map((_, i) => by[i].flatMap((n, b) => Array.from({ length: Math.max(0, n - (i === answers[c.id] && b === answers.bld ? 1 : 0)) }, () => b)));
+    const w = boxes[0].clientWidth, h = Math.min(...boxes.map((x) => x.clientHeight)), most = Math.max(1, ...all.map((x) => x.length));
+    let d = 22;
+    while (d > 6 && Math.floor((w + 3) / (d + 3)) * Math.floor((h + 3) / (d + 3)) < most) d--;
+    const fresh = [];
+    boxes.forEach((x, i) => {
+      x.style.setProperty('--d', d + 'px');
+      x.classList.toggle('tiny', d < 13);
+      const had = [0, 0, 0, 0, 0];
+      for (const n of [...x.children]) { const b = Number(n.dataset.b); if (++had[b] > all[i].filter((y) => y === b).length) { n.remove(); had[b]--; } }
+      content.buildings.forEach((b, k) => { for (let j = had[k]; j < all[i].filter((y) => y === k).length; j++) { const n = el('i', { 'data-b': k, style: `--c:${b.color}` }, 'PBRTH'[k]); fresh.push([x, n]); } });
+    });
+    if (!fresh.length) return;
+    fresh.sort(() => Math.random() - .5);
+    fresh.forEach(([x, n], i) => { n.style.setProperty('--l', Math.round(first ? 120 + (i / fresh.length) * Math.min(1600, fresh.length * 90) : i * 60) + 'ms'); x.append(n); });
+    document.dispatchEvent(new CustomEvent('wrap:peers', { detail: { n: fresh.length } }));
   }
 
   // Where someone tapped, sent once the finger rests.
@@ -474,9 +503,9 @@
       if (r.open) {
         body.append(...[
           kicker(c.kicker),
-          c.talk && el('div', { class: 'talk' }, c.talk.map((w, i) => rise(el('p', null, el('i', { 'aria-hidden': 'true' }), el('span', null, L(w)), el('time', null, w.at)), i * 5))),
+          c.talk && talk(c.talk),
           c.icons?.length === 1 && el('div', { class: 'icons' }, rise(icon(c.icons[0]), 0)),
-          h2(c.title), r.list, status(c)].filter(Boolean));
+          h2(c.title), c.hint && el('p', { class: 'hint' }, L(c.hint)), r.list, status(c)].filter(Boolean));
         return [body];
       }
       const hit = r.mine === c.answer;
@@ -484,7 +513,7 @@
         el('div', null, el('p', { class: 'verdict' }, u(r.mine === undefined ? 'late' : hit ? 'right' : 'wrong')),
           r.counts && el('p', { class: 'count' }, u('rate', { p: pct(r.counts[c.answer], r.total) }) + (lang === 'ja' ? '・' : ' · ') + u('answered', { n: r.total }))),
         r.list,
-        note(c.explain), offlineNote(), shouting.box(c.id)].filter(Boolean);
+        c.reply && talk([c.talk.at(-1), c.reply], true), note(c.explain), offlineNote(), shouting.box(c.id)].filter(Boolean);
       body.classList.add('reveal');
       body.append(...parts);
       return [body, nextBtn()];
@@ -499,8 +528,9 @@
       const own = c.places.findIndex((x) => x.write);
       const says = own >= 0 && mine === M.PLACE + own;
       map.set({
-        open, mine, b: answers.bld, by: !open && online && totals?.by?.[c.id],
-        places: c.places.map((p) => ({ name: L(p), at: p.at })), colors: content.buildings.map((b) => b.color), label: L(c.title),
+        open, mine, b: answers.bld, by: (!open || mine !== undefined) && online && totals?.by?.[c.id],
+        since: live ? Date.now() + offset - startAt - now.from : 0, locked: live && !open, home: u('home'), japan: (n) => u('japan', { n }),
+        places: c.places.map((p) => ({ name: L(p), at: p.at, world: p.world })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
       return [el('div', { class: 'body' }, open && kicker(c.kicker), h2(c.title), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
@@ -538,12 +568,13 @@
     },
     number(c) {
       const mine = answers[c.id];
-      if (mode === 'live' && now.phase === 'title') return [el('h1', { class: 'slam' }, L(c.slam || c.title).split('\n').map((x, i) => el('span', { style: `--i:${i}` }, x)))];
+      if (mode === 'live' && now.phase === 'title') return [slam(c.slam || c.title)];
       if (asking() && mine !== undefined) {
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title),
           el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
       }
-      if (mine === undefined && !showing()) {
+      const w = winner(), over = w !== undefined;
+      if (mine === undefined && !showing() && !(over && mode !== 'live')) {
         const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', style: `--i:${i}`, onclick: (ev) => {
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
           answer(c.id, i + 1, ev.currentTarget);
@@ -551,15 +582,18 @@
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
       }
       const a = tally(c.id);
-      const w = winner();
-      if (mine === undefined) return [el('div', { class: 'body' }, kicker(c.kicker), el('p', { class: 'verdict' }, u('late')), a && h2(w ? u('numWin', { w }) : u('numNone')), offlineNote())];
+      const iWon = w && mine && (champ.won ? champ.won.p === crowd.me.p : mine === w);
+      // Its place is kept until the winner is known, so that nothing moves then.
+      const who = el(mine && mode === 'live' ? 'p' : 'h2', { class: 'victor' + (over ? '' : ' yet') }, !over ? '　' : iWon ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone'));
+      if (over) who.style.setProperty('--ago', `${Math.min(0, champ.since - Date.now())}ms`);
+      if (mine === undefined) return [el('div', { class: 'body' }, kicker(c.kicker), el('p', { class: 'verdict' }, u('late')), who, offlineNote()), nextBtn()];
       const others = a ? Math.max(0, a[mine - 1] - 1) : 0;
       return [el('div', { class: 'body' }, kicker(c.kicker),
         el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)),
-        a && h2(others ? u('numDup', { n: others }) : u('numAlone')),
-        a && el('p', { class: 'note', style: 'font-weight:700;font-size:17px;opacity:1' }, w === mine ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone')),
-        a && mode !== 'live' && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
+        a && !(over && mode !== 'live') && h2(others ? u('numDup', { n: others }) : u('numAlone')),
+        who, offlineNote()), nextBtn()];
     },
+    slam(c) { return [slam(c.title)]; },
     champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
       const x = photos[Math.min(shot, photos.length - 1)];
@@ -576,14 +610,15 @@
     },
     finale() {
       const from = mode === 'live' ? startAt + now.from - offset : Date.now();
-      const loud = btn(u('sound'), () => {}, 'solid small loud'); // any touch turns the sound on
+      const loud = btn(u('play'), () => {}, 'solid small loud'); // any touch starts it (finale.js)
       loud.hidden = true;
       if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id, finale.silent);
       setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
       return [closing.video, loud, nextBtn()];
     },
     farewell(c) {
-      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && icon(x.icon)), i)))), nextBtn()];
+      const pic = c.photo && media.find((x) => x.place === c.photo); // from /admin
+      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
     },
     unsent(c) {
       const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
@@ -595,12 +630,11 @@
     },
     results() {
       const qs = quizzes();
-      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/?2027'; // the address whose link card LINE has right
+      const wish = writing.list('wish').filter((x) => x.mine).sort((a, b) => a.n - b.n)[0]; // yours; the one fewest others said
+      const shareText = '2026イータまとめ\n' + (wish ? wish.text + '\n' : '') + location.origin + '/?2027'; // the address whose link card LINE has right
       const body = el('div', { class: 'body res' });
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
-        el('h3', null, u('score')),
-        el('div', { class: 'score' }, score(), el('small', null, ' / ' + qs.length)),
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
@@ -612,7 +646,7 @@
       }
 
       const w = winner();
-      body.append(el('section', null, el('h3', null, u('game')), el('div', { class: 'score' }, w ?? '－'),
+      if (w !== undefined) body.append(el('section', null, el('h3', null, u('game')), w ? el('div', { class: 'score' }, w) : h2(u('numNone')),
         answers.num && el('p', { class: 'note' }, `${u('you')}: ${answers.num}`)));
 
       body.append(section(UI.quizRate, qs.map((c) => {
@@ -658,10 +692,11 @@
     olds.forEach((x) => { x.inert = true; });
     chrome();
   }
-  // When a quiz's answer is the emoji of the next card, it grows over the last
-  // seconds of the result until it is that card, and there it lands in its place.
+  // When a quiz's answer is the emoji of the next card, it is lifted in three
+  // heaves over the last seconds of the result (yoisho.js) until it is that card,
+  // and there it lands in its place.
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const GROW = 4000; // ms
+  const GROW = 6000; // ms, same as in yoisho.js
   const grows = (c) => c?.type === 'quiz' && cards[cards.indexOf(c) + 1]?.emoji === c.choices[c.answer].ja;
   const middle = (n, node) => { const a = n.getBoundingClientRect(), b = node.getBoundingClientRect(); return { x: a.x - b.x + a.width / 2, y: a.y - b.y + a.height / 2, w: b.width, h: b.height, size: parseFloat(getComputedStyle(n).fontSize) }; };
   const huge = (m) => Math.min(m.w * .95, m.h * .6); // px, how large it gets
@@ -670,12 +705,22 @@
     if (!from || still.matches) return;
     const next = cards[cards.indexOf(c) + 1], m = middle(from, node), size = huge(m);
     const face = el('b', { style: `font-size:${size}px` }, next.emoji), disc = el('i', { class: next.theme });
-    node.append(el('div', { class: 'swell', 'aria-hidden': 'true' }, disc, face));
+    node.append(el('div', { class: 'swell', 'aria-hidden': 'true' }, disc, el('span', { class: 'lift' }, face)));
     const time = { duration: GROW, delay: startAt + now.to - GROW - Date.now() - offset, fill: 'both' };
-    const at = `translate(${m.x - m.w / 2}px, ${m.y - m.h / 2}px)`;
-    face.animate([{ transform: `${at} scale(${m.size / size})`, opacity: 0, easing: 'step-start' }, { transform: `${at} scale(${m.size / size})`, opacity: 1, offset: .001, easing: 'cubic-bezier(.55, .1, .85, .6)' }, { transform: 'none', opacity: 1 }], time);
+    // Down on "yoi", up on "sho": half a second into each heave.
+    const tile = m.size / size, dx = m.x - m.w / 2, dy = m.y - m.h / 2, up = [[0, tile], [.36, .36], [.72, .62], [1, 1]];
+    const at = ([far, big], wide = 1, tall = wide) => `translate(${dx * (1 - far)}px, ${dy * (1 - far)}px) scale(${big * wide}, ${big * tall})`;
+    const steps = [{ transform: at(up[0]), opacity: 0, easing: 'step-start' }, { transform: at(up[0]), opacity: 1, offset: .001, easing: 'ease-in-out' }];
+    for (let i = 0; i < 3; i++) {
+      const on = (ms) => (i * 2000 + ms) / GROW, last = i === 2;
+      if (i) steps.push({ transform: at(up[i], .98), offset: on(0), easing: 'ease-in-out' });
+      steps.push({ transform: at(up[i], 1.14, .76), offset: on(480), easing: 'cubic-bezier(.1, .8, .3, 1)' },
+        { transform: at(up[i + 1], last ? .98 : .92, last ? 1.1 : 1.3), offset: on(700), easing: 'ease-in-out' }, { transform: at(up[i + 1], last ? 1.02 : 1.08, last ? .97 : .92), offset: on(860), easing: 'ease-in-out' }, { transform: at(up[i + 1]), offset: on(1000), easing: 'ease-in-out' });
+    }
+    face.animate([...steps, { transform: at(up[3]) }], time);
     from.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, fill: 'forwards' }); // the mark itself is what grows
-    disc.animate([{ clipPath: 'circle(0%)' }, { clipPath: 'circle(0%)', offset: .55, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { clipPath: 'circle(75%)' }], time);
+    const round = (r, i) => ({ clipPath: `circle(${r}% at ${50 + dx * (1 - up[i][0]) / m.w * 100}% ${50 + dy * (1 - up[i][0]) / m.h * 100}%)` });
+    disc.animate([{ ...round(0, 1) }, { ...round(0, 1), offset: 2480 / GROW, easing: 'cubic-bezier(.1, .8, .3, 1)' }, { ...round(30, 2), offset: 2750 / GROW }, { ...round(27, 2), offset: 4480 / GROW, easing: 'cubic-bezier(.3, .6, .5, 1)' }, { ...round(80, 3), offset: 4900 / GROW }, { ...round(80, 3) }], time);
   }
   function land(face, node) {
     const m = middle(face.firstChild, node);
@@ -728,6 +773,7 @@
     crowd.here(here);
     totals = t;
     online = true;
+    peers();
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
     // Not under the fingers of someone who is writing.
@@ -738,7 +784,10 @@
     sock.on('sync', (info) => clockFrom(info, info.sent));
     sock.on('totals', (t) => { if (cards) onTotals(t); });
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (renewing && mode === 'wait' && !document.activeElement?.matches('input, textarea') && Date.now() - (store.get('renewed') || 0) > 60000) reload(); else tick();
+  });
 
   function jump(to) {
     const dir = to >= pos ? 'fwd' : 'back';
@@ -782,7 +831,7 @@
       writing.start({ cards, lang: () => lang });
       drawing.start({ lang: () => lang, buildings: content.buildings });
       shouting.start({ cards, lang: () => lang, buildings: content.buildings });
-      champ.start({ cards, lang: () => lang, buildings: content.buildings });
+      champ.start({ cards, lang: () => lang, buildings: content.buildings, changed: () => { if (showing() && cards[pos].type === 'number') render('live'); } });
       pair.start({ lang: () => lang, buildings: content.buildings });
       line = T.build(cards, media, content.live.secs);
       tick();

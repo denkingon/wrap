@@ -342,6 +342,8 @@
   let content = null;
   fetch('/wrap/content.json').then((r) => r.json()).then((c) => { content = c; }).catch(() => {});
   const about = (d) => content?.cards.find((c) => c.type === d.type && c.id === d.id);
+  let champion = false; // you won the number game
+  window.WRAP_LIVE?.on('champ', (x) => { champion = !!x?.n && x.p === window.WRAP_CROWD?.me?.p; });
 
   let cur = null, scene = null, timers = [];
   const later = (ms, fn) => { if (ms > -350) timers.push(setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms))); };
@@ -396,6 +398,7 @@
       const one = list.firstElementChild, room = one ? one.clientWidth - 26 : 140;
       for (const b of list.children) { const n = b.querySelector(':scope > span:not(.pct):not(.tag)'), w = n && !/\s/.test(n.textContent) ? em(n.textContent) : 0; if (w > 3 && w < 10 && room / w < parseFloat(getComputedStyle(n).fontSize)) n.style.fontSize = Math.max(12, Math.floor(room / w)) + 'px'; }
     },
+    slam: fill,
     poll(node) { node.querySelectorAll('.opt').forEach((b, i) => b.style.setProperty('--i', i)); },
     number(node, d) {
       // The title: every line as wide as the screen.
@@ -421,6 +424,27 @@
     bow(node) {
       const e = node.querySelector('.emoji')?.textContent || '🙇';
       node.prepend(el('div', { class: 'crowdof', 'aria-hidden': 'true' }, Array.from({ length: 54 }, (_, i) => el('i', { style: `--x:${i % 6};--y:${Math.floor(i / 6)};--o:${Math.round(Math.hypot((i % 6) - 2.5, Math.floor(i / 6) - 3.5) * 100) / 100}` }, e))));
+    },
+    // The results open with a card of your own, for people to photograph: your
+    // name in your building's colour, your drawing and what you want to do next
+    // year. No score: nobody cares for it.
+    results(node) {
+      const all = [...node.querySelectorAll('.res > section')], own = all.find((x) => x.querySelector('.go.line')), me = window.WRAP_CROWD?.me;
+      all.slice(all.indexOf(own) + 1).forEach((x, i) => { x.classList.add('r' + i); });
+      if (!own || !(me?.b >= 0)) return;
+      const lang = document.documentElement.lang === 'en' ? 'en' : 'ja', wide = (text) => Array.from(text).reduce((w, c) => w + (c < '\u0300' ? .62 : 1), 0);
+      const name = me.name || content?.buildings[me.b][lang] || '', drawn = window.WRAP_DRAW?.list().find((x) => x.mine);
+      const wish = content?.cards.find((c) => c.type === 'write' && c.lead), lead = wish?.lead[lang] || '';
+      const wants = wish ? window.WRAP_WRITE.list(wish.id).filter((x) => x.mine).sort((a, b) => a.n - b.n).slice(0, 2).map((x) => x.text.slice(x.text.startsWith(lead) ? lead.length : 0).trim()) : []; // what few others said comes first
+      own.classList.add('mycard');
+      own.querySelector('h3')?.remove();
+      own.querySelector('.score')?.remove();
+      own.prepend(el('div', { class: 'ticket' + (drawn ? '' : ' bare'), style: `--c:${['#f02a1e', '#00914a', '#6f3dff', '#e07f00', '#4b5160'][me.b]};--n:${Math.max(3.4, wide(name)).toFixed(1)}` },
+        el('i', { class: 'letter', 'aria-hidden': 'true' }, 'PBRTH'[me.b]),
+        el('b', { class: 'brand' }, 'H Village Wrap 2026'),
+        el('strong', null, name),
+        drawn ? el('div', { class: 'drawn' + (champion ? ' won' : '') }, window.WRAP_STROKES.svg(drawn.s, true)) : null,
+        wants.length ? el('div', { class: 'wants' }, el('p', null, lead), wants.map((x) => el('span', null, x))) : null));
     },
     photos(node) {
       const img = node.querySelector('.shot img');
@@ -466,6 +490,7 @@
     });
   }
   // What happens once, when a card comes up or turns to its answer.
+  const HINT = 4000; // when the hint of a question shows (look.css)
   const HIT = 1000; // two beats of not knowing, then the answer
   const scenes = {
     start() {
@@ -492,9 +517,10 @@
       later(end - s, () => { boom(.5, .3, { power: .7, shake: 5 }); sound('hit'); });
       requestAnimationFrame(() => swarm(d.node, end + 200 - s));
     },
-    ask(d) { // any question
+    ask(d, s) { // any question
       energy = .15;
       later(100, () => sound('pops', d.node.querySelectorAll('.opt').length || 4));
+      if (d.node.querySelector('.hint')) later(HINT - s, () => { sound('stop', 6); buzz(15); });
       for (let k = 3; k > 0; k--) later(d.left - k * 1000, () => heart(k));
     },
     quizshow(d, s) {
@@ -650,13 +676,13 @@
       const [x, y] = ORIGINS[turn++ % ORIGINS.length];
       if (theme !== name || !cur) paint(name, x, y, s > 1500 ? 0 : 420);
       app.dataset.card = d.type;
-      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
+      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'slam', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
       if (d.type === 'farewell') burst(x, y, { power: .4, n: 6 });
       if (['stat', 'people', 'chart'].includes(d.type)) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
     }
     pit.on = d.type === 'cover';
     if (d.type !== 'photos' && d.type !== 'finale') quiet(node, d.type === 'start' ? 5000 : 650, d.type === 'cover' ? .5 : .88);
-    const key2 = d.phase === 'title' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
+    const key2 = d.phase === 'title' || d.type === 'slam' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
     if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
     else energy = .15;
     window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero, held: now() - held < 400 });
@@ -677,6 +703,9 @@
     boom(.5, y, { power: 1.2, shake: 6, light: .3, bits: 70 });
     sound('win');
   });
+  // What the others chose, one after another; and the map becoming the world.
+  document.addEventListener('wrap:peers', ({ detail: { n } }) => { for (let i = 0; i < Math.min(n, 9); i++) setTimeout(() => sound('stop', i), 130 + i * 95); });
+  document.addEventListener('wrap:world', ({ detail: { to, all } }) => { sound('whoosh'); if (all && to) boom(.5, .45, { power: .8, shake: 4, bits: 30 }); else burst(.5, .5, { power: .5, n: 8, amount: .9 }); });
   // The winner has said something.
   document.addEventListener('wrap:says', ({ detail: { node } }) => { const at = where(node); boom(at.x, at.y, { power: 1, shake: 6, light: .3, bits: 50 }); sound('hit'); buzz([40, 30, 70]); });
   const safely = (fn) => (ev) => { try { fn(ev.detail || {}, ev); } catch (e) { console.error(e); } };
@@ -742,12 +771,13 @@
   document.getElementById('sky').append(air);
   // When the air is full, other people's are only heard: nobody's stamp stops half way.
   const MANY = 110, ROOM = 26;
-  let shot = 0;
+  let shot = 0, newest = null;
   addEventListener('wrap:stamp', safely(({ node, color, mine }) => {
     heat += mine ? 1.2 : 1;
     sound('shout', mine);
     if (!mine && air.childElementCount >= ROOM) { node.remove(); if (!still) fan(SPICE_OF[color] ?? -1, false); return; }
     while (air.childElementCount >= MANY) air.firstChild.remove();
+    if (mine) { newest?.classList.remove('own'); newest = node; node.classList.add('own'); } // only your newest one goes over the words
     air.append(node);
     if (still) return;
     const w = node.offsetWidth || 80, h = node.offsetHeight || 80, kind = SPICE_OF[color] ?? -1;
@@ -1091,7 +1121,7 @@
     const most = Math.max(6, ...came.slice(0, 4)), unit = document.documentElement.lang === 'en' ? '' : '人';
     tiles.forEach((b, i) => { const n = came[i] || 0; b.style.setProperty('--n', i < 4 ? n / most : 0); b.dataset.n = n ? n + unit : ''; });
   }
-  const arrived = (t) => { came = t?.q?.bld || came; pillars(); if (t?.here) window.WRAP_CROWD?.here(t.here); };
+  const arrived = (t) => { came = t?.q?.bld || came; pillars(); if (came) window.WRAP_CROWD?.total(came.reduce((s, n) => s + n, 0)); if (t?.here) window.WRAP_CROWD?.here(t.here); };
   window.WRAP_LIVE?.on('totals', arrived);
   // Now and then a wave goes through them, and throws up whoever stands on top:
   // here is something to touch. Not in CSS: a running animation up here left an
@@ -1109,8 +1139,8 @@
   }
   // The question goes right under the words of the waiting screen.
   function ask() {
-    const h = document.querySelector('#gate h2'), last = [...(stage.querySelector('.t-cover:last-child')?.querySelectorAll('h1, .left, .note') || [])].pop();
-    if (h) h.style.top = (app.dataset.mode === 'live' || !last ? 60 : last.getBoundingClientRect().bottom - box.top + 14) + 'px';
+    const last = [...(stage.querySelector('.t-cover:last-child')?.querySelectorAll('h1, .left, .note') || [])].pop();
+    for (const n of document.querySelectorAll('#gate h2, #gate .total')) n.style.top = (app.dataset.mode === 'live' || !last ? 60 : last.getBoundingClientRect().bottom - box.top + 14) + 'px';
   }
   document.addEventListener('wrap:card', () => { if (document.getElementById('gate')) requestAnimationFrame(ask); });
   addEventListener('resize', () => requestAnimationFrame(ask));

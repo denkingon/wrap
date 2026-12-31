@@ -46,7 +46,7 @@ class ShowClock {
   // last night's answers again; they get the numbers and nothing is counted.
   stale(body) { return !body?.v || (!!this.trial && !!this.run && body.run !== this.run); }
   tell() { this.room.broadcast('sync', this.info()); }
-  totals() { return { ...this.results(), here: this.room.size }; }
+  totals() { return { ...this.results(), here: this.desks?.crowd?.watching?.() ?? this.room.size }; }
 
   // Call after an answer is stored. Many answers become one message.
   changed() {
@@ -83,7 +83,7 @@ class ShowClock {
         await this.saveRun?.(this.run);
       }
       if (v !== undefined) { this.saved = v; await this.save(v); this.tell(); this.changed(); }
-      return [200, { ...this.info(), planned: this.planned, here: this.room.size }];
+      return [200, { ...this.info(), planned: this.planned, total: this.results().people, here: this.desks?.crowd?.watching?.() ?? this.room.size }];
     }
     const desk = path.slice('/api/wrap/'.length);
     if (method === 'POST' && this.desks && Object.hasOwn(this.desks, desk)) {
@@ -94,7 +94,7 @@ class ShowClock {
     // Adding or removing a photo moves everything after it, so not mid-show.
     if (this.running()) return [409, { error: 'running' }];
     if (path === '/api/wrap/media' && method === 'POST') {
-      const r = await this.media.add(bytes, { secs: query.get('secs'), caption: query.get('caption'), finale: query.get('finale') === '1', silent: query.get('silent') === '1' });
+      const r = await this.media.add(bytes, { secs: query.get('secs'), caption: query.get('caption'), finale: query.get('finale') === '1', silent: query.get('silent') === '1', place: query.get('place') || undefined });
       if (r.error) return [400, r];
       this.tell();
       return [200, r];

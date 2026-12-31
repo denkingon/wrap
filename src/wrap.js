@@ -2,7 +2,7 @@
 // Self-paced Wrap: keeps each device's answers and turns them into totals.
 // Shared by the Cloudflare Worker and the local Node server.
 
-const { CELLS, PLACE } = require('../public/wrap/map.js');
+const { WORLD, GLOBE, okay } = require('../public/wrap/map.js');
 
 const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 
@@ -12,7 +12,7 @@ function questionsOf(content) {
   for (const c of content.cards) {
     if (!c.id || ['write', 'draw', 'champ'].includes(c.type)) continue; // kept in src/writes.js, src/draws.js and src/champ.js
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
-    else if (c.type === 'map') qs[c.id] = { min: 0, max: PLACE + c.places.length - 1, map: true };
+    else if (c.type === 'map') qs[c.id] = { min: 0, max: WORLD + GLOBE.length - 1, map: c.places };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };
   }
@@ -47,7 +47,7 @@ class Wrap {
     for (const [q, spec] of Object.entries(this.qs)) {
       const v = answers[q];
       if (!Object.hasOwn(answers, q) || mine[q] === v || (Object.hasOwn(mine, q) && !spec.map)) continue;
-      if (!Number.isInteger(v) || v < spec.min || v > spec.max || (spec.map && v >= CELLS.length && v < PLACE)) continue;
+      if (!Number.isInteger(v) || v < spec.min || v > spec.max || (spec.map && !okay(v, spec.map))) continue;
       mine[q] = v;
       changed = true;
     }
@@ -62,11 +62,11 @@ class Wrap {
     const q = {};
     for (const [id, s] of Object.entries(this.qs)) q[id] = new Array(s.map ? 1 : s.max - s.min + 1).fill(0);
     const buildings = this.content.buildings.map((b) => ({ id: b.id, people: 0, answered: 0, correct: 0 }));
-    // Polls also by building: by[question][choice][building]. On the map only the
+    // Polls and quizzes also by building: by[question][choice][building]. On the map only the
     // dots that someone is on, and q[question] is just how many answered.
     const by = {};
     for (const c of this.content.cards) {
-      if (c.type === 'poll') by[c.id] = c.choices.map(() => buildings.map(() => 0));
+      if (c.type === 'poll' || c.type === 'quiz') by[c.id] = c.choices.map(() => buildings.map(() => 0));
       if (c.type === 'map') by[c.id] = {};
     }
     for (const a of this.people.values()) {

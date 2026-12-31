@@ -11,7 +11,7 @@ def add(x):
 sil = lambda s: np.zeros((2, int(s * SR)))
 add(sil(.1)); c = np.zeros((2, int(.004 * SR))); c[:] = .95; add(c); add(sil(.35))
 sounds = fx.make()
-for k in [f'shout{i}' for i in range(1, 8)] + ['waa1', 'waa2', 'waa3']: sounds[k] = sf.read(f'{WORK}/{k}.wav')[0].T
+for k in [f'shout{i}' for i in range(1, 8)] + ['waa1', 'waa2', 'waa3', 'yoi1', 'yoi2', 'yoi3', 'yoisho']: sounds[k] = sf.read(f'{WORK}/{k}.wav')[0].T
 for k, x in sounds.items():
     # nothing audible left at the end: cut it
     loud = np.where(np.abs(x).max(0) > .004)[0]; x = x[:, :loud[-1] + 1].copy(); n = min(int(.02 * SR), x.shape[1] // 4); x[:, -n:] *= np.linspace(1, 0, n)

@@ -9,6 +9,7 @@ const MAX_ITEMS = 24;
 const MAX_VIDEO_SECS = 10;
 const MAX_FINALE_SECS = 20; // the closing video, one at most, plays in full
 const PHOTO_SECS = 5;
+const PLACES = ['onsen']; // a photo that belongs on a card ("photo" in content.json), one each
 
 function sniff(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
@@ -22,12 +23,14 @@ class Media {
   async load() { this.items = (await this.store.get(LIST)) || []; }
 
   // Returns { item } or { error }.
-  async add(bytes, { secs, caption, finale, silent } = {}) {
+  async add(bytes, { secs, caption, finale, silent, place } = {}) {
     if (!bytes || bytes.length > MAX_BYTES) return { error: 'too big' };
-    if (!finale && this.items.filter((x) => !x.finale).length >= MAX_ITEMS) return { error: 'too many' };
+    if (place && !PLACES.includes(place)) return { error: 'bad place' };
+    if (!finale && !place && this.items.filter((x) => !x.finale && !x.place).length >= MAX_ITEMS) return { error: 'too many' };
     const type = sniff(bytes);
     if (!type) return { error: 'not a JPEG or MP4' };
     const video = type === 'video/mp4';
+    if (place && video) return { error: 'not a photo' };
     if (finale && !video) return { error: 'not a video' };
     if (finale && !(secs > 0 && secs <= MAX_FINALE_SECS + 0.5)) return { error: 'too long' };
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -35,11 +38,12 @@ class Media {
       id, type, size: bytes.length,
       secs: finale ? Number(secs) : video ? Math.min(MAX_VIDEO_SECS, Math.max(3, Number(secs) || 6)) : PHOTO_SECS,
       caption: String(caption || '').trim().slice(0, 60),
+      ...(place && { place }),
       ...(finale && { finale: true }),
       ...(finale && silent && { silent: true }), // no sound in it, so nothing to switch on
     };
     for (let i = 0; i * CHUNK < bytes.length; i++) await this.store.put(`media:${id}:${i}`, bytes.slice(i * CHUNK, (i + 1) * CHUNK));
-    const before = finale && this.items.find((x) => x.finale);
+    const before = this.items.find((x) => (finale && x.finale) || (place && x.place === place));
     this.items = [...this.items, item];
     await this.store.put(LIST, this.items);
     if (before) await this.remove(before.id);

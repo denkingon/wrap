@@ -51,6 +51,13 @@
     <div class="stack" id="list"></div>
   </section>
   <section>
+    <h2>足湯の写真</h2>
+    <p class="note">「足湯は託された。」の下に出ます。1枚だけで、新しく入れると入れ替わります。</p>
+    <input type="file" id="bathfile" accept="image/*">
+    <label class="go" for="bathfile">足湯の写真を選ぶ</label>
+    <div class="stack" id="bath"></div>
+  </section>
+  <section>
     <h2>フィナーレの動画</h2>
     <p class="note">最後に、音つきで流れます。1本だけ、20秒以内、12MBまで。新しく入れると前の動画と入れ替わります。</p>
     <input type="file" id="finfile" accept="video/mp4,video/quicktime">
@@ -122,13 +129,14 @@
       twice(b, async () => { try { await api('DELETE', 'media/' + x.id); await show({ action: 'check' }, '消しました。'); } catch (e) { say(e.message); } });
       row.append(pic, t, b); return row;
     });
-    $('list').replaceChildren(...rows(info.media.filter((x) => !x.finale)));
+    $('list').replaceChildren(...rows(info.media.filter((x) => !x.finale && !x.place)));
+    $('bath').replaceChildren(...rows(info.media.filter((x) => x.place === 'onsen')));
     $('fin').replaceChildren(...rows(info.media.filter((x) => x.finale)));
   }
   function clock() {
     if (!info) return;
     const s = Math.round((info.startAt - Date.now() - skew) / 1000);
-    $('state').textContent = (s > 0 ? `あと${s >= 3600 ? Math.floor(s / 3600) + '時間' : ''}${Math.floor(s / 60) % 60}分${s % 60}秒` : '開始時刻を過ぎています') + `・いま開いているスマホ ${info.here}台`;
+    $('state').textContent = (s > 0 ? `あと${s >= 3600 ? Math.floor(s / 3600) + '時間' : ''}${Math.floor(s / 60) % 60}分${s % 60}秒` : '開始時刻を過ぎています') + `・これまでに入った人 合計${info.total}人・いま開いているスマホ ${info.here}台`;
   }
   // Two taps for anything that everyone would notice.
   function twice(b, fn) {
@@ -283,6 +291,16 @@
     for (let i = 0; i < b.length - 16; i++) if (b[i] === 104 && is(i, 'hdlr') && is(i + 12, 'soun')) return false;
     return true;
   }
+  $('bathfile').addEventListener('change', async () => {
+    const f = $('bathfile').files[0];
+    if (!f) return;
+    say('送っています…');
+    let done = '足湯の写真を入れました。';
+    try { await api('POST', 'media?place=onsen', await shrink(f)); } catch (e) { done = e.message || 'この形式は使えません。'; }
+    $('bathfile').value = '';
+    await show({ action: 'check' });
+    say(done);
+  });
   $('finfile').addEventListener('change', async () => {
     const f = $('finfile').files[0];
     if (!f) return;
