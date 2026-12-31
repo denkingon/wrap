@@ -1,6 +1,7 @@
 /* Everyone digs (dig.js). The scene is on the canvas, the words are here. */
 .card.t-dig { padding: 0 !important; overflow: hidden; }
 .t-dig > button { display: none; } /* the trial's, under so many fingers */
+[data-card="dig"] #stamps .plus { opacity: .3; pointer-events: none; } /* its sheet would cover the hole */
 .dig { position: absolute; inset: 0; color: #fff; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .dig canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .dig .words, .dig .sum, .dig .call { position: absolute; pointer-events: none; }

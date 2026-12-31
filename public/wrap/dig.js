@@ -64,6 +64,8 @@
     sheets.set(key, s);
     return s;
   }
+  // An iPhone keeps a canvas's memory until it is made empty.
+  function tidy() { for (const s of sheets.values()) s.width = s.height = 0; sheets.clear(); }
   const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const LEFT = () => W * .15, RIGHT = () => W * .85;
   function stones(x, r, w, h, n, tones) {
@@ -509,17 +511,18 @@
     if (fitted && w === W && h === H && s === k) return; // the pictures are still good
     [W, H, k, fitted] = [w, h, s, true];
     canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
-    sheets.clear();
+    tidy();
   }
   const full = /[?&]fx=full/.test(location.search); // as in fx.js
   let scale = 1, fitted = false;
   addEventListener('resize', () => { ready = false; });
   function frame(now) {
-    if (!box.isConnected) { running = fitted = false; sheets.clear(); return; } // over: give the memory back
+    if (!box.isConnected) { running = fitted = false; tidy(); canvas.width = canvas.height = 0; return; } // over: give the memory back
     requestAnimationFrame(frame);
     const gap = now - last; last = now;
     const dt = Math.min(.05, gap / 1000);
-    if (!full && gap < 300 && ++many > 40) { slow += gap; if (many === 90) { if (slow / 50 > 30 && scale > .5) { scale *= .75; size(); } many = slow = 0; } }
+    // Too much for this phone: a coarser picture. Not at 30 frames a second, which is what an iPhone saving its battery gives.
+    if (!full && gap < 300 && ++many > 40) { slow += gap; if (many === 90) { if (slow / 50 > 40 && scale > .6) { scale *= .75; size(); } many = slow = 0; } }
     if (!ready) size();
     if (!ready) return;
     g.setTransform(k, 0, 0, k, 0, 0);
