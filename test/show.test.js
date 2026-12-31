@@ -115,3 +115,13 @@ test('the unsent messages are over before their card is, with many photos too', 
     assert.ok(s.to - s.from >= last + 1500, `${n} photos`);
   }
 });
+
+test('a solo room waits until its person starts it, whatever the real start time is', async () => {
+  await withServer({ trial: true, solo: true }, async (call, base) => {
+    const live = (await (await fetch(base)).json()).live;
+    assert.equal(live.solo, true);
+    assert.ok(live.startAt - live.now > 30 * 864e5);
+    const r = (await call('POST', '/show', '{"action":"now"}')).json;
+    assert.ok(Math.abs(r.startAt - r.now - 10000) < 200);
+  });
+});
