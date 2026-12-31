@@ -41,7 +41,6 @@
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
     shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
-    waiting: { ja: 'いま{n}人が待っています', en: '{n} waiting with you' },
     remain: { ja: 'のこり', en: 'Time' },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
@@ -116,7 +115,7 @@
     const list = info.phrases || null;
     const newList = JSON.stringify(list) !== JSON.stringify(phrases);
     phrases = list;
-    window.WRAP_WORDS.count(info.sent);
+    window.WRAP_WORDS.count(info.sent, info.ideas);
     if (JSON.stringify(info.media) !== JSON.stringify(media)) { media = info.media || []; preload(); line = null; }
     if (!line && cards) line = T.build(cards, media, content.live.secs);
     const sameStart = startAt === info.startAt;
@@ -337,9 +336,9 @@
           wait && rise(el('div', { class: 'left', id: 'left', role: 'timer', 'aria-live': 'off' }), 1),
           rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, wait
             ? u('at', { d: `${d.getMonth() + 1}/${d.getDate()}`, t: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }) : u('cover')), 2),
-          rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
+          !wait && rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
             el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
-          wait ? el('p', { class: 'kicker', id: 'here' }, hereText()) : n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4),
+          !wait && n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4),
           wait && crowd.box,
           wait && !phrases && window.WRAP_WORDS.box(id, lang, L(card('phrase').title))),
         el('div', { class: 'stack' },
@@ -516,7 +515,7 @@
     document.documentElement.lang = lang;
     bar.parentNode.classList.toggle('dark', c.theme === 'yellow');
     langBtn.textContent = lang === 'ja' ? 'English' : '日本語';
-    langBtn.hidden = pos === 0; // the cover has its own switch
+    langBtn.hidden = pos === 0 && mode !== 'wait'; // the cover has its own switch otherwise
     const tone = getComputedStyle(node).backgroundColor;
     document.querySelector('meta[name=theme-color]').content = tone;
     app.style.backgroundColor = tone; // behind the stamps
@@ -526,22 +525,19 @@
       poll = setInterval(async () => { if (document.hidden) return; await sync(); if (cards[pos].type === 'results') render('live'); }, 10000);
     }
   }
-  const hereText = () => (here > 1 ? u('waiting', { n: here }) : '');
   function onTotals(t) {
     here = t.here || 0;
     crowd.here(here);
-    window.WRAP_WORDS.count(t.sent);
+    window.WRAP_WORDS.count(t.sent, t.ideas);
     totals = t;
     online = true;
-    const n = document.getElementById('here');
-    if (n) n.textContent = hereText();
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
     if (showing() && cards[pos].id) render('live');
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
-    sock.on('sync', (info) => clockFrom(info, info.sent));
+    sock.on('sync', (info) => clockFrom(info, info.asked));
     sock.on('totals', (t) => { if (cards) onTotals(t); });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });

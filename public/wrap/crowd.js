@@ -11,6 +11,7 @@
     enter: { ja: '入る', en: 'Come in' },
     save: { ja: '決定', en: 'Save' },
     you: { ja: 'あなた', en: 'You' },
+    more: { ja: 'ほか{n}人', en: '+{n} more' },
     here: { ja: '{n}人', en: '{n}' },
     hereLabel: { ja: 'いま見ている人 {n}人', en: '{n} watching now' },
   };
@@ -22,7 +23,31 @@
   const chips = new Map(); // p -> element
   const box = el('div', { id: 'crowd' });
   const mine = el('button', { class: 'chip mine', onclick: () => gate(true) });
-  box.append(mine);
+  const more = el('span', { class: 'chip more', hidden: true });
+  box.append(mine, more);
+  // As many as fit in two lines; the rest become a number.
+  let fitting = false;
+  function fit() {
+    if (fitting) return;
+    fitting = true;
+    requestAnimationFrame(() => {
+      fitting = false;
+      if (!box.isConnected || !opts) return;
+      const all = [...box.children].filter((n) => n !== more && n !== mine);
+      for (const n of all) n.hidden = false;
+      more.hidden = true;
+      const limit = mine.offsetTop + mine.offsetHeight * 2.5;
+      const low = (n) => n.offsetTop + n.offsetHeight > limit;
+      let show = all.findIndex(low);
+      if (show < 0) return;
+      for (const n of all.slice(show)) n.hidden = true;
+      more.hidden = false;
+      const label = () => { more.textContent = L(UI.more).replace('{n}', all.length - show); };
+      label();
+      while (show > 0 && low(more)) { all[--show].hidden = true; label(); }
+    });
+  }
+  new ResizeObserver(fit).observe(box);
   const me = { p: null, b: undefined, name: '' };
   let opts = null, here = 0, sheet = null, first = true;
 
@@ -49,6 +74,7 @@
     mine.style.setProperty('--c', opts.buildings[me.b].color);
     mine.textContent = me.name || L(UI.you);
     mine.setAttribute('aria-label', `${mine.textContent} ✎`);
+    fit();
   }
   live.on('crowd', ({ all, add, del }) => {
     if (!opts) return;
@@ -60,6 +86,7 @@
       if (p !== me.p) chip(p, { b, name });
     }
     first = false;
+    fit();
   });
   live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); });
   live.on('connect', join);

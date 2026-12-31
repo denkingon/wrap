@@ -79,3 +79,18 @@ test('photos: add, read, remove, and locked while the show runs', async () => {
     assert.equal((await fetch(base + '/media/' + item.id)).status, 404);
   });
 });
+
+test('the clock answer keeps the time a phone asked apart from the number of phrases', async () => {
+  const WebSocket = require('ws');
+  await withServer({}, async (call, base) => {
+    const ws = new WebSocket(base.replace('http', 'ws') + '/ws');
+    await new Promise((r) => ws.once('open', r));
+    const info = await new Promise((r) => {
+      ws.on('message', (raw) => { const m = JSON.parse(raw); if (m.e === 'sync') r(m.a[0]); });
+      ws.send(JSON.stringify({ e: 'sync', a: [1798700000000] }));
+    });
+    ws.close();
+    assert.equal(info.asked, 1798700000000);
+    assert.equal(info.sent, 0);
+  });
+});

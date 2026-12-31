@@ -23,7 +23,7 @@ class ShowClock {
     Object.assign(this, opts);
     this.planned = Date.parse(this.content.live?.startAt) || 0;
     this.timer = null;
-    this.room.on('sync', (conn, sent) => conn.emit('sync', { ...this.info(), sent: typeof sent === 'number' ? sent : undefined }));
+    this.room.on('sync', (conn, asked) => conn.emit('sync', { ...this.info(), asked: typeof asked === 'number' ? asked : undefined }));
     this.room.onOpen(() => this.changed());
     this.room.onClose(() => this.changed());
   }
@@ -34,7 +34,7 @@ class ShowClock {
     if (this.startAt && Date.now() >= this.startAt) this.words.close();
     return {
       now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items,
-      phrases: this.words.choices(), sent: this.words.sent.size, run: this.run,
+      phrases: this.words.choices(), sent: this.words.sent.size, ideas: this.words.finalists ? [] : this.words.ideas(), run: this.run,
     };
   }
   running() {
@@ -42,7 +42,7 @@ class ShowClock {
     return T.at(line, this.startAt, Date.now()).k === 'live';
   }
   tell() { this.room.broadcast('sync', this.info()); }
-  totals() { return { ...this.results(), here: this.room.size, sent: this.words.sent.size }; }
+  totals() { return { ...this.results(), here: this.room.size, sent: this.words.sent.size, ideas: this.words.finalists ? [] : this.words.ideas() }; }
 
   // Call after an answer is stored. Many answers become one message.
   changed() {
