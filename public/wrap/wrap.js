@@ -195,7 +195,7 @@
       if (wasMode === 'live' || (mode === 'self' && pos === 0)) { mode = 'wait'; pos = 0; render(wasMode === 'live' ? 'back' : 'live'); }
     } else if (mode !== 'self') {
       mode = 'self';
-      if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
+      if (now.k === 'end' && wasMode === 'live') { pair.hold(); jump(cards.length - 1); }
       else { pos = 0; render('live'); }
     }
     midnight();
