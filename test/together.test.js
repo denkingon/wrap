@@ -160,12 +160,12 @@ test('on the map people can move, and only dots with someone on them are sent', 
   const { CELLS, PLACE } = require('../public/wrap/map.js');
   await withServer(async ({ vote }) => {
     await vote(1, { bld: 1, spot: 7 });
-    await vote(1, { spot: 30, hour: 1 });
-    await vote(1, { hour: 2 });
+    await vote(1, { spot: 30, borrow: 1 });
+    await vote(1, { borrow: 2 });
     await vote(2, { bld: 0, spot: CELLS.length });
     const t = await (await vote(3, { bld: 2, spot: PLACE + 1 })).json();
     assert.deepEqual(t.by.spot, { 30: [0, 1, 0, 0, 0], [PLACE + 1]: [0, 0, 1, 0, 0] });
     assert.deepEqual(t.q.spot, [2]);
-    assert.equal(t.q.hour[1], 1, 'other answers stay as they were');
+    assert.equal(t.q.borrow[1], 1, 'other answers stay as they were');
   }, [...content.cards.filter((c) => c.id !== 'spot'), { type: 'map', id: 'spot', places: [{ ja: '寮' }, { ja: 'その他', write: true }] }]);
 });
