@@ -9,6 +9,7 @@
 //                  everything when a phone connects, then only what changed
 // Pressing them goes through src/room.js with the other stamps.
 const { clean, keyOf } = require('./text');
+const { rude } = require('./rude');
 
 const PREFIX = 'made:'; // made:<id>
 const OFF = 'madeOff';
@@ -37,7 +38,11 @@ class Made {
 
   load(entries, off) {
     this.off = !!off;
-    for (const [id, s] of entries) { this.all.set(id, s); this.last = Math.max(this.last, Number(id.slice(1)) || 0); }
+    for (const [id, s] of entries) {
+      // Made before the word list knew it. /admin can still bring it back.
+      this.all.set(id, s.hidden === undefined && rude(s.text) ? { ...s, hidden: true } : s);
+      this.last = Math.max(this.last, Number(id.slice(1)) || 0);
+    }
   }
 
   ok(id) { const s = this.all.get(id); return !!s && !this.off && !s.gone && !s.hidden; }
@@ -54,7 +59,7 @@ class Made {
     const p = conn.tag?.p;
     if (!p || !x) return;
     const text = clean(x.text, MAX_CHARS);
-    if (this.off || !text || !SHAPES.includes(x.shape) || !Number.isInteger(x.color) || x.color < 0 || x.color >= COLORS) return conn.emit('making', { error: 'no' });
+    if (this.off || !text || !SHAPES.includes(x.shape) || !Number.isInteger(x.color) || x.color < 0 || x.color >= COLORS || rude(text)) return conn.emit('making', { error: 'no' });
     const key = keyOf(text);
     let live = 0, mine = 0, tries = 0;
     for (const [id, s] of this.all) {
