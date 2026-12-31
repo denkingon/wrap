@@ -621,7 +621,19 @@
         sound('win');
       });
     },
-    results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: .9, bits: 70 }); sound('win'); },
+    // Straight from the show: everything goes, the music too, and one word says
+    // that it is over. Only then come the results.
+    results(d, s) {
+      energy = .3;
+      if (now() - held < 400) return;
+      if (s > -200) { boom(.5, .2, { power: .9, bits: 70 }); sound('win'); return; }
+      energy = 0;
+      const word = ending(d);
+      app.classList.add('over');
+      app.append(el('div', { id: 'theend', role: 'status' }, el('b', { style: `--n:${em(word).toFixed(2)}` }, word)));
+      later(OVER - 3050, () => { quake(6, 300); sound('end'); buzz(60); });
+      later(-s, () => { clear(); energy = .3; });
+    },
     finale() { energy = 0; running = false; },
   };
   // Glowing specks drifting up, for the quiet part.
@@ -640,6 +652,9 @@
   }
 
   const ASKS = new Set(['quiz', 'poll', 'map', 'write', 'number', 'draw']);
+  const OVER = 3500; // ms that the end stands there
+  const clear = () => { document.getElementById('theend')?.remove(); app.classList.remove('over'); };
+  const ending = (d) => { const x = about(d)?.end; return x && (document.documentElement.lang === 'en' ? x.en : x.ja); };
   function onCard(d) {
     const { node } = d;
     const name = Object.keys(THEMES).find((k) => node.classList.contains(k)) || 'black';
@@ -647,7 +662,9 @@
     const fresh = !cur || cur.key !== key || d.how === 'fwd' || d.how === 'back';
     const turned = !fresh && cur.phase !== d.phase;
     if (d.t !== null) zero = now() - d.t;
-    if (fresh || turned) cur = { key, phase: d.phase, at: now() - (d.since || 0) };
+    // Only as the show ends: whoever comes back later, maybe right before midnight, has the results at once.
+    const over = fresh && d.type === 'results' && Math.abs(Date.now() - cur?.ends) < 8000 && now() - held > 400 && ending(d) ? OVER : 0;
+    if (fresh || turned) cur = { key, phase: d.phase, ends: d.mode === 'live' ? Date.now() + d.left : 0, at: now() - (d.since || 0) + over };
     const s = now() - cur.at;
     cur.node = node;
     node.classList.remove('calm');
@@ -668,6 +685,7 @@
 
     for (const x of timers) clearTimeout(x);
     timers = [];
+    clear();
     scene = flock = null;
     running = true;
     hushTo = 0;
