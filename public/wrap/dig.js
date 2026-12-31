@@ -288,7 +288,7 @@
     g.restore();
   }
   const SIZE = (i) => GROUND[months[i].m][3] * clamp(Math.min(W / 390, H / 592), .74, 1.12);
-  const SPOT = .56; // where in its month the find lies
+  const SPOT = .46; // where in its month the find lies
 
   let done = -1, struck = 0;
   function digging(t, dt) {
@@ -331,16 +331,17 @@
       g.globalAlpha = 1;
     }
     if (t > end) {
-      const s = t - end, w = c.rock.map(L), n = Math.min(w.length - 1, Math.floor(s / ((down - end) / w.length))), u = pop((s - n * (down - end) / w.length) / 260);
-      const q = s / (down - end);
-      line(w[n], W / 2 + (still ? 0 : rnd(-1, 1) * q * 4), Math.max(F - 150, 186), W - 40, 54 * (.6 + .4 * u) * (1 + q * .08), YELLOW);
+      const s = t - end, q = s / (down - end), first = 700, w = c.rock.map(L), each = (down - end - first) / w.length; // once the last find is gone
+      const n = clamp(Math.floor((s - first) / each), 0, w.length - 1), u = pop((s - first - n * each) / 260);
+      if (s > first) line(w[n], W / 2 + (still ? 0 : rnd(-1, 1) * q * 4), Math.max(F - 150, 186), W - 40, 54 * (.6 + .4 * u) * (1 + q * .08), YELLOW);
       jolt = Math.max(jolt, 2 + q * 7);
     }
     g.restore();
     // The month, always in the same place.
-    if (i < months.length && t > 250) {
-      const u = pop(((t % BAR) + (t < BAR ? -250 : 0)) / 280), px = 58 * (.5 + .5 * u);
-      const name = L(c.month).replace('{m}', months[i].m), z = px * clamp(W / 390, .85, 1.1);
+    // It changes with the find, not with the earth, so that the two always belong together.
+    if (t > 250 && t < end + 600) {
+      const which = Math.max(0, now), u = pop((now < 0 ? t - 250 : gone + (which ? 0 : BAR)) / 280), px = 58 * (.5 + .5 * u);
+      const name = L(c.month).replace('{m}', months[which].m), z = px * clamp(W / 390, .85, 1.1);
       g.font = face(z);
       type(name, 14 + g.measureText(name).width / 2, Math.max(184, F - 168), z, YELLOW);
     }
