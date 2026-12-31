@@ -794,6 +794,7 @@
       if (f.mine) { g.strokeStyle = '#fff'; g.lineWidth = 23 * u; arms(); }
       const p = person(color, f.look, 160, f.mine ? 1 : 0);
       g.drawImage(p, f.x - s / 2, y - s, s, s);
+      if (y < box.h) { g.fillStyle = color; g.fillRect(f.x - 34 * u, y - 3, 68 * u, box.h - y + 3); if (f.mine) { g.fillStyle = '#fff'; g.fillRect(f.x - 38.5 * u, y - 3, 4.5 * u, box.h - y + 3); g.fillRect(f.x + 34 * u, y - 3, 4.5 * u, box.h - y + 3); } } // legs, when they jump
       g.strokeStyle = color; g.lineWidth = 14 * u; arms();
       g.save(); g.translate(hx + 20 * u, hy); g.rotate(swing * 1.5 + .12); const l = 128 * u; g.drawImage(stick(f.kind), -l / 2, -l * .78, l, l); g.restore();
     }

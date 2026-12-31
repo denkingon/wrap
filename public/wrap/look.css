@@ -409,3 +409,17 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .t-farewell .lines h2 > :not(.ch) { animation: ink .9s ease-out both; animation-delay: calc(350ms + var(--l) * 850ms + var(--k) * 45ms - var(--s)); }
 .lang-en [data-digits] .num small { font-size: 21px; bottom: -1.35em; }
 @media (max-width: 350px) { .lang-en .t-quiz.p-show .opt { font-size: 13px; line-height: 1.12; } }
+
+/* ---------- the chat under a result ---------- */
+.on .shouts { animation: fadein .35s ease-out both; animation-delay: calc(var(--hit) + 700ms - var(--s)); }
+.on .stream p { padding: 7px 15px 7px 11px; border-radius: 18px; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); animation: said2 .38s var(--pop) both; }
+.on .stream p::before { width: 14px; height: 14px; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--c); }
+.on .stream .mine { background: #0d0a12; }
+.on .taps button { min-height: 48px; border-radius: 16px; background: #ff3b2f; color: #fff; font: 400 18px/1.1 var(--head); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); transition: transform .08s; }
+.on .taps button + button { background: #7b4dff; }
+.on .taps button + button + button { background: #00b85c; }
+.on .taps button:active { transform: translateY(4px) scale(.96); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+@keyframes said2 { from { opacity: 0; transform: translateY(26px) scale(.7) rotate(-3deg); } 45% { opacity: 1; } }
+.on .reveal:has(.shouts) .opts { grid-template-columns: 1fr 1fr; gap: 7px; }
+.on .t-quiz.p-show .reveal:has(.shouts) .opt { min-height: 50px; height: 50px; flex-direction: column; justify-content: center; padding: 4px 6px; border-radius: 14px; font-size: 15px; }
+.on .t-quiz.p-show .reveal:has(.shouts) .opt > b { display: none; }
