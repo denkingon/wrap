@@ -433,6 +433,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .still .t-start h1 { font-size: min(23vw, 116px); }
 .on .cap p { font: 900 21px/1.35 var(--body); }
 .measured, .measured * { animation: none !important; }
+.on .map { --w: min(100%, (100dvh - 270px) * .87); }
 .on.asking .map { --w: min(100%, (100dvh - 294px) * .87); }
 @media (max-height: 600px) { .on [data-digits="3"] .num { font-size: min(36vw, 20.5dvh); } .t-people .body { gap: 8px; } .on.asking .map { --w: min(100%, (100dvh - 300px) * .87); } }
 .ny #sky { z-index: 2; }
