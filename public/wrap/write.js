@@ -21,10 +21,12 @@
 
   // lead: optional words that every idea starts with. They are shown once, never sent.
   function question(id, ideas, lead) {
+    const said = new Map(); // text -> { ja, en }
     let open = true, list = ideas.map((x) => [x.ja, 0]), mine = [], unanswered = 0, long = false;
     try { mine = JSON.parse(localStorage.getItem(KEY + id)) || []; } catch { /* nothing yet */ }
     // Ideas from content.json are counted in Japanese and shown in either language.
-    const say = (text) => t(ideas.find((x) => x.ja === text) || text, lang());
+    // What people wrote comes with a translation a moment later.
+    const say = (text) => { const idea = ideas.find((x) => x.ja === text); return idea ? t(idea, lang()) : said.get(text)?.[lang()] || text; };
     const first = () => (lead ? t(lead, lang()) + (lang() === 'ja' ? '' : ' ') : '');
     const bare = (text) => { for (const x of Object.values(lead || {})) if (text.startsWith(x)) return text.slice(x.length).trim(); return text; };
 
@@ -111,7 +113,7 @@
         keep();
         draw();
       },
-      got(x) { list = x; draw(); },
+      got(x) { list = x.map(([text, n]) => [text, n]); for (const [text, , other] of x) if (other) said.set(text, other); draw(); },
       reset() { mine = []; input.value = ''; long = false; if (window.WRAP_CROWD.me.p) send(); else { keep(); draw(); } },
     };
   }

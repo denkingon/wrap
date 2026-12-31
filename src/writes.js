@@ -6,7 +6,8 @@
 //
 // Events:  write   phone -> server  question, [texts] (all of that phone's), or null to ask
 //          wrote   server -> that phone  question, [texts]
-//          writes  server -> phones  { question: [[text, people]] }, in the order they appeared
+//          writes  server -> phones  { question: [[text, people, { ja, en }]] }, in the order they
+//                  appeared. The third only once it is translated (src/words.js).
 const { clean, keyOf } = require('./text');
 const { rude } = require('./rude');
 
@@ -41,8 +42,8 @@ class Question {
 }
 
 class Writes {
-  constructor({ room, store, cards, every = 800, maxPeople = 3000 }) {
-    Object.assign(this, { room, store, every, maxPeople });
+  constructor({ room, store, cards, words, every = 800, maxPeople = 3000 }) {
+    Object.assign(this, { room, store, words, every, maxPeople });
     this.qs = new Map(cards.filter((c) => c.type === 'write' || (c.choices || c.places)?.some((x) => x.write)).map((c) => [c.id, new Question(c.ideas)]));
     this.news = new Set(); // questions to send out
     this.timer = null;
@@ -69,18 +70,20 @@ class Writes {
       const list = [...mine.values()].map((t) => q.note(t));
       q.people.set(p, list);
       this.store.put(PREFIX + id + ':' + p, list);
+      for (const t of list) if (!q.stock.has(keyOf(t))) this.words?.want(id, t);
       this.tell(id);
     }
     conn.emit('wrote', id, q.people.get(p) || []);
-    if (!Array.isArray(texts)) conn.emit('writes', { [id]: q.list() });
+    if (!Array.isArray(texts)) conn.emit('writes', { [id]: this.list(id) });
   }
+  list(id) { return this.qs.get(id).list().map(([text, n]) => { const x = this.words?.get(id, text); return x ? [text, n, x] : [text, n]; }); }
 
   tell(id) {
     this.news.add(id);
     if (this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.room.broadcast('writes', Object.fromEntries([...this.news].map((x) => [x, this.qs.get(x).list()])));
+      this.room.broadcast('writes', Object.fromEntries([...this.news].map((x) => [x, this.list(x)])));
       this.news.clear();
     }, this.every);
     this.timer.unref?.();
@@ -88,7 +91,7 @@ class Writes {
   stop() { clearTimeout(this.timer); this.timer = null; }
 
   async clear() {
-    const gone = [];
+    const gone = [this.words?.clear()];
     for (const [id, q] of this.qs) {
       for (const p of q.people.keys()) gone.push(this.store.delete(PREFIX + id + ':' + p));
       q.people.clear();

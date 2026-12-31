@@ -15,6 +15,7 @@ const { Room, addStamps } = require('./room');
 const { Crowd } = require('./crowd');
 const { Made } = require('./made');
 const { Writes } = require('./writes');
+const { Words } = require('./words');
 const { Draws } = require('./draws');
 const { Shouts } = require('./shouts');
 const { Pairs } = require('./pairs');
@@ -73,7 +74,9 @@ function createServer(opts = {}) {
   const media = new Media(store);
   const made = new Made({ room, store });
   addStamps(room, undefined, made);
-  const writes = new Writes({ room, store, cards: (opts.wrapContent || wrapContent).cards });
+  // There is no translator here, unless a test brings one.
+  const words = new Words({ store, cards: (opts.wrapContent || wrapContent).cards, run: opts.translate, changed: (id) => writes.tell(id) });
+  const writes = new Writes({ room, store, words, cards: (opts.wrapContent || wrapContent).cards });
   const draws = new Draws({ room, store });
   const shouts = new Shouts({ room, store, cards: wrapContent.cards });
   const pairs = new Pairs({
