@@ -57,8 +57,8 @@ test('GET and POST /api/wrap', async () => {
   const post = (body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
     assert.equal((await post({ id: 'short', answers: {} })).status, 400);
-    const r = await (await post({ id: id(1), answers: { word: 4 } })).json();
-    assert.deepEqual(r.mine, { word: 4 });
-    assert.equal((await (await fetch(url)).json()).q.word[4], 1);
+    const r = await (await post({ id: id(1), answers: { bug: 0 } })).json();
+    assert.deepEqual(r.mine, { bug: 0 });
+    assert.equal((await (await fetch(url)).json()).q.bug[0], 1);
   } finally { await srv.close(); }
 });

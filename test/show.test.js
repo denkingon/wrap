@@ -56,7 +56,7 @@ test('nobody can change the show without the key', async () => {
   });
   await withServer({ keyHash }, async (call, base) => {
     assert.equal((await call('POST', '/show', '{"action":"now"}', 'wrong-key-wrong-key')).status, 403);
-    await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'device-0000-0000-0001', answers: { word: 4 } }) });
+    await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'device-0000-0000-0001', answers: { hour: 1 } }) });
     const r = await call('POST', '/show', '{"action":"now"}', key);
     assert.equal(r.status, 200);
     assert.ok(Math.abs(r.json.startAt - r.json.now - 10000) < 200);
