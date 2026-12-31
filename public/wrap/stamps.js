@@ -18,9 +18,8 @@
     pine: { emoji: '🍍', name: 'パイナップル / Pineapple' },
     goat: { emoji: '🐐', name: 'ヤギ / Goat' },
     sign: { text: '駐違車反', shape: 'sign', color: 1, name: '駐違車反 / No parking' },
-    yoisho: { word: 'よいしょー', look: ' yoi', name: 'よいしょー / Heave-ho' }, // only for a moment, on its own button (yoisho.js)
   };
-  const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat', 'sign', 'yoisho']; // same order as src/room.js
+  const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat', 'sign']; // same order as src/room.js
   const ORDER = ['sign', 'laugh', 'cry', 'mochu', 'pine', 'goat']; // in the row
   const COLORS = ['#ff5d9e', '#e0281c', '#ffb800', '#1fae5f', '#1f7bff', '#7a5cff', '#111111', '#ffffff'];
   const DARK = [2, 7]; // these need dark letters
@@ -78,7 +77,7 @@
   function face(kind) {
     const s = kindOf(kind);
     if (s.shape) return draw(s);
-    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') + (s.look || '') }, s.letter || s.emoji || s.word);
+    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, s.letter || s.emoji || s.word);
     if (s.color) n.style.setProperty('--c', s.color);
     return n;
   }
@@ -246,6 +245,4 @@
   const status = () => { bar.classList.toggle('off', !live.connected); if (!live.connected) waiting = false; };
   live.on('connect', status).on('disconnect', status);
   status();
-
-  window.WRAP_STAMPS = { press };
 })();
