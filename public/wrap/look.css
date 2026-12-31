@@ -63,7 +63,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 #clock b { order: 1; display: grid; place-items: center; box-sizing: content-box; height: 48px; min-width: 1.5em; padding: 0 16px 0 6px; border-radius: 0 24px 24px 0; background: #15121b; color: #ffe100; font: 400 32px/1 var(--head); text-align: center; }
 #clock div { order: 3; height: 9px; margin-left: -1px; border-radius: 0 5px 5px 0; background: rgba(0, 0, 0, .28); overflow: visible; }
 #clock i { border-radius: 0 5px 5px 0; background: repeating-linear-gradient(115deg, #fff1cf 0 6px, #d9a962 6px 10px); animation-name: burn; }
-#clock.soon { background: none; box-shadow: none; color: #fff; animation: tremble .16s linear infinite; }
+#clock.soon { background: none; box-shadow: none; color: #fff; }
 #clock.soon span, #clock.soon b { background: #f02a1e; color: #fff; }
 #clock.soon div { background: rgba(0, 0, 0, .28); }
 #clock.soon i { background: repeating-linear-gradient(115deg, #fff1cf 0 6px, #ff9d3a 6px 10px); }
@@ -169,7 +169,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .t-quiz .talk p:nth-child(2) { animation-delay: calc(750ms - var(--s)); }
 .on .t-quiz .talk p:nth-child(3) { animation-delay: calc(1250ms - var(--s)); }
 .on .t-quiz .talk p:nth-child(4) { animation-delay: calc(1750ms - var(--s)); }
-.on .tape::before { background-size: 50.9px 100%; animation: tape 1s linear infinite; }
+.on .tape::before { background-size: 50.9px 100%; }
 
 /* ---------- the answer: bars race, then bang ---------- */
 .on .p-show.t-quiz { --hit: 1000ms; }
@@ -221,7 +221,6 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .wall span { --k2: #fff; padding: 7px 14px 8px; border-radius: 13px; background: var(--k2); color: #1d1000; font: 900 calc(18px + 18px * var(--k))/1.25 var(--body); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
 .wall span:nth-child(4n+2) { --k2: #ffd1e3; } .wall span:nth-child(4n+3) { --k2: #c9f7a5; } .wall span:nth-child(4n) { --k2: #bfe6ff; }
 .wall .mine { --k2: #ffe100; }
-.wall.led span { font-size: calc(17px + 8px * var(--k)); }
 .wall small { font: 800 13px/1 var(--body); }
 .on .wall span { rotate: -1.6deg; animation: slap .4s var(--slam) both; animation-delay: calc(180ms + var(--i) * 130ms - var(--s)); }
 .on .wall span:nth-child(3n+2) { rotate: 2deg; } .on .wall span:nth-child(3n) { rotate: -.4deg; }
@@ -331,7 +330,6 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 @keyframes gone { to { opacity: 0; transform: scale(1.22); } }
 @keyframes blink { from { opacity: 1; } to { opacity: .25; } }
 @keyframes burn { to { clip-path: inset(0 100% 0 0); } }
-@keyframes tremble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-2px, 1px) rotate(-.4deg); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, -1px) rotate(.4deg); } }
 @keyframes final { from { transform: scale(1.7); opacity: .7; } 30% { transform: scale(1); opacity: .26; } to { opacity: .16; } }
 @keyframes punch { from { opacity: 0; transform: scale(.55) translateY(24px); } 40% { opacity: 1; } }
 @keyframes fadein { from { opacity: 0; } }
@@ -433,3 +431,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on #hold .slam { text-shadow: .035em .035em 0 #7d0007, .07em .07em 0 #7d0007; line-height: 1.16; }
 .on #hold::before, .on #hold::after { height: 34px; background-size: 50.9px 100%; animation: tape .7s linear infinite; }
 .still .t-start h1 { font-size: min(23vw, 116px); }
+.on .cap p { font: 900 21px/1.35 var(--body); }
+.measured, .measured * { animation: none !important; }
+.on.asking .map { --w: min(100%, (100dvh - 294px) * .87); }
+@media (max-height: 600px) { .on [data-digits="3"] .num { font-size: min(36vw, 20.5dvh); } .t-people .body { gap: 8px; } .on.asking .map { --w: min(100%, (100dvh - 300px) * .87); } }

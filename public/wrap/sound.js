@@ -143,18 +143,18 @@
   const names = {
     drop: () => { hit('drop', 1, { keep: true }); hit('waa3', 0.7, { at: 0.12, to: 'crowd', keep: true }); },
     spin: (secs = 1.5) => { for (let t = 0, gap = 0.04; t < secs; t += gap, gap *= 1.045) hit('reel', 0.45, { at: t, rate: rnd(0.9, 1.15) }); },
-    stop: (i = 0) => hit('clack', 0.9, { rate: step(i * 2) }),
+    stop: (i = 0) => hit('clack', 0.6, { rate: step(i * 2) }),
     hit: () => hit('hit', 1, { keep: true }),
     slam: (i = 0, last) => { hit(last ? 'drop' : 'hit', last ? 1 : 0.85, { rate: last ? 1 : step(i * 1.5), keep: true }); hit('taiko', 0.9, { rate: 1 + i * 0.05, keep: true }); if (last) hit('waa2', 0.8, { at: 0.1, to: 'crowd', keep: true }); },
     cheer: () => hit('waa2', 0.85, { to: 'crowd', keep: true }),
-    pops: (n = 4) => { for (let i = 0; i < Math.min(n, 14); i++) hit('pop', 0.5, { at: 0.12 + i * 0.085, rate: step(i * 1.7) }); },
+    pops: (n = 4) => { for (let i = 0; i < Math.min(n, 14); i++) hit('pop', 0.32, { at: 0.12 + i * 0.085, rate: step(i * 1.7) }); },
     rise: (secs = 4) => hit('rise', 0.55, { rate: 4 / secs }),
     blast: () => hit('blast', 0.95, { keep: true }),
     roll: (secs = 1) => hit('roll', 0.8, { rate: 1 / secs }),
     win: () => { hit('win', 0.95, { keep: true }); hit('waa2', 0.8, { at: 0.1, to: 'crowd', keep: true }); },
     lose: () => hit('lose', 0.85, { keep: true }),
     hold: () => { stopMusic(0.06); hit('whoosh', 0.9, { rate: 0.6, keep: true }); hit('reel', 0.9, { rate: 0.5 }); },
-    whoosh: () => hit('whoosh', 0.6, { rate: rnd(0.9, 1.15) }),
+    whoosh: () => hit('whoosh', 0.35, { rate: rnd(0.9, 1.15) }),
     shutter: () => hit('shutter', 0.9),
     calm: () => hit('calm', 0.6),
     tick: (k = 5) => hit('heart', 0.65 + (5 - k) * 0.09, { rate: 1 + (5 - k) * 0.055, keep: true }),
@@ -216,17 +216,17 @@
 
   // What plays on which card: [loop, loudness, how open the sound is in Hz].
   function pick({ type, phase, mode }) {
-    if (mode === 'wait') return ['wait', 0.5];
+    if (mode === 'wait') return ['wait', 0.4];
     if (type === 'finale' || phase === 'title') return null;
-    if (type === 'farewell') return ['calm', 0.8];
-    if (type === 'results') return ['final', 0.6];
-    if (type === 'bow') return ['final', 0.9];
-    if (type === 'draw' && phase === 'ask') return ['wait', 0.75];
-    if ((type === 'quiz' || type === 'number') && phase === 'ask') return ['think', 0.8];
-    if (phase === 'ask' && mode === 'live') return ['main', 0.6, 750];
-    if (type === 'photos') return ['main', 0.55];
+    if (type === 'farewell') return ['calm', 0.7];
+    if (type === 'results') return ['final', 0.45];
+    if (type === 'bow') return ['final', 0.75];
+    if (type === 'draw' && phase === 'ask') return ['wait', 0.55];
+    if ((type === 'quiz' || type === 'number') && phase === 'ask') return ['think', 0.55];
+    if (phase === 'ask' && mode === 'live') return ['main', 0.45, 750];
+    if (type === 'photos') return ['main', 0.4];
     if (mode !== 'live') return ['wait', 0.4];
-    return ['main', 0.85];
+    return ['main', 0.55];
   }
   let timer = null, calmer = null;
   function scene(d) {

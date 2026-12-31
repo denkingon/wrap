@@ -239,16 +239,21 @@
     const n = 9, k = Array.from({ length: n + 1 }, (_, i) => { const f = i === n ? 0 : Math.pow(1 - i / n, 1.4) * size; return { transform: `translate(${rnd(-f, f).toFixed(1)}px, ${rnd(-f, f).toFixed(1)}px) rotate(${(rnd(-f, f) * .07).toFixed(2)}deg)` }; });
     stage.animate(k, { duration: ms });
   }
+  const flashed = [];
   function flash(color = '#fff', strength = .8, ms = 220) {
     if (still) return;
+    while (flashed.length && now() - flashed[0] > 1000) flashed.shift();
+    if (flashed.length > 1) return; // never more than two in a second: fast flashing can make people ill
+    flashed.push(now());
     flashes.style.background = color;
     flashes.animate([{ opacity: strength }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
   }
   const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* not allowed */ } };
-  // The big one.
-  function boom(x = .5, y = .45, { power = 1, kinds, colors, shake = 10, light = .75, lines = true, bits = 0 } = {}) {
+  // The big one. Most of the show is calm, so that the few big moments are big:
+  // Start, a right answer, the title of the number game, "hold on!" and midnight.
+  function boom(x = .5, y = .45, { power = 1, kinds, colors, shake = 0, light = 0, lines = false, bits = 0 } = {}) {
     burst(x, y, { power, kinds });
-    ring(x, y, { size: power });
+    ring(x, y, { size: power * .8 });
     if (lines) rush(320 + 120 * power, { x, y });
     if (light) flash('#fff', light, 200);
     if (shake) quake(shake * power, 380);
@@ -273,7 +278,7 @@
   let hush = 0, hushTo = 0, hushFrom = 0, running = true, slow = 0, seen = 0, last = 0, odd = false;
   function beat(n) {
     kick = energy;
-    if (energy > .25 && n % 4 === 0 && P) { gust(undefined, .7 + energy * .5); if (energy > .7) gust(); }
+    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % 8 === 0)) gust(undefined, .5 + energy * .5);
     scene?.beat?.(n);
     wave(n);
   }
@@ -329,6 +334,15 @@
     const lines = [...node.querySelectorAll('.slam span')], room = box.w - 46, all = lines.map((n) => Math.min(room / em(n.textContent), box.h * .185)), k = Math.min(1, (box.h - 190) / (all.reduce((a, b) => a + b, 0) * 1.12));
     lines.forEach((n, i) => { n.style.fontSize = Math.floor(all[i] * k) + 'px'; });
   }
+  // Whatever the phone and the language, the whole card is on the screen: its title gets smaller until it is.
+  function fit(node) {
+    const over = () => node.scrollHeight - node.clientHeight > 1;
+    if (!over()) return;
+    node.classList.add('measured'); // buttons that are still flying in would count as too low
+    const all = [...node.querySelectorAll('h2, .wall > *')].map((n) => [n, parseFloat(getComputedStyle(n).fontSize)]);
+    for (let z = .95; z > .64 && over(); z -= .05) for (const [n, px] of all) n.style.fontSize = Math.max(13, px * z).toFixed(1) + 'px';
+    node.classList.remove('measured');
+  }
   const dress = {
     stat: reels, people: reels,
     quiz(node, d) {
@@ -351,10 +365,8 @@
     },
     write(node, d) {
       const wall = node.querySelector('.wall');
-      if (!wall) return;
-      if (wall.querySelector('i')) wall.classList.add('led');
       // Late words make the page draw the wall again: carry on, don't start over.
-      if (d.phase === 'show') { const at = cur.at; new MutationObserver(() => { wall.classList.toggle('led', !!wall.querySelector('i')); node.style.setProperty('--s', Math.round(now() - at) + 'ms'); }).observe(wall, { childList: true }); }
+      if (wall && d.phase === 'show') { const at = cur.at; new MutationObserver(() => { node.style.setProperty('--s', Math.round(now() - at) + 'ms'); fit(node); }).observe(wall, { childList: true }); }
     },
     farewell(node) {
       node.querySelectorAll('.lines h2').forEach((h, i) => { const text = h.textContent, pics = [...h.children]; h.setAttribute('aria-label', text); h.style.setProperty('--l', i); for (const x of pics) x.style.setProperty('--k', text.length + 2); h.replaceChildren(...Array.from(text).map((c, k) => (c === '\n' ? el('br') : el('span', { style: `--k:${k}`, class: 'ch', 'aria-hidden': 'true' }, c))), ...pics); });
@@ -394,7 +406,7 @@
       const r = n.getBoundingClientRect(), x = r.left - box.left + r.width / 2, y = r.top - box.top + r.height / 2;
       return { i, hx: x, hy: y, r: r.width / 2 + .5, x: x + rnd(-60, 60), y: -rnd(20, 500), vx: 0, vy: 0, at: wait / 1000 + (i % 15) * .018 + Math.floor(i / 15) * .05, c: pick(colors) };
     });
-    const mine = flock = { all, hop(n) { for (const b of all) setTimeout(() => { b.vy -= 210; }, (n % 2 ? b.i % 15 : 14 - (b.i % 15)) * 26); }, blast(x, y) { for (const b of all) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, f = Math.max(0, 1 - d / 210) * 1500; b.vx += (dx / d) * f; b.vy += (dy / d) * f; } } };
+    const mine = flock = { all };
     const t0 = now();
     behind.add((dt, g) => {
       if (flock !== mine) return false;
@@ -406,151 +418,116 @@
       }
     });
   }
-  // Rays turning behind the words, as long as the card is up.
-  function rays(x, y, color = 'rgba(255,255,255,.2)', wait = 0) {
-    if (still) return;
-    const mine = cur; let t = -wait / 1000, a = rnd(0, 1);
-    behind.items.unshift((dt, g) => {
-      if (cur !== mine) return false;
-      t += dt; if (t < 0) return;
-      a += dt * .32;
-      const R = Math.hypot(box.w, box.h) * Math.min(1, t * 4), n = 13;
-      g.globalAlpha = Math.min(1, t * 3) * (.75 + kick * .4); g.fillStyle = color; g.translate(px(x), py(y)); g.rotate(a); g.beginPath();
-      for (let i = 0; i < n; i++) { const q = (i / n) * 6.283; g.moveTo(0, 0); g.lineTo(Math.cos(q) * R, Math.sin(q) * R); g.lineTo(Math.cos(q + .24) * R, Math.sin(q + .24) * R); }
-      g.fill();
-    });
-  }
-
   // What happens once, when a card comes up or turns to its answer.
   const HIT = 1000; // two beats of not knowing, then the answer
   const scenes = {
     start() {
-      energy = 1;
-      if (P) Object.assign(P.look, { fade: 1.9 });
-      boom(.5, .5, { power: 2, shake: 16, light: 1, bits: 130 });
-      rays(.5, .5, 'rgba(255,255,255,.13)');
+      energy = .8;
+      if (P) Object.assign(P.look, { fade: 1.6 });
+      boom(.5, .5, { power: 1.7, shake: 12, light: .85, lines: true, bits: 90 });
       sound('drop');
-      [[.2, .2, 0], [.82, .3, 1], [.18, .78, 2], [.84, .82, 3], [.5, .5, 0]].forEach(([x, y, k], i) => later(500 + i * 500, () => { boom(x, y, { power: i === 4 ? 1.7 : 1, kinds: i === 4 ? undefined : [k, k, k, (k + 1) % 4], shake: 9, light: i === 4 ? .5 : 0, bits: 26, colors: i === 4 ? SPICE : [SPICE[k], '#fff'] }); sound('stop', i); }));
+      // Then the four buildings, one after another.
+      [[.2, .2], [.82, .3], [.18, .78], [.84, .82]].forEach(([x, y], k) => later(500 + k * 500, () => { burst(x, y, { power: .9, kinds: [k] }); sound('stop', k); }));
     },
     stat(d, s) {
-      energy = .9;
+      energy = .2;
       const digits = Number(d.node.dataset.digits) || 4, end = 750 + (digits - 1) * 250;
       if (s < 300) storm(1722, end + 200);
       sound('spin', end / 1000);
-      for (let i = 0; i < digits; i++) later(750 + i * 250 - s, () => { quake(5 + i * 2, 160); sound('stop', i); buzz(20); });
-      later(end - s, () => { boom(.5, .42, { power: 1.7, shake: 15, bits: 70, colors: ['#ffb800', '#fff', '#ff7ab8'] }); sound('hit'); });
+      for (let i = 0; i < digits; i++) later(750 + i * 250 - s, () => { sound('stop', i); buzz(15); });
+      later(end - s, () => { boom(.5, .42, { power: .8, shake: 6 }); sound('hit'); });
     },
     people(d, s) {
-      energy = .9;
+      energy = .2;
       const digits = Number(d.node.dataset.digits) || 3, end = 750 + (digits - 1) * 250;
       sound('spin', end / 1000);
-      for (let i = 0; i < digits; i++) later(750 + i * 250 - s, () => { quake(5 + i * 2, 160); sound('stop', i); buzz(20); });
-      later(end - s, () => { boom(.5, .3, { power: 1.5, shake: 13, bits: 70, colors: ['#ff3ea5', '#16c7ff', '#ffc400', '#fff'] }); sound('hit'); sound('cheer'); });
+      for (let i = 0; i < digits; i++) later(750 + i * 250 - s, () => { sound('stop', i); buzz(15); });
+      later(end - s, () => { boom(.5, .3, { power: .7, shake: 5 }); sound('hit'); });
       requestAnimationFrame(() => swarm(d.node, end + 200 - s));
-      scene = { beat(n) { flock?.hop(n); } };
     },
     ask(d) { // any question
-      energy = .55;
-      later(100, () => sound('pops', d.node.querySelectorAll('.opt').length || 6));
-      for (let k = 5; k > 0; k--) later(d.left - k * 1000, () => heart(k));
-      later(d.left - 4000, () => sound('rise', 4));
+      energy = .15;
+      later(100, () => sound('pops', d.node.querySelectorAll('.opt').length || 4));
+      for (let k = 3; k > 0; k--) later(d.left - k * 1000, () => heart(k));
     },
     quizshow(d, s) {
-      energy = .5;
-      const fuse = [.5, .1];
-      boom(...fuse, { power: 1.1, shake: 10, light: .55 });
-      sound('blast');
+      energy = .15;
       sound('roll', HIT / 1000);
       later(HIT - s, () => {
         const text = d.node.querySelector('.verdict')?.textContent || '';
         const good = stage.querySelector('.opt.yes'), at = good ? where(good) : { x: .5, y: .4 };
         if (d.right) {
-          energy = 1;
-          cut(text, 'win', 1100);
-          rays(.5, .4);
-          boom(.5, .42, { power: 1.9, shake: 16, light: .9, bits: 90 });
-          later(250, () => chips(50, 0, .75, { power: 1.25 }));
-          later(500, () => chips(50, 1, .75, { power: 1.25 }));
+          cut(text, 'win', 1000);
+          boom(.5, .42, { power: 1.2, shake: 8, light: .4, bits: 60 });
           sound('win');
-          buzz([60, 40, 60, 40, 140]);
+          buzz([60, 40, 140]);
         } else {
-          energy = .3;
-          cut(text, 'lose', 1100);
-          quake(9, 420);
           sound('lose');
-          buzz(180);
+          buzz(120);
         }
-        later(700, () => { ring(at.x, at.y, { color: '#ffe100', size: .5, on: front }); sparks(26, at.x, at.y); });
+        later(700, () => ring(at.x, at.y, { color: '#ffe100', size: .35, width: 16, on: front }));
         const c = about(d);
-        if (c?.big) later(300, () => rain(c.choices[c.answer].ja, 16));
+        if (c?.big) later(300, () => rain(c.choices[c.answer].ja, 9));
       });
     },
-    reveal(d, s) { // answers of everyone: the map, the words, the number
-      energy = .85;
-      boom(.5, .1, { power: 1.3, shake: 10, light: .6, bits: 50 });
-      sound('blast');
-      later(500 - s, () => sound('pops', 12));
+    reveal(d, s) { // the words and drawings of everyone
+      energy = .15;
+      later(150 - s, () => sound('pops', 8));
     },
     // Everyone lights up on the map, one after another, and each one is heard.
     japan(d, s) {
-      energy = .8;
-      flash('#fff', .55); quake(8, 300); ring(.5, .55, { size: 1.1, width: 30 });
-      sound('blast');
+      energy = .15;
       later(40 - s, () => {
         const dots = [...d.node.querySelectorAll('.map .dot, .map-places i')].sort(() => Math.random() - .5), n = Math.min(26, dots.length);
         for (let i = 0; i < n; i++) later(120 + Math.sqrt(i / n) * 1450 - s, () => {
-          const at = where(dots[i]), c = dots[i].lastElementChild?.getAttribute('fill') || dots[i].style.background, k = SPICE_OF[c] ?? -1;
-          pinch(at.x, at.y, k, 1.5); sparks(5, at.x, at.y, { power: .4, colors: [k < 0 ? '#fff' : SPICE[k], '#fff'] });
+          const at = where(dots[i]), c = dots[i].lastElementChild?.getAttribute('fill') || dots[i].style.background;
+          pinch(at.x, at.y, SPICE_OF[c] ?? -1, .8);
           if (i % 2 === 0) sound('stop', (i / 2) % 12);
         });
       });
-      later(1750 - s, () => { const me = d.node.querySelector('.map .me'), at = me ? where(me) : { x: .5, y: .5 }; boom(at.x, at.y, { power: 1.3, shake: 11, light: .45, lines: false, bits: 60 }); sound('hit'); sound('cheer'); });
+      later(1750 - s, () => { const me = d.node.querySelector('.map .me'), at = me ? where(me) : { x: .5, y: .5 }; ring(at.x, at.y, { size: .4, width: 12 }); sound('hit'); });
     },
-    // Line by line, each one harder than the last.
+    // Line by line, and the last one hits.
     title(d, s) {
       energy = 0;
       sound('whoosh');
       const lines = [...d.node.querySelectorAll('.slam span')], n = lines.length;
       lines.forEach((line, i) => later(430 + i * 260 - s, () => {
         const at = where(line), last = i === n - 1;
-        boom(.5, at.y, { power: last ? 2.4 : 1 + i * .12, shake: last ? 20 : 8 + i * 2, light: last ? 1 : .35, lines: last, bits: last ? 150 : 16, kinds: last ? undefined : [i % 4, (i + 1) % 4] });
+        if (last) boom(.5, at.y, { power: 1.8, shake: 14, light: .8, lines: true, bits: 90 }); else { quake(4 + i, 180); pinch(.5, at.y, i % 4, 2.4); }
         sound('slam', i, last);
-        if (last) { energy = 1; rays(.5, at.y, 'rgba(255,255,255,.16)'); }
       }));
     },
     number(d, s) {
-      energy = .8;
-      boom(.5, .1, { power: 1.2, shake: 10, light: .6 });
-      sound('blast');
-      later(HIT - s, () => { const n = stage.querySelector('.bigpick') || d.node, at = where(n); boom(at.x, at.y, { power: 1.3, light: .4, bits: 60 }); sound('hit'); });
+      energy = .15;
+      sound('roll', HIT / 1000);
+      later(HIT - s, () => { const n = stage.querySelector('.bigpick') || d.node, at = where(n); boom(at.x, at.y, { power: 1, shake: 6, bits: 36 }); sound('hit'); });
     },
-    photos() { energy = .4; flash('#fff', .9, 260); sound('shutter'); },
+    photos() { energy = .1; flash('#fff', .5, 260); sound('shutter'); },
     farewell() {
       energy = 0;
-      if (P) Object.assign(P.look, { wind: [0, 26], fade: .45, curl: 8 });
+      if (P) Object.assign(P.look, { wind: [0, 26], fade: .6, curl: 8 });
       sound('calm');
-      scene = { beat() { for (let i = 0; i < 2; i++) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .02), pick([0, 3, 3, 2]), rnd(1, 2), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(3); } };
-      embers(26);
+      scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
+      embers(16);
     },
     bow() {
-      energy = .9;
-      boom(.5, .5, { power: 1.8, shake: 14, light: .8, bits: 90 });
+      energy = .3;
+      boom(.5, .5, { power: 1.2, shake: 8, light: .35, bits: 50 });
       sound('hit');
     },
     // The bars shoot up one after another, then the hour slams in.
     chart(d, s) {
-      energy = .85;
-      if (s < 300) { burst(...ORIGINS[turn % 6], { power: 1.1 }); flash('#fff', .5); sound('whoosh'); }
+      energy = .2;
       const bars = [...d.node.querySelectorAll('.chart i')], n = bars.length, top = bars.findIndex((b) => b.classList.contains('hi'));
       for (let i = 0; i < n; i += 2) later(350 + i * 48 - s, () => sound('stop', (i / 2) % 8));
       later(1600 - s, () => {
-        const at = bars[top] ? where(bars[top]) : { x: .8, y: .5, r: { top: box.h / 2 } }, y = (at.r.top - box.top) / box.h;
-        boom(at.x, y, { power: 1.6, shake: 14, light: .8, bits: 80, colors: ['#ffc400', '#fff', '#ff3ea5', '#16c7ff'] });
-        rays(at.x, y, 'rgba(255,255,255,.16)');
+        const at = bars[top] ? where(bars[top]) : { x: .8, y: .5, r: { top: box.h / 2 } };
+        boom(at.x, (at.r.top - box.top) / box.h, { power: .7, shake: 6 });
         sound('hit');
       });
     },
-    results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: 1.4, shake: 6, light: .4, bits: 110 }); sound('win'); },
+    results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: .9, bits: 70 }); sound('win'); },
     finale() { energy = 0; running = false; },
   };
   // Glowing specks drifting up, for the quiet part.
@@ -561,13 +538,11 @@
       behind.add((dt, g) => { t += dt; if (t > end) return false; y -= v * dt; x += Math.sin(t * 1.4 + w) * 12 * dt; g.globalAlpha = Math.sin((t / end) * 3.14) * .9; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha *= .25; g.beginPath(); g.arc(x, y, r * 3.4, 0, 7); g.fill(); });
     }
   }
-  // The last five seconds of a question.
+  // The last three seconds of a question.
   function heart(k) {
     sound('tick', k);
-    buzz(k <= 3 ? [30, 60, 30] : 20);
-    quake(2 + (5 - k) * 1.6, 200);
-    kick = 1.3;
-    app.animate([{ boxShadow: `inset 0 0 0 ${10 + (5 - k) * 4}px rgba(255, 225, 0, .9)` }, { boxShadow: 'inset 0 0 0 0 rgba(255, 225, 0, 0)' }], { duration: 420, easing: 'ease-out', pseudoElement: '::after' });
+    buzz(20);
+    app.animate([{ boxShadow: 'inset 0 0 0 8px rgba(255, 225, 0, .85)' }, { boxShadow: 'inset 0 0 0 0 rgba(255, 225, 0, 0)' }], { duration: 420, easing: 'ease-out', pseudoElement: '::after' });
   }
 
   const ASKS = new Set(['quiz', 'poll', 'map', 'write', 'number', 'draw']);
@@ -586,7 +561,10 @@
     node.style.setProperty('--s', Math.round(s) + 'ms');
     node.style.setProperty('--b', loop(4000));
     dress[d.type]?.(node, d);
+    // The video fills the phone when it is nearly the same shape.
+    if (d.type === 'finale') { const v = node.querySelector('video'), full = () => { const r = v.videoWidth / v.videoHeight / (v.clientWidth / v.clientHeight); v.style.objectFit = r > .74 && r < 1.35 ? 'cover' : ''; }; if (v) { full(); v.addEventListener('loadedmetadata', full); } }
     queueMicrotask(() => { // after the page has set its own
+      if (!['cover', 'draw', 'results', 'photos', 'finale'].includes(d.type)) fit(node);
       const bg = THEMES[name][0];
       app.style.backgroundColor = bg;
       document.querySelector('meta[name=theme-color]').content = bg;
@@ -598,20 +576,20 @@
     scene = flock = null;
     running = true;
     hushTo = 0;
-    if (P) Object.assign(P.look, { wind: [0, 0], fade: 1.1, drag: 1.6, curl: 14 });
+    if (P) Object.assign(P.look, { wind: [0, 0], fade: 1.7, drag: 1.6, curl: 14 });
     if (fresh) {
       const [x, y] = ORIGINS[turn++ % ORIGINS.length];
       if (theme !== name || !cur) paint(name, x, y, s > 1500 ? 0 : 420);
       app.dataset.card = d.type;
-      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { boom(x, y, { power: 1.35, shake: 9, light: .5 }); sound('whoosh'); }
-      if (d.type === 'farewell') burst(x, y, { power: .7, n: 12 });
-      if (d.type === 'stat' || d.type === 'people') { burst(x, y, { power: 1 }); flash('#fff', .5); }
+      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
+      if (d.type === 'farewell') burst(x, y, { power: .4, n: 6 });
+      if (['stat', 'people', 'chart'].includes(d.type)) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
     }
     pit.on = d.type === 'cover';
     if (d.type !== 'photos' && d.type !== 'finale') quiet(node, d.type === 'start' ? 5000 : 650, d.type === 'cover' ? .5 : .88);
     const key2 = d.phase === 'title' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
     if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
-    else energy = .4;
+    else energy = .15;
     window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero, held: now() - held < 400 });
   }
   // The show is over, the music stops: hold on!
@@ -622,12 +600,12 @@
     if (!node) return;
     fill(node);
     sound('hold');
-    [...node.querySelectorAll('.slam span')].forEach((n, i, all) => setTimeout(() => { const last = i === all.length - 1; flash('#fff', last ? .9 : .5, 200); node.animate(still ? [] : [{ transform: `translate(${last ? 14 : 8}px, -6px)` }, { transform: `translate(-${last ? 11 : 6}px, 7px)` }, { transform: 'none' }], { duration: 260 }); ring(.5, .5, { size: 1.2, width: 36, on: front }); if (last) chips(70, .5, .55, { power: 1.1, up: 0 }); buzz(last ? [60, 40, 90] : 40); sound('slam', i * 3, last); }, 420 + i * 260));
+    [...node.querySelectorAll('.slam span')].forEach((n, i, all) => setTimeout(() => { const last = i === all.length - 1; flash('#fff', last ? .9 : .5, 200); node.animate(still ? [] : [{ transform: `translate(${last ? 14 : 8}px, -6px)` }, { transform: `translate(-${last ? 11 : 6}px, 7px)` }, { transform: 'none' }], { duration: 260 }); ring(.5, .5, { size: 1.2, width: 36, on: front }); if (last) chips(50, .5, .55, { power: 1.1, up: 0 }); buzz(last ? [60, 40, 90] : 40); sound('slam', i * 3, last); }, 420 + i * 260));
   });
   // Two people who did not know it a second ago.
   document.addEventListener('wrap:match', () => {
     const b = window.WRAP_PAIR?.box, r = b?.isConnected ? where(b).r : null, y = r ? clamp((r.top + 60 - box.top) / box.h, .15, .8) : .3;
-    boom(.5, y, { power: 1.8, shake: 12, light: .85, bits: 110 });
+    boom(.5, y, { power: 1.2, shake: 6, light: .3, bits: 70 });
     sound('win');
   });
   const safely = (fn) => (ev) => { try { fn(ev.detail || {}, ev); } catch (e) { console.error(e); } };
@@ -636,10 +614,8 @@
   document.addEventListener('wrap:answer', safely(({ node }) => {
     if (!node) return;
     const at = where(node), own = window.WRAP_CROWD?.me?.b, i = node.closest('.map') ? (own < 4 ? own : -1) : [...node.parentNode.children].indexOf(node) % 4;
-    pinch(at.x, at.y, i, 2.6);
-    ring(at.x, at.y, { size: .35, ms: 420, width: 18, on: front });
-    sparks(24, at.x, at.y);
-    quake(5, 180);
+    pinch(at.x, at.y, i, 1.8);
+    ring(at.x, at.y, { size: .28, ms: 420, width: 14, on: front });
     buzz([15, 25, 45]);
     sound('lock');
   }));
@@ -652,11 +628,10 @@
     hushTo = 0;
     theme = 'ten';
     pit.jump(1.1);
-    burst(.5, .5, { power: 1 + (10 - n) * .11 });
-    ring(.5, .5, { size: 1.2, width: 34 });
-    if (n <= 5) rush(300, { open: .34 });
-    flash('#fff', n <= 3 ? .8 : .45, 160);
-    quake(6 + (10 - n), 300);
+    burst(.5, .5, { power: .6 + (10 - n) * .11 });
+    ring(.5, .5, { size: 1, width: 24 });
+    if (n <= 3) { rush(300, { open: .34 }); flash('#fff', .5, 160); }
+    quake(3 + (10 - n) * .8, 300);
     buzz(n <= 3 ? [50, 40, 80] : 35);
     sound('count', n);
   }));
@@ -664,8 +639,7 @@
   document.addEventListener('wrap:sheep', safely(({ n, of }) => {
     if (!n) return;
     const last = n === of;
-    sparks(last ? 40 : 7, .5, .56, { power: last ? 1 : .45 });
-    if (last) { chips(90, .5, .55, { power: 1.1 }); quake(12, 400); flash('#fff', .5); sound('hit'); } else { quake(2.5, 110); sound('stop', n % 8); }
+    if (last) { chips(50, .5, .55, { power: 1 }); quake(6, 300); sound('hit'); } else sound('stop', n % 8);
   }));
 
   // ---------- midnight ----------
@@ -677,7 +651,7 @@
     energy = 1;
     sound('newyear');
     if (P) Object.assign(P.look, { fade: .7, drag: 1.2, curl: 16 });
-    boom(.5, .45, { power: 2.4, shake: 18, light: 1, bits: 160 });
+    boom(.5, .45, { power: 2.2, shake: 14, light: 1, lines: true, bits: 140 });
     const shoot = () => { if (!year) return; firework(rnd(.12, .88), rnd(.1, .42), Math.random() < .5 ? SPICE : [pick(SPICE), '#fff'], rnd(.8, 1.4)); setTimeout(shoot, rnd(300, 900)); };
     setTimeout(shoot, 700);
   }));
@@ -716,8 +690,8 @@
       { transform: at(rise, 2, r, drift), opacity: 0 },
     ], { duration: ms, fill: 'both' });
     const cx = (x + w / 2) / box.w;
-    pinch(cx, .97, kind, mine ? 1.7 : 1.1);
-    setTimeout(() => { if (!node.isConnected && year) return; pinch((x + drift + w / 2) / box.w, (top + h / 2 - h) / box.h, kind, mine ? 1.8 : 1.2); if (year) firework((x + drift + w / 2) / box.w, clamp(top / box.h * .7, .08, .5), kind < 0 ? SPICE : [SPICE[kind], '#fff'], mine ? 1.3 : .8); }, ms * .97);
+    pinch(cx, .97, kind, mine ? 1.1 : .6);
+    setTimeout(() => { if (!node.isConnected && year) return; if (mine) pinch((x + drift + w / 2) / box.w, (top + h / 2 - h) / box.h, kind, 1); if (year) firework((x + drift + w / 2) / box.w, clamp(top / box.h * .7, .08, .5), kind < 0 ? SPICE : [SPICE[kind], '#fff'], mine ? 1.3 : .8); }, ms * .97);
     if (mine) { buzz(12); sound('stamp'); }
   }));
 
@@ -776,15 +750,14 @@
     if (level > .84 && t - peaked > 3200) { // the whole place goes up
       peaked = t;
       const on = app.classList.contains('asking') ? behind : front;
-      chips(60, -.02, .82, { power: 1.35, on }); chips(60, 1.02, .82, { power: 1.35, on });
-      ring(.5, .9, { size: 1.5, width: 40 }); quake(9, 360); buzz([30, 30, 60]);
-      for (let i = 0; i < 9; i++) P?.throw((i + .5) / 9, 1.02, .07, i % 4, 1.8, rnd(-.3, .3), -rnd(2, 3.4), 3);
+      chips(36, -.02, .82, { power: 1.3, on }); chips(36, 1.02, .82, { power: 1.3, on });
+      buzz([30, 30, 60]);
     }
     if (!fans.length) return;
     if (t - groundAt > 500) { groundAt = t; ground = dockTop(); }
     // Beams of light over their heads.
     if (level > .5) {
-      const a = Math.min(1, (level - .5) * 2.6) * .34;
+      const a = Math.min(1, (level - .5) * 2.6) * .2;
       for (let i = 0; i < 4; i++) {
         const X = box.w * (i + .5) / 4, q = Math.sin(t / 900 + i * 1.9) * .5, L = box.h * .95, tx = X + Math.sin(q) * L, ty = ground - Math.cos(q) * L, beam = g.createLinearGradient(X, ground, tx, ty);
         beam.addColorStop(0, '#fff'); beam.addColorStop(1, 'rgba(255,255,255,0)');
@@ -818,7 +791,7 @@
   function wave(n) {
     if (!fans.length) return;
     for (const f of fans) if (f.t < f.life && f.h === 0) f.hv = 170 + level * 330 + rnd(0, 60);
-    if (level > .3) for (let i = 0; i < 1 + level * 5; i++) { const f = pick(fans); P?.throw(f.x / box.w, ground / box.h, rnd(.03, .06), f.kind < 0 ? n % 4 : f.kind, .8 + level, rnd(-.3, .3), -(.7 + level * 2.2) * rnd(.7, 1.2), 2.6); }
+    if (level > .5) for (let i = 0; i < level * 3; i++) { const f = pick(fans); P?.throw(f.x / box.w, ground / box.h, rnd(.03, .06), f.kind < 0 ? n % 4 : f.kind, .8 + level, rnd(-.3, .3), -(.7 + level * 2.2) * rnd(.7, 1.2), 2.6); }
   }
 
   // ---------- live, and how many are watching ----------
