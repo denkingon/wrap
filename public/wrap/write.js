@@ -19,14 +19,13 @@
   const L = (k) => t(UI[k], lang());
   const qs = new Map();
 
-  // lead: optional words that every idea starts with. They are shown, never sent.
+  // lead: optional words that every idea starts with. They are shown once, never sent.
   function question(id, ideas, lead) {
     let open = true, list = ideas.map((x) => [x.ja, 0]), mine = [], unanswered = 0, long = false;
     try { mine = JSON.parse(localStorage.getItem(KEY + id)) || []; } catch { /* nothing yet */ }
     // Ideas from content.json are counted in Japanese and shown in either language.
     const say = (text) => t(ideas.find((x) => x.ja === text) || text, lang());
     const first = () => (lead ? t(lead, lang()) + (lang() === 'ja' ? '' : ' ') : '');
-    const words = (text) => [lead ? el('i', null, first()) : '', say(text)];
     const bare = (text) => { for (const x of Object.values(lead || {})) if (text.startsWith(x)) return text.slice(x.length).trim(); return text; };
 
     const input = el('input', { type: 'text', enterkeyhint: 'send', autocomplete: 'off', maxlength: 60 });
@@ -83,13 +82,13 @@
             chips.append(b);
           }
           b.setAttribute('aria-pressed', String(mine.includes(text)));
-          b.firstChild.replaceChildren(...words(text));
+          b.firstChild.textContent = say(text);
           b.lastChild.textContent = n || '';
         }
       } else {
         const some = [...all].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         const top = some[0]?.[1] || 1;
-        wall.replaceChildren(...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, lead && el('i', null, first()), el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
+        wall.replaceChildren(lead && some.length ? el('p', { class: 'lead' }, first()) : '', ...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
       }
     }
     draw();
