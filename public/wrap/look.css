@@ -359,6 +359,16 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 @keyframes sways { 25% { transform: rotate(-4deg) translateY(-4px); } 75% { transform: rotate(4deg) translateY(-4px); } }
 .thrown img { width: var(--s); height: var(--s); object-fit: cover; border: 5px solid #fff; border-radius: 6px; }
 .thrown.shape img { object-fit: contain; border: 0; border-radius: 0; }
+/* A strip: three photos behind the words, then the cut-out at its right end (fx.js). */
+.strip img, .thrown.strip img { object-fit: cover; object-position: 100% 0; }
+.scenes, .scenes i { position: absolute; inset: 0; overflow: hidden; background: #080b24; }
+.scenes i { animation: fadein .7s ease-out both; animation-delay: calc(var(--at) - var(--s)); }
+.scenes b { position: absolute; background-size: 433.334% 100%; }
+.scenes i:last-child b { -webkit-mask: linear-gradient(transparent, #000 14%); mask: linear-gradient(transparent, #000 14%); }
+.scenes::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 11, 36, .74), rgba(8, 11, 36, .42) 46%, rgba(8, 11, 36, .16) 66%); }
+.on .t-farewell:has(.strip) .lines h2 span, .on .t-farewell:has(.strip) .lines h2 > :not(.ch) { animation-delay: calc(350ms + var(--l) * 1500ms + var(--k) * 45ms - var(--s)); }
+.on .strip svg { animation-delay: calc(5650ms - var(--s)); }
+.on .strip img { animation-delay: calc(6950ms - var(--s)), calc(7500ms - var(--s)); }
 
 /* ---------- one bows, then the whole room ---------- */
 .crowdof { position: absolute; inset: 0; overflow: hidden; -webkit-mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); }
