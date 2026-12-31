@@ -100,6 +100,9 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 .tape::before { content: ""; flex: none; height: 22px; margin: 0 -22px 14px; background: repeating-linear-gradient(-45deg, #ffd400 0 18px, #111 18px 36px); }
 .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .cell { aspect-ratio: 1; border-radius: 13px; background: #fff; color: #111; font-family: var(--head); font-weight: 900; font-size: 21px; padding: 0; }
+.t-number .cell { animation: dot .32s var(--ease) calc(var(--i) * 24ms) backwards; }
+.slam { margin: auto 0; font-size: min(14.6vw, 70px, 11.5vh); line-height: 1.22; letter-spacing: -.02em; }
+.slam span { display: block; width: max-content; transform-origin: 0 50%; animation: boom .34s var(--ease) calc(.35s + var(--i) * .26s) both; }
 .bigpick { display: flex; align-items: center; gap: 20px; }
 .bigpick .num { flex: none; min-width: 128px; height: 128px; padding: 0 14px; border-radius: 30px; display: grid; place-items: center; background: #fff; color: #111; font-size: 72px; }
 .emoji { width: max-content; font-size: 100px; line-height: 1.1; }
@@ -109,6 +112,10 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 .swell b { font-weight: 400; line-height: 1.1; will-change: transform; }
 .lines { display: flex; flex-direction: column; gap: 16px; }
 .lines h2 { font-size: clamp(30px, 9vw, 40px); }
+.lines svg { display: inline-block; width: 1.4em; height: 1.4em; margin: -.3em 0 -.2em -.25em; vertical-align: middle; overflow: visible; }
+.steam path { animation: steam 1.6s ease-in-out infinite alternate; }
+.steam path:nth-child(2) { animation-delay: -.8s; }
+@keyframes steam { from { transform: translateY(5px); } to { transform: translateY(-9px); } }
 .lines .rise { animation-delay: calc(.4s + var(--i) * .75s); animation-duration: .9s; }
 .bowing { animation: bow 1.5s ease-in-out .5s 2 both; transform-origin: 50% 90%; width: max-content; }
 .stripes { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; height: 34%; z-index: 0; }
@@ -402,3 +409,5 @@ header.dark #watching::before { background: #14783f; }
 .typing #maker .shapes button { height: 66px; }
 .typing #maker .stamp { --s: 48px; } .typing #maker .shapes .pill { --s: 38px; }
 @media (max-width: 350px) { #maker { padding-left: 14px; padding-right: 14px; } #maker .colors button { width: 30px; height: 30px; } }
+@media (max-height: 740px) { .t-number .cell { aspect-ratio: 1.2; } .t-number .grid { gap: 7px; } .asking .t-number .body { gap: 10px; } }
+@media (max-height: 640px) { .t-number .cell { aspect-ratio: 1.45; } .t-number .grid { gap: 6px; } .asking .t-number h2 { font-size: 21px; } .asking .t-number .body { gap: 8px; } }

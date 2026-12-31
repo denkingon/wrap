@@ -484,12 +484,13 @@
     },
     number(c) {
       const mine = answers[c.id];
+      if (mode === 'live' && now.phase === 'title') return [el('h1', { class: 'slam' }, L(c.slam || c.title).split('\n').map((x, i) => el('span', { style: `--i:${i}` }, x)))];
       if (asking() && mine !== undefined) {
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title),
           el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
       }
       if (mine === undefined && !showing()) {
-        const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', onclick: (ev) => {
+        const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', style: `--i:${i}`, onclick: (ev) => {
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
           answer(c.id, i + 1, ev.currentTarget);
         } }, i + 1)));
@@ -527,7 +528,7 @@
       return [closing.video, loud, nextBtn()];
     },
     farewell(c) {
-      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(h2(x), i)))), nextBtn()];
+      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && icon(x.icon)), i)))), nextBtn()];
     },
     bow(c) {
       return [el('div', { class: 'body' }, el('div', { class: 'emoji' }, el('div', { class: 'bowing' }, c.emoji)), rise(h2(c.title), 6)),
