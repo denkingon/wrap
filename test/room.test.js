@@ -22,18 +22,19 @@ test('stamps: only your own building and the shared ones, sent with who tapped',
   const room = new Room(() => [dead, s, other]);
   new Crowd({ room, buildings: 5, save: async () => {}, every: 5 });
   addStamps(room, 10);
-  room.message(s, fr('stamp', [1, 0, 0, 0, 0, 0, 0]));
+  room.message(s, fr('stamp', [1, 0, 0, 0, 0, 0, 0, 0]));
   await wait(30);
   assert.equal(other.last('stamps'), undefined, 'nothing before coming in');
   room.message(s, fr('join', { id: id(1), b: 2, name: 'a' }));
   for (const bad of ['x', 'null', '{"e":"nope"}', fr('stamp', [1, 0]), fr('stamp', [99, 0, 0, 0, 0, 0, 0]), fr('stamp', [-1, 0, 0, 0, 0, 0, 0]), fr('stamp', ['1', 0, 0, 0, 0, 0, 0]), fr('stamp', [0, 0, 0, 0, 0, 0, 0]), fr('stamp', null)]) room.message(s, bad);
   await wait(30);
   assert.equal(other.last('stamps'), undefined);
-  room.message(s, fr('stamp', [2, 1, 0, 0, 0, 0, 0]));
-  room.message(s, fr('stamp', [1, 0, 0, 1, 1, 0, 0]));
+  room.message(s, fr('stamp', [2, 1, 0, 0, 0, 0, 0, 0]));
+  room.message(s, fr('stamp', [1, 0, 0, 1, 1, 0, 0])); // a page from before the last one was added
+  room.message(s, fr('stamp', [0, 0, 0, 0, 0, 0, 0, 1]));
   await wait(30);
   const p = publicId(id(1));
-  assert.deepEqual(other.last('stamps').sort((x, y) => (String(x[1]) < String(y[1]) ? -1 : 1)), [[p, 2, 3], [p, 'laugh', 1], [p, 'mochu', 1], [p, 'pine', 1]]);
+  assert.deepEqual(other.last('stamps').sort((x, y) => (String(x[1]) < String(y[1]) ? -1 : 1)), [[p, 2, 3], [p, 'laugh', 1], [p, 'mochu', 1], [p, 'pine', 1], [p, 'yoisho', 1]]);
 });
 
 test('stamps: one person has a share, and a crowd is not slowed down', async () => {

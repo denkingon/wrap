@@ -85,7 +85,7 @@
     { "type": "draw", "id": "sheep", "theme": "blue",
       "kicker": { "ja": "2027年は未年", "en": "2027 is the Year of the Sheep" },
       "title": { "ja": "30秒でヒツジを描く\n（ヤギでも可）", "en": "Draw a sheep in 30 seconds\n(a goat is fine too)" } },
-    { "type": "quiz", "id": "emoji", "theme": "purple", "big": true, "secs": [10, 8],
+    { "type": "quiz", "id": "emoji", "theme": "purple", "big": true, "secs": [10, 10],
       "title": { "ja": "今年いちばん使われた\n絵文字は？", "en": "What was our most used emoji of the year?" },
       "choices": [ { "ja": "😭", "en": "😭" }, { "ja": "🙇", "en": "🙇" }, { "ja": "🔥", "en": "🔥" }, { "ja": "✨", "en": "✨" } ],
       "answer": 1,
