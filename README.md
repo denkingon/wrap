@@ -15,7 +15,8 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 - Coming in: people pick a building (stored as the answer `bld`, as before) and an optional nickname. `public/wrap/crowd.js`, server side `src/crowd.js`. Nicknames live on the open connection only; `/admin` can remove one or hide them all.
 - Cards of type `write` (`id`, `title`, optional `ideas`): people tap ideas or write their own, which appears on every phone. `public/wrap/write.js`, server side `src/writes.js`. `/admin` can take a phrase away. `poll` cards show a dot per person in their building's colour afterwards.
 - Pairs: when the `pair` card comes up, everyone on it is matched with whoever answered most alike, other buildings first, and gets a chat only they can see. It stays open after the show. `/admin` can stop all chats but never shows them. Pairs and messages are deleted 24 hours after the start (`alarm()` in `worker/index.js`). `public/wrap/pair.js`, server side `src/pairs.js`.
-- Stamps: your building's and a laugh float up on every open phone. `public/wrap/stamps.js`, server side in `src/room.js`. They are not stored.
+- Stamps: your building's and a few for everyone float up on every open phone. `public/wrap/stamps.js`, server side in `src/room.js`. Taps are not stored.
+- Stamp maker: the + in the stamp row. Up to 8 letters, a shape and a colour; three per phone. Everyone can press them. Stored (`src/made.js`); `/admin` can take one away or stop all of them.
 - Realtime: the page keeps one WebSocket, `/api/wrap/ws` (`window.WRAP_LIVE`). Add new events to it with `room.on` / `room.broadcast`.
 - On Cloudflare the answers live in their own Durable Object. To start again from zero, change `WRAP_ROOM` in `worker/index.js`.
 - Every branch push gets its own preview URL (see the Cloudflare comment on the pull request). Previews do not share answers with production.

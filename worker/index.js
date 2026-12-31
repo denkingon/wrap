@@ -7,6 +7,7 @@ import hubMod from '../src/hub.js';
 import wrapMod from '../src/wrap.js';
 import roomMod from '../src/room.js';
 import crowdMod from '../src/crowd.js';
+import madeMod from '../src/made.js';
 import writesMod from '../src/writes.js';
 import pairsMod from '../src/pairs.js';
 import clockMod from '../src/show-clock.js';
@@ -19,6 +20,7 @@ const { Hub } = hubMod;
 const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
 const { Crowd, publicId } = crowdMod;
+const { Made, PREFIX: MADE_PREFIX, OFF: MADE_OFF } = madeMod;
 const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
 const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
 const { ShowClock } = clockMod;
@@ -72,7 +74,8 @@ export class ShowRoom extends DurableObject {
     this.wrap = new Wrap(wrapContent);
     // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
     this.room = new Room(() => ctx.getWebSockets());
-    addStamps(this.room);
+    this.made = new Made({ room: this.room, store: ctx.storage });
+    addStamps(this.room, undefined, this.made);
     this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
     this.media = new Media(ctx.storage);
     this.writes = new Writes({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
@@ -83,7 +86,7 @@ export class ShowRoom extends DurableObject {
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });
     this.clock = new ShowClock({
-      content: wrapContent, room: this.room, desks: { crowd: this.crowd, writes: this.writes, pairs: this.pairs }, media: this.media, results: () => this.wrap.results(),
+      content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, pairs: this.pairs }, media: this.media, results: () => this.wrap.results(),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
       saveRun: (r) => ctx.storage.put(RUN_KEY, r),
@@ -106,6 +109,7 @@ export class ShowRoom extends DurableObject {
       this.clock.run = await ctx.storage.get(RUN_KEY);
       await this.media.load();
       const rows = async (prefix) => [...await ctx.storage.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
+      this.made.load(await rows(MADE_PREFIX), await ctx.storage.get(MADE_OFF));
       this.writes.load(await rows(WRITE_PREFIX), await ctx.storage.get(WRITES_HIDDEN));
       this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));

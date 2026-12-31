@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const WebSocket = require('ws');
 const { Room, addStamps, EXTRA } = require('../src/room');
 const { Crowd, cleanName, publicId } = require('../src/crowd');
+const { Made, SHAPES, COLORS, MAX_CHARS } = require('../src/made');
 const { createServer } = require('../src/server');
 const content = require('../public/wrap/content.json');
 const stamps = require('fs').readFileSync(require('path').join(__dirname, '../public/wrap/stamps.js'), 'utf8');
@@ -21,15 +22,15 @@ test('stamps: only your own building and the shared ones, sent with who tapped',
   const room = new Room(() => [dead, s, other]);
   new Crowd({ room, buildings: 5, save: async () => {}, every: 5 });
   addStamps(room, 10);
-  room.message(s, fr('stamp', [1, 0, 0, 0, 0, 0]));
+  room.message(s, fr('stamp', [1, 0, 0, 0, 0, 0, 0]));
   await wait(30);
   assert.equal(other.last('stamps'), undefined, 'nothing before coming in');
   room.message(s, fr('join', { id: id(1), b: 2, name: 'a' }));
-  for (const bad of ['x', 'null', '{"e":"nope"}', fr('stamp', [1, 0]), fr('stamp', [99, 0, 0, 0, 0, 0]), fr('stamp', [-1, 0, 0, 0, 0, 0]), fr('stamp', ['1', 0, 0, 0, 0, 0]), fr('stamp', [0, 0, 0, 0, 0, 0]), fr('stamp', null)]) room.message(s, bad);
+  for (const bad of ['x', 'null', '{"e":"nope"}', fr('stamp', [1, 0]), fr('stamp', [99, 0, 0, 0, 0, 0, 0]), fr('stamp', [-1, 0, 0, 0, 0, 0, 0]), fr('stamp', ['1', 0, 0, 0, 0, 0, 0]), fr('stamp', [0, 0, 0, 0, 0, 0, 0]), fr('stamp', null)]) room.message(s, bad);
   await wait(30);
   assert.equal(other.last('stamps'), undefined);
-  room.message(s, fr('stamp', [2, 1, 0, 0, 0, 0]));
-  room.message(s, fr('stamp', [1, 0, 0, 1, 1, 0]));
+  room.message(s, fr('stamp', [2, 1, 0, 0, 0, 0, 0]));
+  room.message(s, fr('stamp', [1, 0, 0, 1, 1, 0, 0]));
   await wait(30);
   const p = publicId(id(1));
   assert.deepEqual(other.last('stamps').sort((x, y) => (String(x[1]) < String(y[1]) ? -1 : 1)), [[p, 2, 3], [p, 'laugh', 1], [p, 'mochu', 1], [p, 'pine', 1]]);
@@ -76,6 +77,46 @@ test('crowd: arrivals, two tabs, leaving, and hiding a name for good', async () 
   assert.equal((await crowd.admin({ action: 'x' }))[0], 400);
 });
 
+test('made stamps: limits, everyone can press them, and /admin takes the words away', async () => {
+  const [a, b] = [fake(), fake()], kept = new Map();
+  const store = { put: async (k, v) => { kept.set(k, v); } };
+  const room = new Room(() => [a, b]);
+  new Crowd({ room, buildings: 5, save: async () => {}, every: 5 });
+  const made = new Made({ room, store, every: 5 });
+  addStamps(room, 5, made);
+  const make = (s, text, shape = 'sign', color = 1) => { room.message(s, fr('make', { text, shape, color })); return s.last('making'); };
+  assert.equal(make(a, 'x'), undefined, 'not before coming in');
+  room.message(a, fr('join', { id: id(1), b: 0 }));
+  room.message(b, fr('join', { id: id(2), b: 1 }));
+  for (const bad of [['', 'sign', 1], ['123456789', 'sign', 1], ['a', 'star', 1], ['a', 'sign', 8], [{}, 'sign', 1]]) assert.deepEqual(make(a, ...bad), { error: 'no' });
+  const p = publicId(id(1));
+  assert.deepEqual(make(a, ' 優勝 '), { id: 'm1' });
+  assert.deepEqual(make(b, '優勝'), { id: 'm1' }, 'the same stamp is not made twice');
+  await wait(20);
+  assert.deepEqual(b.last('made').add, [['m1', p, '優勝', 'sign', 1]]);
+  room.message(b, fr('stamp', [0, 0, 0, 0, 0, 0, 0], { m1: 2, m9: 1, laugh: 1, __proto__: 1 }));
+  await wait(20);
+  assert.deepEqual(a.last('stamps'), [[publicId(id(2)), 'm1', 2]]);
+  make(a, 'に'); make(a, 'さん');
+  assert.deepEqual(make(a, 'よん'), { error: 'full' });
+  room.message(b, fr('unmake', 'm2'));
+  assert.ok(made.ok('m2'), "only one's own");
+  room.message(a, fr('unmake', 'm2'));
+  assert.deepEqual(make(a, 'よん'), { id: 'm4' });
+  await made.admin({ action: 'hide', id: 'm1' }); await wait(20);
+  assert.ok(b.last('made').del.includes('m1'));
+  assert.deepEqual(make(b, '優勝', 'pill', 3), { error: 'no' });
+  const late = fake(), next = new Made({ room: new Room(() => [late]), store, every: 5 });
+  next.load([...kept].map(([k, v]) => [k.slice(5), v]), false);
+  next.room.open(late);
+  assert.deepEqual(late.last('made').add.map((x) => x[0]), ['m3', 'm4']);
+  assert.equal(next.last, 4);
+  await next.admin({ action: 'off' }); await wait(20);
+  assert.equal(late.last('made').off, true);
+  assert.equal(next.ok('m3'), false);
+  assert.equal((await made.admin({}))[0], 400);
+});
+
 test('stamp colours follow content.json', () => {
   const colors = [...stamps.matchAll(/^ {4}\d: .*color: '(#\w+)'/gm)].map((m) => m[1]);
   assert.deepEqual(colors, content.buildings.map((b) => b.color));
@@ -83,6 +124,9 @@ test('stamp colours follow content.json', () => {
 
 test('the phone and the server list the same extra stamps', () => {
   assert.deepEqual([...stamps.match(/EXTRA = \[(.*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]), EXTRA);
+  assert.deepEqual([...stamps.match(/ SHAPES = \[(.*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]), SHAPES);
+  assert.equal(stamps.match(/ COLORS = \[(.*?)\]/)[1].split(',').length, COLORS);
+  assert.equal(Number(stamps.match(/MAX_CHARS = (\d+)/)[1]), MAX_CHARS);
 });
 
 test('names need the admin key', async () => {
@@ -109,7 +153,7 @@ test('270 phones see each other and keep messages small', async () => {
     })));
     await wait(1200);
     for (const p of phones) assert.equal(p.seen.size, 270);
-    for (let r = 0; r < 5; r++) { phones.forEach((p) => p.ws.send(fr('stamp', [2, 1, 0, 1, 1, 1]))); await wait(100); }
+    for (let r = 0; r < 5; r++) { phones.forEach((p) => p.ws.send(fr('stamp', [2, 1, 0, 1, 1, 1, 0]))); await wait(100); }
     await wait(600);
     for (const p of phones) { assert.ok(p.frames >= 1 && p.frames <= 6); assert.ok(p.max < 600, 'bytes: ' + p.max); }
     phones[0].ws.close();

@@ -603,7 +603,7 @@
   // While someone types, the page is only as tall as what the keyboard leaves.
   const view = window.visualViewport;
   function typing() {
-    const on = document.activeElement?.tagName === 'INPUT' && stage.contains(document.activeElement);
+    const on = document.activeElement?.tagName === 'INPUT' && (stage.contains(document.activeElement) || !!document.activeElement.closest('#maker'));
     app.classList.toggle('typing', on);
     app.style.height = on && view ? view.height + 'px' : '';
     app.style.transform = on && view && view.offsetTop ? `translateY(${view.offsetTop}px)` : '';
