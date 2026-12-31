@@ -104,7 +104,7 @@
         draw();
       },
       got(x) { list = x; draw(); },
-      reset() { mine = []; input.value = ''; long = false; keep(); draw(); },
+      reset() { mine = []; input.value = ''; long = false; if (window.WRAP_CROWD.me.p) send(); else { keep(); draw(); } },
     };
   }
 
