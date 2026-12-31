@@ -150,14 +150,14 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 #stamps button { flex: none; min-width: 48px; height: 56px; padding: 0; display: grid; place-items: center; }
 #stamps button:active { transform: scale(.85); }
 #stamps .stamp { --s: 44px; }
-#sky .fly { position: absolute; left: var(--x); bottom: 0; display: grid; justify-items: center; gap: 4px; animation: fly 2.5s cubic-bezier(.2, .6, .4, 1) both; }
+#sky .fly { position: absolute; left: var(--x); translate: calc(var(--x) * -1) 0; bottom: 0; display: grid; justify-items: center; gap: 4px; animation: fly 2.5s cubic-bezier(.2, .6, .4, 1) both; }
 .asking #sky { opacity: .6; } /* the question comes first */
 #sky .fly span { max-width: 130px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 9px; border-radius: 10px; background: rgba(17, 17, 17, .82); color: #fff; font-size: 13px; font-weight: 700; }
 .stamp { width: var(--s); height: var(--s); display: grid; place-items: center; border-radius: 50%; border: calc(var(--s) * .075) solid #fff; background: var(--c); color: #fff; font: 900 calc(var(--s) * .56)/1 var(--head); box-shadow: 0 2px 8px rgba(0, 0, 0, .28); }
 .stamp.emo { border: 0; background: none; box-shadow: none; font: calc(var(--s) * .86)/1 "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .stamp.word { width: auto; height: calc(var(--s) * .8); padding: 0 calc(var(--s) * .28); border-radius: calc(var(--s) * .4); background: #ff5d9e; font-size: calc(var(--s) * .36); white-space: nowrap; }
 #sky { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
-#sky .fly { position: absolute; left: var(--x); bottom: 0; display: grid; justify-items: center; gap: 4px; animation: fly 2.5s cubic-bezier(.2, .6, .4, 1) both; }
+#sky .fly { position: absolute; left: var(--x); translate: calc(var(--x) * -1) 0; bottom: 0; display: grid; justify-items: center; gap: 4px; animation: fly 2.5s cubic-bezier(.2, .6, .4, 1) both; }
 @keyframes fly {
   0% { transform: translateY(100%) scale(.4); }
   15% { transform: translateY(-9vh) rotate(var(--r)) scale(1.12); opacity: 1; }
