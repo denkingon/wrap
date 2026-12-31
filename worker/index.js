@@ -20,7 +20,7 @@ const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
-const { Crowd, publicId } = crowdMod;
+const { Crowd } = crowdMod;
 const { Made, PREFIX: MADE_PREFIX, OFF: MADE_OFF } = madeMod;
 const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
 const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
@@ -83,9 +83,7 @@ export class ShowRoom extends DurableObject {
     this.writes = new Writes({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
     this.draws = new Draws({ room: this.room, store: ctx.storage });
     this.pairs = new Pairs({
-      room: this.room, crowd: this.crowd, store: ctx.storage, wrote: (p) => this.writes.of(p),
-      open: () => this.clock.reached('pair'), startAt: () => this.clock.startAt, talk: () => this.clock.talk(),
-      answers: () => new Map([...this.wrap.people].map(([id, a]) => [publicId(id), this.wrap.shared(a)])),
+      room: this.room, crowd: this.crowd, store: ctx.storage, open: () => this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });
     this.clock = new ShowClock({
@@ -120,7 +118,7 @@ export class ShowRoom extends DurableObject {
     });
   }
 
-  // Set when the pairs are made: deletes them and their chats a day later.
+  // Set when people are matched: deletes the matches and their texts a day later.
   async alarm() { await this.pairs.tidy(); }
 
   // Only the Wrap's sockets arrive here; the live show's use their own listeners.

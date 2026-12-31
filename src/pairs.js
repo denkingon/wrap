@@ -1,76 +1,47 @@
 'use strict';
-// Pairs: when the pair card comes up, everyone on it gets the person whose
-// answers were most like theirs, from another building where possible, and a
-// chat that only the two of them see, for the last seconds of the card. An odd
-// one out makes a group of three. What was said can be read until it is deleted.
-// Everything is deleted KEEP ms after the show started.
+// Matches: when the show is over, everyone looking at the results gets a random
+// other person and can send them one text, and gets one back. An odd one out
+// makes a group of three. Only they can read it, and all of it is deleted KEEP
+// ms after the show started.
 //
 // Events:  pair  phone -> server  (asks); server -> phone  the state, see view()
-//          say   phone -> server  text;   server -> the pair  said [p, text, time]
-//          bye   phone -> server  leaves the chat for good
+//          say   phone -> server  text;   server -> the match  said [p, text, time]
 const { clean } = require('./text');
 
-const KEY = 'pairs';
+const KEY = 'matches';
 const CHAT = 'chat:';
 const GATHER = 2000; // ms to wait so that everyone who is here is in the draw
 const KEEP = 24 * 3600e3;
 const MAX_CHARS = 100;
-const MAX_MESSAGES = 200; // per pair
-const SAY_EVERY = 300; // ms, per phone
-const GRACE = 1500; // ms, for messages on their way when the time is up
-const OTHER_BUILDING = 1.25; // worth a little more than one answer in common
 
-// What two or more people have in common. each: [{ a: { question: value }, w: Map(key -> [question, text]) }]
-function common(each) {
-  const [first, ...rest] = each;
-  return {
-    q: Object.keys(first.a).filter((q) => rest.every((x) => x.a[q] === first.a[q])),
-    w: [...first.w].filter(([k]) => rest.every((x) => x.w.has(k))).map(([, text]) => text),
-  };
-}
-function score(x, y) {
-  const c = common([x, y]);
-  return c.q.length + Math.min(4, 1.5 * c.w.length) + (x.b !== y.b ? OTHER_BUILDING : 0);
-}
-
-// people: [{ b, a, w }]. Returns lists of indexes: best matches first, and three
-// together at the end if the number is odd. A single person stays alone.
+// Any two together, three at the end if the number is odd. A single person stays alone.
 function match(people, random = Math.random) {
-  const all = [];
-  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) all.push([score(people[i], people[j]) + random() * 0.01, i, j]);
-  all.sort((x, y) => y[0] - x[0]);
-  const free = new Set(people.keys());
+  const left = [...people];
+  for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
   const out = [];
-  for (const [, i, j] of all) if (free.has(i) && free.has(j)) { free.delete(i); free.delete(j); out.push([i, j]); }
-  const [last] = free;
-  if (last !== undefined && out.length) {
-    const fit = (g) => Math.min(...g.map((i) => score(people[i], people[last])));
-    out.reduce((best, g) => (fit(g) > fit(best) ? g : best)).push(last);
-  }
+  while (left.length > 1) out.push(left.splice(0, left.length === 3 ? 3 : 2));
   return out;
 }
 
 class Pairs {
-  // opts: { room, crowd, store, answers() -> Map(p -> { question: value }), wrote(p), open() -> bool, startAt(), talk() -> [from, to], later(time) }
-  // open(): the pair card has come up. later(): asks to be cleaned up at that time.
+  // opts: { room, crowd, store, open() -> bool, startAt(), later(time) }
+  // open(): the show is over. later(): asks to be cleaned up at that time.
   constructor(opts) {
     Object.assign(this, { gather: GATHER, later() {} }, opts);
     this.reset();
     this.off = false;
     this.timer = null;
-    this.last = new Map(); // p -> time of the last message
     this.room.on('pair', (conn) => this.ask(conn));
     this.room.on('say', (conn, text) => this.say(conn, text));
-    this.room.on('bye', (conn) => this.bye(conn));
   }
 
   reset() { this.run = 0; this.groups = []; this.of = new Map(); this.chats = new Map(); this.waiting = new Set(); }
   load(saved, chats) {
-    if (!saved) return;
+    if (!saved) { for (const [k] of chats) this.store.delete(CHAT + k); return; } // texts of a match that is gone
     this.off = !!saved.off;
     this.run = saved.run;
     this.groups = saved.groups;
-    this.groups.forEach((g, k) => g.ps.forEach((x) => this.of.set(x.p, k)));
+    this.groups.forEach((g, k) => g.forEach((x) => this.of.set(x.p, k)));
     for (const [k, msgs] of chats) this.chats.set(Number(k), msgs);
   }
   save() { return this.store.put(KEY, { off: this.off, run: this.run, groups: this.groups }); }
@@ -91,7 +62,7 @@ class Pairs {
     const start = this.startAt();
     if (this.run && start > this.run + 60000 && this.open()) await this.clear(); // another show
     if (this.of.has(p)) return conn.emit('pair', this.view(p));
-    if (this.off || !this.open() || Date.now() >= this.talk()[1]) return conn.emit('pair', null);
+    if (this.off || !this.open() || Date.now() >= start + KEEP) return conn.emit('pair', null);
     if (!this.run) { this.run = start; this.later(start + KEEP); }
     this.waiting.add(p);
     conn.emit('pair', { wait: true });
@@ -102,73 +73,44 @@ class Pairs {
   }
 
   draw() {
+    if (this.off) return;
     const here = this.crowd.people();
-    const answers = this.answers();
     for (const p of this.waiting) if (!here.has(p)) this.waiting.delete(p);
-    const card = (t) => ({ p: t.p, b: t.b, name: t.name, a: answers.get(t.p) || {}, w: this.wrote(t.p) });
-    const people = [...this.waiting].map((p) => card(here.get(p)));
-    const add = (list) => {
-      const k = this.groups.push({ ps: list.map(({ p, b, name }) => ({ p, b, name })), ...common(list), left: [] }) - 1;
-      list.forEach((x) => { this.of.set(x.p, k); this.waiting.delete(x.p); });
-      return k;
-    };
-    let fresh = match(people).map((g) => add(g.map((i) => people[i])));
-    if (people.length === 1) {
-      // Came in late and alone: join two people who have not begun to talk.
-      const k = this.groups.findIndex((g, i) => g.ps.length === 2 && !g.left.length && !this.chats.get(i)?.length && g.ps.every((x) => here.has(x.p)));
-      if (k >= 0) {
-        const g = this.groups[k];
-        const all = [...g.ps.map((x) => card(here.get(x.p))), people[0]];
-        Object.assign(g, { ps: all.map(({ p, b, name }) => ({ p, b, name })), ...common(all) });
-        this.of.set(people[0].p, k);
-        this.waiting.clear();
-        fresh = [k];
-      }
+    const card = (p) => { const { b, name } = here.get(p); return { p, b, name }; };
+    const put = (k, ps) => { this.groups[k] = ps.map(card); for (const p of ps) { this.of.set(p, k); this.waiting.delete(p); } return k; };
+    const fresh = match(this.waiting).map((ps) => put(this.groups.length, ps));
+    if (this.waiting.size) {
+      // Came in late and alone: join two people who have not written yet.
+      const k = this.groups.findIndex((g, i) => g.length === 2 && !this.chats.has(i) && g.every((x) => here.has(x.p)));
+      if (k >= 0) fresh.push(put(k, [...this.groups[k].map((x) => x.p), ...this.waiting]));
     }
     if (!fresh.length) return;
     this.save();
-    const set = new Set(fresh);
-    for (const c of this.room.conns()) { const p = c.tag?.p; if (set.has(this.of.get(p))) c.emit('pair', this.view(p)); }
+    this.tell(new Set(fresh));
   }
 
-  // What one person may see of their pair.
+  // What one person may see of their match.
   view(p) {
     const k = this.of.get(p);
-    const g = this.groups[k];
     const quiet = (x) => this.crowd.off || this.crowd.hidden.has(x.p);
     return {
-      run: this.run, with: g.ps.filter((x) => x.p !== p).map((x) => ({ p: x.p, b: x.b, name: quiet(x) ? '' : x.name })),
-      q: g.q, w: g.w, left: g.left, off: this.off, msgs: this.chats.get(k) || [],
+      run: this.run, with: this.groups[k].filter((x) => x.p !== p).map((x) => ({ p: x.p, b: x.b, name: quiet(x) ? '' : x.name })),
+      off: this.off, msgs: this.off ? [] : this.chats.get(k) || [],
     };
   }
-  tell(k) { for (const c of this.room.conns()) { const p = c.tag?.p; if (p && this.of.get(p) === k) c.emit('pair', this.view(p)); } }
+  tell(ks) { for (const c of this.room.conns()) { const p = c.tag?.p; if (p && ks.has(this.of.get(p))) c.emit('pair', this.view(p)); } }
 
   say(conn, text) {
     const p = conn.tag?.p;
     const k = this.of.get(p);
-    if (k === undefined || this.off) return;
-    const g = this.groups[k];
-    if (g.left.includes(p) || g.ps.length - g.left.length < 2) return;
+    if (k === undefined || this.off || Date.now() >= this.run + KEEP) return;
+    const msgs = this.chats.get(k) || [];
     const s = clean(text, MAX_CHARS);
-    const now = Date.now();
-    const [from, to] = this.talk();
-    if (now < from - GRACE || now > to + GRACE) return;
-    if (!s || now - (this.last.get(p) || 0) < SAY_EVERY) return;
-    this.last.set(p, now);
-    const m = [p, s, now];
-    const msgs = [...(this.chats.get(k) || []), m].slice(-MAX_MESSAGES);
-    this.chats.set(k, msgs);
-    this.store.put(CHAT + k, msgs);
-    for (const c of this.room.conns()) { const q = c.tag?.p; if (q && this.of.get(q) === k && !g.left.includes(q)) c.emit('said', m); }
-  }
-
-  bye(conn) {
-    const p = conn.tag?.p;
-    const k = this.of.get(p);
-    if (k === undefined || this.groups[k].left.includes(p)) return;
-    this.groups[k].left.push(p);
-    this.save();
-    this.tell(k);
+    if (!s || msgs.some((m) => m[0] === p)) return; // one each
+    const m = [p, s, Date.now()];
+    this.chats.set(k, [...msgs, m]);
+    this.store.put(CHAT + k, this.chats.get(k));
+    for (const c of this.room.conns()) { const q = c.tag?.p; if (q && this.of.get(q) === k) c.emit('said', m); }
   }
 
   stop() { clearTimeout(this.timer); this.timer = null; }
@@ -178,10 +120,10 @@ class Pairs {
     if (b?.action === 'off' || b?.action === 'on') {
       this.off = b.action === 'off';
       await this.save();
-      this.groups.forEach((g, k) => this.tell(k));
+      this.tell(new Set(this.groups.keys()));
     } else if (b?.action !== 'list') return [400, { error: 'bad request' }];
-    return [200, { off: this.off, pairs: this.groups.length, waiting: this.waiting.size, talking: [...this.chats.values()].filter((m) => new Set(m.map((x) => x[0])).size > 1).length }];
+    return [200, { off: this.off, pairs: this.groups.length, waiting: this.waiting.size, texts: [...this.chats.values()].flat().length }];
   }
 }
 
-module.exports = { Pairs, match, common, KEY, CHAT, KEEP };
+module.exports = { Pairs, match, KEY, CHAT, KEEP };

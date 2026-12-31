@@ -21,7 +21,8 @@
 .herd.small small { display: none; }
 
 /* Jumping the fence until midnight (fence.js). A strip first, then everything. */
-#fence { --h: 104px; --a: 74px; position: absolute; z-index: 3; top: calc(116px + env(safe-area-inset-top)); left: 0; right: 0; height: var(--h); overflow: hidden; pointer-events: none; background: #14783f linear-gradient(#0b1330 calc(100% - 20px), transparent 0); color: #fff; }
+#fence { --h: 104px; --a: 74px; position: absolute; z-index: 3; top: calc(116px + env(safe-area-inset-top)); left: 0; right: 0; height: var(--h); overflow: hidden; cursor: pointer; background: #14783f linear-gradient(#0b1330 calc(100% - 20px), transparent 0); color: #fff; }
+.fence #until { pointer-events: auto; cursor: pointer; }
 .until.fence .card { padding-top: calc(232px + env(safe-area-inset-top)); }
 #fence .num, #fence .meadow, #fence .skipout { display: none; }
 .lane { position: absolute; inset: 0 0 12px; }
@@ -39,7 +40,7 @@
   48% { transform: translateY(-58%) rotate(0); animation-timing-function: ease-in; }
   64% { transform: translateY(0) rotate(9deg); }
 }
-.counting #fence { --a: min(30vw, 144px); top: 0; bottom: var(--dock); height: auto; pointer-events: auto; background: #14783f linear-gradient(#0b1330 58%, transparent 0); }
+.counting #fence { --a: min(30vw, 144px); top: 0; bottom: var(--dock); height: auto; cursor: auto; background: #14783f linear-gradient(#0b1330 58%, transparent 0); }
 .counting #fence .num { display: flex; position: absolute; top: calc(128px + env(safe-area-inset-top)); left: 0; right: 0; justify-content: center; font-size: min(27vw, 17vh, 130px); animation: tick .35s ease-out both; }
 .counting .lane { inset: 0 0 38%; }
 .counting .posts { bottom: 37%; width: 54px; height: 58px; margin-left: -27px; background: linear-gradient(transparent 13px, #c98b4b 0 22px, transparent 0 34px, #c98b4b 0 43px, transparent 0); }

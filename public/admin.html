@@ -80,9 +80,9 @@
     <div class="stack" id="writes"></div>
   </section>
   <section>
-    <h2>ペアのチャット</h2>
+    <h2>ランダムマッチのテキスト</h2>
     <p class="note" id="pstate"></p>
-    <button class="go ghost" id="pairs">チャットを全部止める</button>
+    <button class="go ghost" id="pairs">全部止める</button>
   </section>
 </main>
 <script src="/wrap/strokes.js"></script>
@@ -202,11 +202,11 @@
     try {
       chat = await api('POST', 'pairs', JSON.stringify(o));
       if (done) say(done);
-      $('pstate').textContent = `${chat.pairs}組できて、${chat.talking}組が話しています。中身はここでも見られません。`;
-      $('pairs').textContent = chat.off ? 'チャットを再開する' : 'チャットを全部止める';
+      $('pstate').textContent = `${chat.pairs}組できて、${chat.texts}通が送られました。中身はここでも見られません。止めると、届いたテキストも画面から消えます。`;
+      $('pairs').textContent = chat.off ? '再開する' : '全部止める';
     } catch (e) { if (done) say(e.message); }
   }
-  $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'チャットを再開しました。' : 'チャットを止めました。'));
+  $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'テキストを再開しました。' : 'テキストを止めました。'));
   let drawn = '';
   async function draws(o, done) {
     try {

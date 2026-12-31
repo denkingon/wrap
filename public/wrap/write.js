@@ -96,7 +96,6 @@
 
     return {
       draw,
-      full: (text) => first() + say(text),
       box(isOpen) {
         if (open && !isOpen && input.value.trim()) write(); // time ran out while typing
         open = isOpen;
@@ -130,8 +129,6 @@
     },
     box: (id, open) => qs.get(id).box(open),
     list: (id) => qs.get(id).list(),
-    // One idea as people see it, in their language.
-    full: (id, text) => qs.get(id)?.full(text),
     relang() { for (const q of qs.values()) q.draw(); },
     reset() { for (const q of qs.values()) q.reset(); },
   };

@@ -35,17 +35,9 @@ class ShowClock {
   }
   line() { return T.build(this.content.cards, this.media.items, this.content.live?.secs); }
   at(time = Date.now()) { return T.at(this.line(), this.startAt, time); }
-  // When pairs can talk: [from, to] in server time.
-  talk() {
-    const s = this.line().steps.find((x) => this.content.cards[x.i].type === 'pair');
-    return s ? [this.startAt + s.to - T.TALK, this.startAt + s.to] : [0, 0];
-  }
   running() { return this.at().k === 'live'; }
-  // Has this card come up (or the show ended)? Phones can be a moment ahead.
-  reached(type) {
-    const x = this.at(Date.now() + 2000);
-    return x.k === 'end' || (x.k === 'live' && x.i >= this.content.cards.findIndex((c) => c.type === type));
-  }
+  // Is the show over? Phones can be a moment ahead.
+  over() { return this.at(Date.now() + 2000).k === 'end'; }
   // A phone that was closed while a trial went back to zero still sends its old
   // answers. It clears them once it sees the new run in the reply.
   stale(run) { return !!this.trial && !!this.run && run !== this.run; }
