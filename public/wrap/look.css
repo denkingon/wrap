@@ -106,8 +106,17 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .t-cover h1 span { width: max-content; text-shadow: .035em .035em 0 #ff3b2f, .07em .07em 0 #ffb800, .105em .105em 0 #00b85c, .14em .14em 0 #7b4dff; }
 .t-cover h1 span + span { margin-top: .12em; }
 [data-mode=wait] .t-cover .body { gap: 14px; }
-.left { font-weight: 400; letter-spacing: -.01em; }
-[data-mode=wait] .left { font-size: clamp(56px, 18.5vw, 88px); }
+/* あと 5時間16分12秒: one line, the numbers big. --n is the size of a number. */
+[data-mode=wait] .t-cover .left { --n: min(13.2vw, 60px); display: flex; align-items: baseline; font-size: var(--n); font-weight: 400; letter-spacing: -.01em; white-space: nowrap; }
+[data-mode=wait] .left[data-parts="2"] { --n: min(18vw, 84px); }
+[data-mode=wait] .left[data-parts="1"] { --n: min(27vw, 124px); }
+.left small { margin-right: .28em; font-size: max(.42em, 18px); }
+.left span { margin-right: .22em; font-size: max(.4em, 16px); }
+.left span:last-child { margin-right: 0; }
+.left b { display: inline-block; font-size: var(--n); text-align: right; }
+.left span + span b { min-width: 1.36em; }
+html[lang=en] .left { flex-wrap: wrap; }
+html[lang=en] .left small { flex: 0 0 100%; margin: 0 0 .1em; font-size: 22px; }
 .on:not(.still) #crowd .chip:not(.mine) { display: none; }
 .chip.mine { min-height: 36px; padding: 4px 14px 4px 11px; border-radius: 18px; font-size: 16px; font-weight: 800; }
 
@@ -365,7 +374,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .t-quiz .big .opt > span:not(.pct) { font-size: 52px; }
   .asking .card { padding-top: calc(108px + env(safe-area-inset-top)); }
   #clock { height: 42px; margin-top: 3px; } #clock span, #clock b { height: 42px; } #clock b { font-size: 28px; }
-  [data-mode=wait] h1 { font-size: 46px; } [data-mode=wait] .left { font-size: 64px; }
+  [data-mode=wait] h1 { font-size: 46px; }
   .on .p-ask .body { gap: 10px; }
 }
 @media (max-height: 640px) {
@@ -384,7 +393,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .bigpick .num { height: 130px; font-size: 84px; border-radius: 32px; }
   #gate .body { gap: 8px; padding-bottom: 10px; } #gate h2 { font-size: 27px; } #gate .blds { min-height: 210px; } #gate .nick input { height: 48px; } #gate .go { min-height: 54px; font-size: 22px; }
   #gate .opt::before { font-size: 74px; top: 42%; } #gate .opt { font-size: 14px; padding: 8px 12px; } #gate .opt:last-child { min-height: 40px; }
-  [data-mode=wait] h1 { font-size: 34px; } [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; } [data-mode=wait] .left { font-size: 52px; }
+  [data-mode=wait] h1 { font-size: 34px; } [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; }
   .t-farewell .lines { gap: 13px; } .t-farewell .lines h2 { font-size: 24px; }
 }
 @media (max-width: 350px) {
