@@ -39,6 +39,8 @@
     remain: { ja: 'のこり', en: 'Time' },
     togo: { ja: 'あと', en: 'Starts in' },
     units: { ja: ['時間', '分', '秒'], en: ['h', 'm', 's'] },
+    home: { ja: '日本にもどる', en: 'Back to Japan' },
+    japan: { ja: '日本 {n}人', en: 'Japan {n}' },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
@@ -160,7 +162,7 @@
     trial = info.trial;
     if (JSON.stringify(info.media) !== JSON.stringify(media)) {
       media = info.media || [];
-      photos = media.filter((x) => !x.finale);
+      photos = media.filter((x) => !x.finale && !x.place);
       finale = media.find((x) => x.finale) || null;
       preload();
       line = null;
@@ -205,7 +207,7 @@
     }
     loading = false;
   }
-  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'champ'].includes(c.type) && mode !== 'live');
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'slam', 'champ'].includes(c.type) && mode !== 'live');
 
   let awake = null;
   async function keepAwake(on) {
@@ -224,6 +226,7 @@
       mode = 'live';
       const moved = pos !== now.i || shot !== (now.m || 0) || wasMode !== 'live';
       if (moved || was.phase !== now.phase) {
+        if (wasMode === 'live' && moved && cards[pos].type === 'write') writing.flush(cards[pos].id); // time ran out while typing
         pos = now.i;
         shot = now.m || 0;
         const c = cards[pos];
@@ -306,6 +309,7 @@
   const rise = (n, i) => { n.classList.add('rise'); n.style.setProperty('--i', i); return n; };
   const h2 = (x) => el('h2', null, L(x));
   const kicker = (x) => x && el('p', { class: 'kicker' }, L(x));
+  const slam = (x) => el('h1', { class: 'slam' }, L(x).split('\n').map((line, i) => el('span', { style: `--i:${i}` }, line)));
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
@@ -330,6 +334,8 @@
     countUp(n, c.value);
     return el('div', { class: 'num' }, n, el('small', null, L(c.unit)));
   }
+  // Messages as LINE shows them; one can be a picture.
+  const talk = (all, long = all.some((w) => w.photo)) => el('div', { class: 'talk' + (long ? ' long' : '') }, all.map((w, i) => rise(el('p', { class: w.photo ? 'pic' : null }, el('i', { 'aria-hidden': 'true' }), el('span', null, w.photo ? icon(w.photo) : L(w)), el('time', null, w.at)), i * 5)));
   const offlineNote = () => !online && el('p', { class: 'err' }, u('offline'));
 
   function answer(cid, v, node) {
@@ -373,7 +379,33 @@
       counts && el('span', { class: 'pct', style: 'flex:none' }, pct(counts[i], total) + '%'));
       return b;
     }));
+    if (open && !free) { list.classList.add('locked'); [...list.children].forEach((b) => b.append(el('div', { class: 'peers', 'aria-hidden': 'true' }))); queueMicrotask(() => peers(true)); }
     return { list, open, mine, counts, total };
+  }
+  // Once you have chosen, the others pop up on what they chose: one small ball
+  // each, in the colour of their building. Before that they would give it away.
+  function peers(first) {
+    const c = cards[pos], node = stage.lastElementChild;
+    if (!asking() || answers[c.id] === undefined) return;
+    if (c.type === 'map') return map.set({ by: online && totals?.by?.[c.id] });
+    const by = online && totals?.by?.[c.id], boxes = [...node.querySelectorAll('.peers')];
+    if (!by || !boxes.length) return;
+    const all = boxes.map((_, i) => by[i].flatMap((n, b) => Array.from({ length: Math.max(0, n - (i === answers[c.id] && b === answers.bld ? 1 : 0)) }, () => b)));
+    const w = boxes[0].clientWidth, h = Math.min(...boxes.map((x) => x.clientHeight)), most = Math.max(1, ...all.map((x) => x.length));
+    let d = 22;
+    while (d > 6 && Math.floor((w + 3) / (d + 3)) * Math.floor((h + 3) / (d + 3)) < most) d--;
+    const fresh = [];
+    boxes.forEach((x, i) => {
+      x.style.setProperty('--d', d + 'px');
+      x.classList.toggle('tiny', d < 13);
+      const had = [0, 0, 0, 0, 0];
+      for (const n of [...x.children]) { const b = Number(n.dataset.b); if (++had[b] > all[i].filter((y) => y === b).length) { n.remove(); had[b]--; } }
+      content.buildings.forEach((b, k) => { for (let j = had[k]; j < all[i].filter((y) => y === k).length; j++) { const n = el('i', { 'data-b': k, style: `--c:${b.color}` }, 'PBRTH'[k]); fresh.push([x, n]); } });
+    });
+    if (!fresh.length) return;
+    fresh.sort(() => Math.random() - .5);
+    fresh.forEach(([x, n], i) => { n.style.setProperty('--l', Math.round(first ? 120 + (i / fresh.length) * Math.min(1600, fresh.length * 90) : i * 60) + 'ms'); x.append(n); });
+    document.dispatchEvent(new CustomEvent('wrap:peers', { detail: { n: fresh.length } }));
   }
 
   // Where someone tapped, sent once the finger rests.
@@ -468,9 +500,9 @@
       if (r.open) {
         body.append(...[
           kicker(c.kicker),
-          c.talk && el('div', { class: 'talk' }, c.talk.map((w, i) => rise(el('p', null, el('i', { 'aria-hidden': 'true' }), el('span', null, L(w)), el('time', null, w.at)), i * 5))),
+          c.talk && talk(c.talk),
           c.icons?.length === 1 && el('div', { class: 'icons' }, rise(icon(c.icons[0]), 0)),
-          h2(c.title), r.list, status(c)].filter(Boolean));
+          h2(c.title), c.hint && el('p', { class: 'hint' }, L(c.hint)), r.list, status(c)].filter(Boolean));
         return [body];
       }
       const hit = r.mine === c.answer;
@@ -478,7 +510,7 @@
         el('div', null, el('p', { class: 'verdict' }, u(r.mine === undefined ? 'late' : hit ? 'right' : 'wrong')),
           r.counts && el('p', { class: 'count' }, u('rate', { p: pct(r.counts[c.answer], r.total) }) + (lang === 'ja' ? '・' : ' · ') + u('answered', { n: r.total }))),
         r.list,
-        note(c.explain), offlineNote(), shouting.box(c.id)].filter(Boolean);
+        c.reply && talk([c.talk.at(-1), c.reply], true), note(c.explain), offlineNote(), shouting.box(c.id)].filter(Boolean);
       body.classList.add('reveal');
       body.append(...parts);
       return [body, nextBtn()];
@@ -493,8 +525,9 @@
       const own = c.places.findIndex((x) => x.write);
       const says = own >= 0 && mine === M.PLACE + own;
       map.set({
-        open, mine, b: answers.bld, by: !open && online && totals?.by?.[c.id],
-        places: c.places.map((p) => ({ name: L(p), at: p.at })), colors: content.buildings.map((b) => b.color), label: L(c.title),
+        open, mine, b: answers.bld, by: (!open || mine !== undefined) && online && totals?.by?.[c.id],
+        since: live ? Date.now() + offset - startAt - now.from : 0, locked: live && !open, home: u('home'), japan: (n) => u('japan', { n }),
+        places: c.places.map((p) => ({ name: L(p), at: p.at, world: p.world })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
       return [el('div', { class: 'body' }, open && kicker(c.kicker), h2(c.title), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
@@ -532,7 +565,7 @@
     },
     number(c) {
       const mine = answers[c.id];
-      if (mode === 'live' && now.phase === 'title') return [el('h1', { class: 'slam' }, L(c.slam || c.title).split('\n').map((x, i) => el('span', { style: `--i:${i}` }, x)))];
+      if (mode === 'live' && now.phase === 'title') return [slam(c.slam || c.title)];
       if (asking() && mine !== undefined) {
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title),
           el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
@@ -557,6 +590,7 @@
         a && !(over && mode !== 'live') && h2(others ? u('numDup', { n: others }) : u('numAlone')),
         who, offlineNote()), nextBtn()];
     },
+    slam(c) { return [slam(c.title)]; },
     champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
       const x = photos[Math.min(shot, photos.length - 1)];
@@ -580,7 +614,8 @@
       return [closing.video, loud, nextBtn()];
     },
     farewell(c) {
-      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && icon(x.icon)), i)))), nextBtn()];
+      const pic = c.photo && media.find((x) => x.place === c.photo); // from /admin
+      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
     },
     unsent(c) {
       const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
@@ -724,6 +759,7 @@
     crowd.here(here);
     totals = t;
     online = true;
+    peers();
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
     // Not under the fingers of someone who is writing.

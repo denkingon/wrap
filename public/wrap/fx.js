@@ -398,6 +398,7 @@
       const one = list.firstElementChild, room = one ? one.clientWidth - 26 : 140;
       for (const b of list.children) { const n = b.querySelector(':scope > span:not(.pct):not(.tag)'), w = n && !/\s/.test(n.textContent) ? em(n.textContent) : 0; if (w > 3 && w < 10 && room / w < parseFloat(getComputedStyle(n).fontSize)) n.style.fontSize = Math.max(12, Math.floor(room / w)) + 'px'; }
     },
+    slam: fill,
     poll(node) { node.querySelectorAll('.opt').forEach((b, i) => b.style.setProperty('--i', i)); },
     number(node, d) {
       // The title: every line as wide as the screen.
@@ -489,6 +490,7 @@
     });
   }
   // What happens once, when a card comes up or turns to its answer.
+  const HINT = 4000; // when the hint of a question shows (look.css)
   const HIT = 1000; // two beats of not knowing, then the answer
   const scenes = {
     start() {
@@ -515,9 +517,10 @@
       later(end - s, () => { boom(.5, .3, { power: .7, shake: 5 }); sound('hit'); });
       requestAnimationFrame(() => swarm(d.node, end + 200 - s));
     },
-    ask(d) { // any question
+    ask(d, s) { // any question
       energy = .15;
       later(100, () => sound('pops', d.node.querySelectorAll('.opt').length || 4));
+      if (d.node.querySelector('.hint')) later(HINT - s, () => { sound('stop', 6); buzz(15); });
       for (let k = 3; k > 0; k--) later(d.left - k * 1000, () => heart(k));
     },
     quizshow(d, s) {
@@ -673,13 +676,13 @@
       const [x, y] = ORIGINS[turn++ % ORIGINS.length];
       if (theme !== name || !cur) paint(name, x, y, s > 1500 ? 0 : 420);
       app.dataset.card = d.type;
-      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
+      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'slam', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
       if (d.type === 'farewell') burst(x, y, { power: .4, n: 6 });
       if (['stat', 'people', 'chart'].includes(d.type)) { burst(x, y, { power: .5, n: 8, amount: .9 }); sound('whoosh'); }
     }
     pit.on = d.type === 'cover';
     if (d.type !== 'photos' && d.type !== 'finale') quiet(node, d.type === 'start' ? 5000 : 650, d.type === 'cover' ? .5 : .88);
-    const key2 = d.phase === 'title' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
+    const key2 = d.phase === 'title' || d.type === 'slam' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
     if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
     else energy = .15;
     window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero, held: now() - held < 400 });
@@ -700,6 +703,9 @@
     boom(.5, y, { power: 1.2, shake: 6, light: .3, bits: 70 });
     sound('win');
   });
+  // What the others chose, one after another; and the map becoming the world.
+  document.addEventListener('wrap:peers', ({ detail: { n } }) => { for (let i = 0; i < Math.min(n, 9); i++) setTimeout(() => sound('stop', i), 130 + i * 95); });
+  document.addEventListener('wrap:world', ({ detail: { to, all } }) => { sound('whoosh'); if (all && to) boom(.5, .45, { power: .8, shake: 4, bits: 30 }); else burst(.5, .5, { power: .5, n: 8, amount: .9 }); });
   // The winner has said something.
   document.addEventListener('wrap:says', ({ detail: { node } }) => { const at = where(node); boom(at.x, at.y, { power: 1, shake: 6, light: .3, bits: 50 }); sound('hit'); buzz([40, 30, 70]); });
   const safely = (fn) => (ev) => { try { fn(ev.detail || {}, ev); } catch (e) { console.error(e); } };

@@ -6,12 +6,12 @@
   const { el, t } = window.HV;
   const live = window.WRAP_LIVE, crowd = window.WRAP_CROWD, shouting = window.WRAP_SHOUT;
   const UI = {
-    won: { ja: '優勝', en: 'Winner' },
+    won: { ja: '優勝者はこの人！', en: 'And the winner is' },
     you: { ja: '優勝はあなた！', en: 'You won!' },
     from: { ja: '{b}の人', en: 'Someone in {b}' },
     other: { ja: 'ほかの棟の人', en: 'Someone from elsewhere' },
     none: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
-    ask: { ja: '感想を、お願いします', en: 'A few words, please' },
+    ask: { ja: '優勝\u200bおめでとう\u200bございます！\n今の気持ちを\u200b聞きたいです。', en: 'Congratulations!\nHow do you feel right now?' },
   };
   let opts = null, c = null, won = null, timer = null, ticking = null, left = () => 0, said = null, since = 0;
   const num = el('div', { class: 'num' });
@@ -21,7 +21,14 @@
   const top = el('div', { class: 'crown' }, num, el('div', null, label, who, prize));
   const words = el('p', { class: 'says' });
   const count = el('b', { 'aria-hidden': 'true' });
-  const box = el('div', { class: 'body reveal' }, top, words);
+  // Someone with a microphone asks, until the winner answers.
+  const face = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  face.setAttribute('viewBox', '0 0 200 200');
+  face.setAttribute('aria-hidden', 'true');
+  face.innerHTML = window.WRAP_ICONS.reporter; // our own static drawing
+  const line = el('span');
+  const reporter = el('div', { class: 'reporter' }, face, el('p', null, line, count));
+  const box = el('div', { class: 'body reveal' }, top, reporter, words);
 
   // Until the server says who it is. Whoever asks first makes it tell everyone.
   function ask(after = 0) {
@@ -46,9 +53,11 @@
     prize.textContent = won?.n && c.prize ? t(c.prize, lang) : '';
     prize.hidden = !prize.textContent;
     const got = won?.n ? shouting.last(c.id, won.p) : null;
-    words.hidden = !won?.n;
+    words.hidden = !got;
+    reporter.hidden = !won?.n || !!got;
+    line.textContent = t(UI.ask, lang);
     words.classList.toggle('got', !!got);
-    if (got) words.textContent = got.text; else words.replaceChildren(t(UI.ask, lang), count);
+    if (got) words.textContent = got.text;
     if (got) words.style.setProperty('--n', Array.from(got.text).reduce((n, x) => n + (x < '\u0300' ? .6 : 1), 0).toFixed(1)); // as large as fits on a line
     if (got && got.text !== said && box.isConnected) {
       words.style.animation = 'none';

@@ -83,6 +83,19 @@ test('photos: add, read, remove, and locked while the show runs', async () => {
   });
 });
 
+test('the photo that belongs on a card: one at a time, and no card of its own', async () => {
+  await withServer({ trial: true }, async (call, base) => {
+    const T = require('../public/wrap/timeline.js');
+    assert.equal((await call('POST', '/media?place=nowhere', JPEG)).status, 400);
+    const one = (await call('POST', '/media?place=onsen', JPEG)).json.item;
+    const two = (await call('POST', '/media?place=onsen', JPEG)).json.item;
+    const { media } = (await (await fetch(base)).json()).live;
+    assert.deepEqual(media.map((x) => x.id), [two.id]);
+    assert.equal((await fetch(base + '/media/' + one.id)).status, 404);
+    assert.equal(T.build(content.cards, media, 480).total, T.build(content.cards, [], 480).total);
+  });
+});
+
 test('a trial can go back to the waiting screen and begin again from zero', async () => {
   await withServer({ trial: true }, async (call, base) => {
     const vote = async (run) => (await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'device-0000-0000-0001', answers: { dawn: 1 }, run, v: 1 }) })).json();
@@ -108,7 +121,7 @@ test('the unsent messages are over before their card is, with many photos too', 
   require('../public/wrap/unsent.js');
   const i = content.cards.findIndex((c) => c.type === 'unsent'), c = content.cards[i];
   if (!c) return test.skip('the card has been taken out');
-  const last = window.WRAP_UNSENT.times(c.runs.reduce((n, r) => n + r.n, 0), c.replies.says.length).at(-1);
+  const last = window.WRAP_UNSENT.times(c.runs.reduce((n, r) => n + r.n, 0), c.replies.says.length, c.replies.pause).at(-1);
   delete global.window;
   for (const n of [0, 12, 40]) {
     const s = T.build(content.cards, shots(n), content.live.secs).steps.find((x) => x.i === i);
