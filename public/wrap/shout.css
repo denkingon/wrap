@@ -11,7 +11,7 @@
 .taps { display: flex; gap: 8px; }
 .taps button { flex: 1; min-height: 46px; padding: 0 10px; border-radius: 23px; background: #111; color: #fff; font-size: 17px; font-weight: 800; }
 .taps button:active { transform: scale(.95); }
-.shouts .line-in button { color: #fff; }
+:where(.shouts) .line-in button { color: #fff; }
 .shouts .line-in button:disabled, .taps button:disabled { opacity: .6; }
 .nope { animation: nope .35s linear; }
 @keyframes shout { from { opacity: 0; transform: translateY(16px) scale(.9); } }
@@ -26,4 +26,8 @@
   .reveal:has(.shouts) .opt b { width: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
   .reveal:has(.shouts) .opt .pct { font-size: 15px; }
   .shouts { min-height: 150px; }
+}
+@media (max-width: 350px) {
+  .reveal:has(.shouts) .opt { padding: 4px 6px; gap: 5px; font-size: 13px; }
+  .reveal:has(.shouts) .opt b { width: 20px; height: 20px; }
 }
