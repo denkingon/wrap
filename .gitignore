@@ -7,3 +7,4 @@ content/media/*
 private/
 .dev.vars
 .wrangler/
+__pycache__/

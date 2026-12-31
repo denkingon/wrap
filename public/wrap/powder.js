@@ -180,15 +180,15 @@ window.WRAP_POWDER = function (canvas) {
   // ---------- what fx.js uses ----------
   const pushes = [], piles = [], bangs = [];
   const look = { was: [0, 0, 0], bg: [0, 0, 0], dust: new Array(12).fill(1), wipe: [.5, .5, 9], calm: [.5, .5, 0, 0], hush: 0, kick: 0, depth: 1, fade: 1, drag: .5, curl: 22, wind: [0, 0] };
-  let wiping = null, lost = false;
+  let wiping = null, lost = false, awake = 0, hush = -1, drawn = 0;
   canvas.addEventListener('webglcontextlost', () => { lost = true; });
 
   return {
     look,
     get lost() { return lost; },
     get level() { return level; },
-    worse() { if (level >= LEVELS.length - 1) return false; level++; W = 0; try { size(); } catch { return false; } return true; },
-    resize() { try { size(); } catch { lost = true; } },
+    worse() { if (level >= LEVELS.length - 1) return false; level++; W = 0; try { size(); } catch { return false; } awake = 0; hush = -1; return true; },
+    resize() { try { size(); } catch { lost = true; } hush = -1; },
     // x, y: 0 to 1 from the top left. r: share of the height. kind: which powder,
     // 0 to 3. vx, vy: heights per second. long: how stretched it is.
     throw(x, y, r, kind, amount, vx = 0, vy = 0, long = 1) {
@@ -206,10 +206,16 @@ window.WRAP_POWDER = function (canvas) {
       look.wipe = [x, 1 - y, ms ? 0 : 9];
       wiping = ms ? { from: performance.now(), ms, k: 0 } : null;
       if (!ms) look.was = color;
+      hush = -1;
     },
     frame(dt) {
       if (lost || !W) return;
       const l = LEVELS[level], sp = [1 / vel.now.w, 1 / vel.now.h], now = performance.now();
+      // Once all the powder is gone the picture stands still: let the phone rest.
+      if (pushes.length || piles.length || bangs.length || wiping) awake = Math.max(awake, now + 7000 / Math.max(.4, look.fade));
+      if (now > awake && Math.abs(hush - look.hush) < .01 && now - drawn < 1500) return;
+      hush = look.hush;
+      drawn = now;
       if (wiping) {
         wiping.k = Math.min(1, (now - wiping.from) / wiping.ms);
         look.wipe[2] = (1 - Math.pow(1 - wiping.k, 2.2)) * 2.6;

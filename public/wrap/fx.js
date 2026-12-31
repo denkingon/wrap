@@ -279,7 +279,7 @@
   let hush = 0, hushTo = 0, hushFrom = 0, running = true, slow = 0, seen = 0, last = 0, odd = false;
   function beat(n) {
     kick = energy;
-    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % 8 === 0)) gust(undefined, .5 + energy * .5);
+    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % 24 === 0)) gust(undefined, .5 + energy * .5);
     scene?.beat?.(n);
     wave(n);
   }
@@ -344,6 +344,14 @@
     for (let z = .95; z > .64 && over(); z -= .05) for (const [n, px] of all) n.style.fontSize = Math.max(13, px * z).toFixed(1) + 'px';
     node.classList.remove('measured');
   }
+  // Titles break between phrases, on an iPhone too (phrase.js).
+  function keep(node) {
+    if (!window.WRAP_PHRASES) return;
+    for (const h of node.querySelectorAll('h2, .once')) {
+      for (const n of [...h.childNodes]) if (n.nodeType === 3 && /[ぁ-ん]/.test(n.data)) n.replaceWith(...n.data.split('\n').flatMap((line, i) => [...(i ? ['\n'] : []), ...window.WRAP_PHRASES(line).flatMap((p, k) => (k ? [el('wbr'), p] : [p]))]));
+      h.classList.add('kept');
+    }
+  }
   const dress = {
     stat: reels, people: reels,
     quiz(node, d) {
@@ -370,7 +378,15 @@
       if (wall && d.phase === 'show') { const at = cur.at; new MutationObserver(() => { node.style.setProperty('--s', Math.round(now() - at) + 'ms'); fit(node); }).observe(wall, { childList: true }); }
     },
     farewell(node) {
-      node.querySelectorAll('.lines h2').forEach((h, i) => { const text = h.textContent, pics = [...h.children]; h.setAttribute('aria-label', text); h.style.setProperty('--l', i); for (const x of pics) x.style.setProperty('--k', text.length + 2); h.replaceChildren(...Array.from(text).map((c, k) => (c === '\n' ? el('br') : el('span', { style: `--k:${k}`, class: 'ch', 'aria-hidden': 'true' }, c))), ...pics); });
+      node.querySelectorAll('.lines h2').forEach((h, i) => {
+        const text = h.textContent, pics = [...h.children].filter((x) => x.localName !== 'wbr'), gaps = new Set();
+        let at = 0;
+        if (window.WRAP_PHRASES) for (const p of text.split('\n').flatMap((line, l) => [...(l ? ['\n'] : []), ...window.WRAP_PHRASES(line)])) { gaps.add(at); at += Array.from(p).length; }
+        h.setAttribute('aria-label', text);
+        h.style.setProperty('--l', i);
+        for (const x of pics) x.style.setProperty('--k', text.length + 2);
+        h.replaceChildren(...Array.from(text).flatMap((c, k) => (c === '\n' ? [el('br')] : [...(k && gaps.has(k) ? [el('wbr')] : []), el('span', { style: `--k:${k}`, class: 'ch', 'aria-hidden': 'true' }, c)])), ...pics);
+      });
     },
     bow(node) {
       const e = node.querySelector('.emoji')?.textContent || '🙇';
@@ -561,6 +577,7 @@
     node.classList.add('fx', 'p-' + d.phase);
     node.style.setProperty('--s', Math.round(s) + 'ms');
     node.style.setProperty('--b', loop(4000));
+    keep(node);
     dress[d.type]?.(node, d);
     // The video fills the phone when it is nearly the same shape.
     if (d.type === 'finale') { const v = node.querySelector('video'), full = () => { const r = v.videoWidth / v.videoHeight / (v.clientWidth / v.clientHeight); v.style.objectFit = r > .74 && r < 1.35 ? 'cover' : ''; }; if (v) { full(); v.addEventListener('loadedmetadata', full); } }

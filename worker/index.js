@@ -39,7 +39,7 @@ const START_KEY = 'startAt';
 const CROWD_KEY = 'crowd';
 const RUN_KEY = 'trialRun';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
-const WRAP_ROOM = 'wrap-2026-live';
+const WRAP_ROOM = 'wrap-2026-show';
 const WRAP_WS = '/api/wrap/ws';
 const MEDIA_PATH = '/api/wrap/media/';
 
@@ -200,7 +200,7 @@ export class ShowRoom extends DurableObject {
       const text = await request.text();
       let body = null;
       if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
-      if (this.clock.stale(body?.run)) return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
+      if (this.clock.stale(body)) return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       const r = this.wrap.merge(body?.id, body?.answers);
       if (!r.ok) return Response.json({ error: r.error }, { status: 400, headers });
       if (r.changed) { await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers); this.clock.changed(); }

@@ -40,7 +40,9 @@ class ShowClock {
   over() { return this.at(Date.now() + 2000).k === 'end'; }
   // A phone that was closed while a trial went back to zero still sends its old
   // answers. It clears them once it sees the new run in the reply.
-  stale(run) { return !!this.trial && !!this.run && run !== this.run; }
+  // Pages from before the live show (no v) sit open in some tabs and would send
+  // last night's answers again; they get the numbers and nothing is counted.
+  stale(body) { return !body?.v || (!!this.trial && !!this.run && body.run !== this.run); }
   tell() { this.room.broadcast('sync', this.info()); }
   totals() { return { ...this.results(), here: this.room.size }; }
 

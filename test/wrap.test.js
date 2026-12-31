@@ -57,8 +57,11 @@ test('GET and POST /api/wrap', async () => {
   const url = `http://localhost:${await srv.listen()}/api/wrap`;
   const post = (body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
-    assert.equal((await post({ id: 'short', answers: {} })).status, 400);
-    const r = await (await post({ id: id(1), answers: { bug: 0 } })).json();
+    assert.equal((await post({ id: 'short', answers: {}, v: 1 })).status, 400);
+    const old = await (await post({ id: id(2), answers: { bug: 0 } })).json(); // a page from before the live show
+    assert.equal(old.mine, undefined);
+    assert.equal(old.people, 0);
+    const r = await (await post({ id: id(1), answers: { bug: 0 }, v: 1 })).json();
     assert.deepEqual(r.mine, { bug: 0 });
     assert.equal((await (await fetch(url)).json()).q.bug[0], 1);
   } finally { await srv.close(); }
