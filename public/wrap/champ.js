@@ -13,7 +13,7 @@
     none: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
     ask: { ja: '感想を、お願いします', en: 'A few words, please' },
   };
-  let opts = null, c = null, won = null, timer = null, ticking = null, left = () => 0, said = null;
+  let opts = null, c = null, won = null, timer = null, ticking = null, left = () => 0, said = null, since = 0;
   const num = el('div', { class: 'num' });
   const label = el('p', { class: 'kicker' });
   const who = el('strong');
@@ -64,15 +64,19 @@
     if (!box.isConnected || s <= 0) { clearInterval(ticking); ticking = null; }
   }
   live.on('champ', (x) => {
+    if (!won) since = Date.now();
     won = x;
     clearTimeout(timer);
     if (c) shouting.crown(c.id, !!x.n && x.p === crowd.me.p, paint);
     paint();
+    opts?.changed();
   });
   for (const e of ['crowd', 'me']) live.on(e, () => { if (won && box.isConnected) paint(); });
 
   window.WRAP_CHAMP = {
-    // o: { cards, lang(), buildings }
+    get won() { return won; }, // { n, p, b }, once the server has said it
+    get since() { return since; }, // when it did
+    // o: { cards, lang(), buildings, changed(): the winner is known }
     start(o) {
       opts = o;
       c = o.cards.find((x) => x.type === 'champ');
