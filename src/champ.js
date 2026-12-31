@@ -20,15 +20,27 @@ class Champ {
     this.i = this.cards.findIndex((c) => c.type === 'number');
     this.building = this.cards.find((c) => c.type === 'building')?.id;
     this.kept = null; // { at: which show, won }
+    this.told = null; // the one everybody was told
     this.room.on('champ', (conn) => {
-      const had = this.kept, won = this.won();
+      const had = this.told, won = this.settled();
       if (!won) return;
-      if (this.kept === had) conn.emit('champ', won);
-      else { this.room.broadcast('champ', won); this.store.put(KEY, this.kept); }
+      if (had === this.kept) return conn.emit('champ', won);
+      this.told = this.kept;
+      this.room.broadcast('champ', won);
     });
   }
-  load(kept) { this.kept = kept || null; }
+  load(kept) { this.kept = this.told = kept || null; }
   isWinner(p) { return !!p && this.kept?.won.p === p; }
+
+  // As won(), and stored the first time.
+  settled() {
+    const had = this.kept, won = this.won();
+    if (this.kept !== had) this.store.put(KEY, this.kept);
+    return won;
+  }
+  // The winning number for the totals: 0 if nobody won, undefined until it is settled.
+  // Picks that come later, at people's own pace, don't change it.
+  number() { return this.settled()?.n; }
 
   won(time = Date.now()) {
     const { startAt } = this.clock();

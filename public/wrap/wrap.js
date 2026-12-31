@@ -273,7 +273,9 @@
     n.replaceChildren(el('small', null, u('togo')), ...parts.map((x, i) => i >= from && el('span', null, el('b', null, x), L(UI.units)[i])).filter(Boolean));
   }
 
+  let retry = null, tries = 0;
   async function sync() {
+    clearTimeout(retry);
     const sent = Date.now();
     const has = Object.keys(answers).length > 0;
     try {
@@ -286,13 +288,19 @@
       const live = totals.live;
       if (totals.mine) { Object.assign(answers, totals.mine); store.set('answers', answers); }
       clockFrom(live, sent);
-    } catch { online = false; }
+      tries = 0;
+    } catch {
+      online = false;
+      // An answer that did not get through goes again, a little later each time.
+      if (has && tries < 8) retry = setTimeout(sync, Math.min(20000, 1500 * 1.7 ** tries++) * (.7 + Math.random() * .6));
+    }
   }
 
   // Totals for one question. Without a connection, there is nothing to show.
   const tally = (cid) => (online && totals ? totals.q[cid] : null);
   function winner() {
     const a = tally('num');
+    if (a && totals.won !== undefined) return totals.won || null; // settled for the show
     const i = a ? a.indexOf(1) : -1;
     return i < 0 ? null : i + 1;
   }
@@ -584,7 +592,7 @@
     },
     results() {
       const qs = quizzes();
-      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/';
+      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/?2027'; // the address whose link card LINE has right
       const body = el('div', { class: 'body res' });
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
@@ -709,7 +717,7 @@
     clearInterval(poll);
     if (c.type === 'results') {
       store.set('done', true);
-      poll = setInterval(async () => { if (!document.hidden) freshen(); }, 10000);
+      poll = setInterval(async () => { if (!document.hidden) freshen(); }, 30000); // the live connection brings most of it anyway
     }
   }
   function onTotals(t) {
