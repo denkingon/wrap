@@ -5,7 +5,7 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 
 ## The Wrap (what people open from LINE)
 
-`/` is a self-paced, Spotify Wrapped-style page: tap through, answer quizzes and votes, see everyone's totals. No names, no login, JA / EN.
+`/` is a self-paced, Spotify Wrapped-style page: tap through, answer quizzes and votes, see everyone's totals. No names, no login, Starts in Japanese; English can be picked on the cover or any card.
 
 - Text, questions and answers: `public/wrap/content.json` (every text needs `ja` and `en`). Page: `public/wrap/`.
 - Totals: `GET` / `POST /api/wrap`, logic in `src/wrap.js`. One set of answers per device; the first answer counts.
