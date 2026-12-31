@@ -89,7 +89,7 @@
       } else {
         const some = [...all].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         const top = some[0]?.[1] || 1;
-        wall.replaceChildren(...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, ...words(text), el('small', null, L('people').replace('{n}', n)))));
+        wall.replaceChildren(...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, lead && el('i', null, first()), el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
       }
     }
     draw();
