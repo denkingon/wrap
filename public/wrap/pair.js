@@ -82,9 +82,9 @@
     once.textContent = L('once');
     once.hidden = sent || off;
     log.hidden = !msgs.length && !off;
-    log.replaceChildren(...msgs.map(([p, text]) => {
+    log.replaceChildren(...msgs.map(([p, text, , other]) => {
       const x = them.find((y) => y.p === p);
-      return el('p', { class: x ? null : 'mine' }, x && them.length > 1 && el('small', null, nameOf(x)), text);
+      return el('p', { class: x ? null : 'mine' }, x && them.length > 1 && el('small', null, nameOf(x)), text, x && other?.[opts.lang()] && el('span', { class: 'other' }, other[opts.lang()]));
     }), off ? el('p', { class: 'info' }, L('off')) : sent && msgs.length === 1 ? el('p', { class: 'info' }, L('yet')) : '');
     if ((sent || off) && document.activeElement === input) input.blur(); // puts the keyboard away
     form.hidden = sent || off;

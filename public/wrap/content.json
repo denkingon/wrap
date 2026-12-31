@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 480, "newYear": "2027-01-01T00:00:00+09:00" },
+  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -19,11 +19,11 @@
       "places": [{ "ja": "寮", "en": "The dorm" }, { "ja": "その他", "en": "Somewhere else", "write": true }] },
     { "type": "stat", "theme": "red", "kicker": { "ja": "今年、私たちは", "en": "This year, we sent" },
       "value": 1722, "unit": { "ja": "回", "en": "messages" },
-      "title": { "ja": "自由広場LINEでしゃべった。", "en": "in the Free Plaza LINE group." },
+      "title": { "ja": "自由広場LINEでしゃべった。", "en": "in the 自由広場 LINE group." },
       "note": { "ja": "3/29から12/10まで。写真272枚、動画39本。", "en": "Mar 29 to Dec 10, with 272 photos and 39 videos." } },
     { "type": "people", "theme": "purple",
       "value": 135, "unit": { "ja": "人", "en": "people" },
-      "title": { "ja": "が自由広場LINEに\n書き込みをしました。", "en": "posted in the Free Plaza LINE group." } },
+      "title": { "ja": "が自由広場LINEに\n書き込みをしました。", "en": "posted in the 自由広場 LINE group." } },
     { "type": "quiz", "id": "borrow", "theme": "blue", "icons": ["negi", "pool", "tank", "kota"],
       "title": { "ja": "今年、だれも\n借りようとしなかった物は？", "en": "Which one did nobody ask to borrow?" },
       "choices": [
@@ -39,7 +39,7 @@
         { "ja": "関数電卓", "en": "Scientific calculator" }, { "ja": "裁縫道具", "en": "Sewing kit" }, { "ja": "黒いサングラス2つ", "en": "Two black sunglasses" },
         { "ja": "赤い絵の具", "en": "Red paint" }, { "ja": "強い懐中電灯", "en": "A strong torch" }, { "ja": "麻紐", "en": "Hemp string" } ] },
     { "type": "chart", "theme": "purple",
-      "title": { "ja": "自由広場LINEが\nいちばんにぎやかなのは", "en": "The Free Plaza LINE group is busiest at" },
+      "title": { "ja": "自由広場LINEが\nいちばんにぎやかなのは", "en": "The 自由広場 LINE group is busiest at" },
       "big": { "ja": "夜10時台", "en": "10 PM" },
       "hours": [75, 19, 24, 7, 6, 1, 9, 6, 21, 67, 64, 114, 94, 79, 121, 95, 80, 91, 104, 116, 153, 143, 167, 66],
       "note": { "ja": "夜10時台が167件。\n朝5時台は、1年でたった1件。", "en": "167 messages at 10 PM. Just one, all year, at 5 AM." } },
@@ -52,7 +52,7 @@
       "answer": 0,
       "explain": { "ja": "15:57に質問、15:57に「コクワガタ」。", "en": "Asked at 15:57. “Small stag beetle” at 15:57." } },
     { "type": "quiz", "id": "dawn", "theme": "black", "tape": true,
-      "kicker": { "ja": "6/15 朝の自由広場LINE", "en": "The Free Plaza LINE group, morning of June 15" },
+      "kicker": { "ja": "6/15 朝の自由広場LINE", "en": "The 自由広場 LINE group, morning of June 15" },
       "talk": [ { "at": "6:47", "ja": "分厚い", "en": "Thick" }, { "at": "6:48", "ja": "えぐい", "en": "Insane" }, { "at": "6:48", "ja": "あつい", "en": "Hot" }, { "at": "6:48", "ja": "きた", "en": "It’s here" } ],
       "title": { "ja": "いったい何があった？", "en": "What on earth was going on?" },
       "choices": [

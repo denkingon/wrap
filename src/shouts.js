@@ -7,7 +7,8 @@
 // Events:  shout    phone -> server  question, text
 //          shouted  server -> that phone  question, true if it went out
 //          shouts   phone -> server  asks for the latest
-//                   server -> phones  question, [[n, p, building, text or null if removed]]
+//                   server -> phones  question, [[n, p, building, text or null if removed, { ja, en }]]
+//                   The last only once it is translated (src/words.js): the row comes again.
 const { clean, keyOf } = require('./text');
 const { rude } = require('./rude');
 
@@ -19,21 +20,30 @@ const LATEST = 40; // for a phone that has just come in
 const PAUSE = 400; // ms between two from one phone
 
 class Shouts {
-  constructor({ room, store, cards, every = 300, pause = PAUSE }) {
-    Object.assign(this, { room, store, every, pause });
+  constructor({ room, store, cards, words, every = 300, pause = PAUSE }) {
+    Object.assign(this, { room, store, words, every, pause });
+    this.quick = new Set(cards.flatMap((c) => c.shouts || []).map((x) => x.ja)); // translated already
     this.qs = new Map(cards.filter((c) => c.shouts).map((c) => [c.id, []]));
     this.banned = new Set(); // what /admin took away cannot be sent again
     this.last = new Map(); // p -> when
     this.news = new Map(); // question -> rows to send out
     this.timer = null;
     room.on('shout', (conn, id, text) => conn.emit('shouted', id, this.add(conn, id, text)));
-    room.on('shouts', (conn) => { if (conn.tag) for (const [id, all] of this.qs) conn.emit('shouts', id, all.filter((x) => !x.hidden).slice(-LATEST).map(this.row)); });
+    room.on('shouts', (conn) => { if (conn.tag) for (const [id, all] of this.qs) conn.emit('shouts', id, all.filter((x) => !x.hidden).slice(-LATEST).map((x) => this.row(id, x))); });
   }
   // entries: [question, rows]
   load(entries) {
     for (const [id, all] of entries) if (this.qs.has(id)) { this.qs.set(id, all); for (const x of all) if (x.hidden) this.banned.add(keyOf(x.text)); }
   }
-  row(x) { return [x.n, x.p, x.b, x.hidden ? null : x.text]; }
+  row(id, x) {
+    const other = !x.hidden && this.words?.get(id, x.text);
+    return [x.n, x.p, x.b, x.hidden ? null : x.text, ...(other ? [other] : [])];
+  }
+  // These texts have a translation now.
+  translated(id, texts) {
+    const rows = (this.qs.get(id) || []).filter((x) => !x.hidden && texts.includes(x.text) && this.words.get(id, x.text)).slice(-LATEST);
+    if (rows.length) this.room.broadcast('shouts', id, rows.map((x) => this.row(id, x)));
+  }
 
   add(conn, id, said) {
     const who = conn.tag, all = this.qs.get(id), text = clean(said, MAX_CHARS), now = Date.now();
@@ -44,6 +54,7 @@ class Shouts {
     all.push(x);
     if (all.length > MAX_KEPT) all.shift();
     this.tell(id, x);
+    if (!this.quick.has(text)) this.words?.want(id, text);
     return true;
   }
 
@@ -57,7 +68,7 @@ class Shouts {
       const news = [...this.news];
       this.news.clear();
       for (const [q, rows] of news) {
-        this.room.broadcast('shouts', q, rows.slice(-LATEST).map(this.row));
+        this.room.broadcast('shouts', q, rows.slice(-LATEST).map((x) => this.row(q, x)));
         this.store.put(PREFIX + q, this.qs.get(q));
       }
     }, this.every);
@@ -81,7 +92,7 @@ class Shouts {
       if (hidden) this.banned.add(b.key); else this.banned.delete(b.key);
       const same = all.filter((x) => keyOf(x.text) === b.key);
       for (const x of same) x.hidden = hidden;
-      for (let i = 0; i < same.length; i += LATEST) this.room.broadcast('shouts', b.id, same.slice(i, i + LATEST).map(this.row));
+      for (let i = 0; i < same.length; i += LATEST) this.room.broadcast('shouts', b.id, same.slice(i, i + LATEST).map((x) => this.row(b.id, x)));
       await this.store.put(PREFIX + b.id, all);
     } else if (b?.action !== 'list') return [400, { error: 'bad request' }];
     return [200, [...this.qs].map(([id, xs]) => {

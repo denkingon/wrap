@@ -25,8 +25,8 @@ async function phone(base, i, b, name = '') {
   return { ws, got, all, send, p: got.me[0].p };
 }
 const TOTAL = T.build(content.cards, [], 480).total;
-async function withServer(fn, cards = content.cards) {
-  const srv = createServer({ port: 0, hostKey: 'k', trial: true, wrapContent: { ...content, cards, live: { startAt: '2099-01-01T00:00:00Z', secs: 480 } } });
+async function withServer(fn, cards = content.cards, live = {}) {
+  const srv = createServer({ port: 0, hostKey: 'k', trial: true, wrapContent: { ...content, cards, live: { startAt: '2099-01-01T00:00:00Z', secs: 480, ...live } } });
   srv.pairs.gather = 60;
   const base = `http://localhost:${await srv.listen()}`;
   const admin = async (path, body) => (await fetch(`${base}/api/wrap/${path}`, { method: 'POST', body: JSON.stringify(body) })).json();
@@ -171,4 +171,14 @@ test('on the map people can move, and only dots with someone on them are sent', 
     assert.deepEqual(t.q.spot, [2]);
     assert.equal(t.q.borrow[1], 1, 'other answers stay as they were');
   }, [...content.cards.filter((c) => c.id !== 'spot'), { type: 'map', id: 'spot', places: [{ ja: '寮' }, { ja: 'その他', write: true }] }]);
+});
+
+test('nobody is matched while it is switched off in content.json', async () => {
+  await withServer(async ({ base, admin }) => {
+    const two = [await phone(base, 1, 0), await phone(base, 2, 1)];
+    await admin('show', { action: 'at', at: Date.now() - TOTAL - 1000 });
+    for (const x of two) x.send('pair');
+    await nap(200);
+    for (const x of two) assert.deepEqual(x.all.filter((m) => m.e === 'pair').map((m) => m.a), [[null]]);
+  }, content.cards, { match: false });
 });

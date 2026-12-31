@@ -13,6 +13,8 @@
   "durable_objects": {
     "bindings": [{ "name": "SHOW", "class_name": "ShowRoom" }]
   },
+  // Workers AI, for translating what people write (src/words.js).
+  "ai": { "binding": "AI" },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShowRoom"] }],
   "observability": { "enabled": true },
   // Branch builds run `wrangler preview`, which fails without this block.
@@ -23,6 +25,7 @@
     "durable_objects": {
       "bindings": [{ "name": "SHOW", "class_name": "ShowRoom" }]
     },
+    "ai": { "binding": "AI" },
     "observability": { "enabled": true }
   }
 }

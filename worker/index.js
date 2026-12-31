@@ -9,6 +9,7 @@ import roomMod from '../src/room.js';
 import crowdMod from '../src/crowd.js';
 import madeMod from '../src/made.js';
 import writesMod from '../src/writes.js';
+import wordsMod from '../src/words.js';
 import drawsMod from '../src/draws.js';
 import shoutsMod from '../src/shouts.js';
 import pairsMod from '../src/pairs.js';
@@ -24,6 +25,7 @@ const { Room, addStamps, PING, PONG } = roomMod;
 const { Crowd } = crowdMod;
 const { Made, PREFIX: MADE_PREFIX, OFF: MADE_OFF } = madeMod;
 const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
+const { Words, PREFIX: WORDS_PREFIX, USED: WORDS_USED } = wordsMod;
 const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
 const { Shouts, PREFIX: SHOUTS_PREFIX } = shoutsMod;
 const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
@@ -60,6 +62,18 @@ async function media(stub, request, id) {
   return new Response(r.body, { status: r.status, headers: r.headers });
 }
 
+// The models that translate what people write (src/words.js): the second one if
+// the first fails. Neither may think it over first; there are only seconds.
+const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash'];
+async function ask(ai, model, messages, ms = 8000) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('too slow')), ms); });
+  try {
+    const r = await Promise.race([ai.run(model, { messages, temperature: 0.2, max_tokens: 900, chat_template_kwargs: { enable_thinking: false } }), late]);
+    return r?.choices?.[0]?.message?.content ?? r?.response;
+  } finally { clearTimeout(timer); }
+}
+
 export class ShowRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -82,11 +96,16 @@ export class ShowRoom extends DurableObject {
     addStamps(this.room, undefined, this.made);
     this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
     this.media = new Media(ctx.storage);
-    this.writes = new Writes({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
+    this.words = new Words({
+      store: ctx.storage, cards: wrapContent.cards,
+      run: env.AI && ((messages, tries) => ask(env.AI, MODELS[(tries - 1) % MODELS.length], messages)),
+      changed: (id, texts) => { if (id === 'pair') this.pairs.translated(texts); else { this.writes.translated(id); this.shouts.translated(id, texts); } },
+    });
+    this.writes = new Writes({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
     this.draws = new Draws({ room: this.room, store: ctx.storage });
-    this.shouts = new Shouts({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
+    this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
     this.pairs = new Pairs({
-      room: this.room, crowd: this.crowd, store: ctx.storage, open: () => this.clock.over(), startAt: () => this.clock.startAt,
+      room: this.room, crowd: this.crowd, store: ctx.storage, words: this.words, open: () => wrapContent.live.match !== false && this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });
     this.clock = new ShowClock({
@@ -98,7 +117,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
-        await Promise.all([this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.pairs.clear()]);
+        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.pairs.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -115,6 +134,7 @@ export class ShowRoom extends DurableObject {
       const rows = async (prefix) => [...await ctx.storage.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
       this.made.load(await rows(MADE_PREFIX), await ctx.storage.get(MADE_OFF));
       this.writes.load(await rows(WRITE_PREFIX), await ctx.storage.get(WRITES_HIDDEN));
+      this.words.load(await rows(WORDS_PREFIX), await ctx.storage.get(WORDS_USED));
       this.draws.load(await rows(DRAW_PREFIX), await ctx.storage.get(DRAWS_HIDDEN));
       this.shouts.load(await rows(SHOUTS_PREFIX));
       this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));

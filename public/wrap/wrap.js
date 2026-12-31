@@ -76,6 +76,7 @@
   const crowd = window.WRAP_CROWD;
   const writing = window.WRAP_WRITE;
   const pair = window.WRAP_PAIR;
+  const matching = () => content.live.match !== false; // switched off in content.json
   const drawing = window.WRAP_DRAW;
   const shouting = window.WRAP_SHOUT;
 
@@ -197,7 +198,7 @@
       if (wasMode === 'live' || (mode === 'self' && pos === 0)) { mode = 'wait'; pos = 0; render(wasMode === 'live' ? 'back' : 'live'); }
     } else if (mode !== 'self') {
       mode = 'self';
-      if (now.k === 'end' && wasMode === 'live') { pair.hold(); jump(cards.length - 1); }
+      if (now.k === 'end' && wasMode === 'live') { if (matching()) pair.hold(); jump(cards.length - 1); }
       else { pos = 0; render('live'); }
     }
     midnight();
@@ -540,7 +541,7 @@
       const qs = quizzes();
       const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/';
       const body = el('div', { class: 'body res' });
-      if (now.k === 'end') { pair.ask(); body.append(pair.box); }
+      if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
         el('h3', null, u('score')),
         el('div', { class: 'score' }, score(), el('small', null, ' / ' + qs.length)),
