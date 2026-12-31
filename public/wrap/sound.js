@@ -64,6 +64,7 @@
     show();
     if (on) wake(); else offer();
     if (out) out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.04);
+    window.WRAP_FINALE?.turned();
   }
 
   // Whether an iPhone is on silent cannot be seen from here, so every iPhone gets
@@ -97,6 +98,7 @@
       const old = ctx;
       old.onstatechange = null;
       ctx = song = roar = null;
+      if (film) film.n = null;
       voices = brokenAt = 0;
       opening = stalled = false;
       old.close().catch(() => {});
@@ -109,7 +111,7 @@
   function build() {
     ctx = new AC({ latencyHint: 'interactive' });
     ctx.onstatechange = () => {
-      if (ctx.state === 'running') { movedAt = perf(); tick(); } else if (ran) lost = true;
+      if (ctx.state === 'running') { movedAt = perf(); mix(); tick(); } else if (ran) lost = true;
       show(); offer();
     };
     const wall = ctx.createDynamicsCompressor(); // so that nothing distorts when everything goes off at once
@@ -117,7 +119,7 @@
     out = ctx.createGain();
     out.connect(wall).connect(ctx.destination);
     const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); return g; };
-    buses = { fx: bus(0.9), crowd: bus(1), music: bus(1) };
+    buses = { fx: bus(0.9), crowd: bus(1), music: bus(1), film: bus(1) };
     buses.tone = ctx.createBiquadFilter();
     buses.tone.type = 'lowpass';
     buses.tone.frequency.value = 20000;
@@ -275,8 +277,38 @@
   function mix(slow = 0.1) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    buses.music.gain.setTargetAtTime(1 - level * 0.4, t, slow);
+    const under = film && (film.n || !film.buffer); // the closing video is heard over the music and the crowd
+    buses.music.gain.setTargetAtTime((1 - level * 0.4) * (under ? 0.25 : 1), t, slow);
+    buses.crowd.gain.setTargetAtTime(under ? 0.5 : 1, t, slow);
   }
+  // The sound of the closing video (finale.js), at the place where the show is.
+  let film = null; // { at(): seconds into it, buffer, n, g }. Without a buffer the video is heard by itself.
+  function reel() {
+    if (!film?.buffer || film.n) return;
+    const f = film, t = ctx.currentTime, into = f.at() + 0.03 + (ctx.outputLatency || ctx.baseLatency || 0.02);
+    if (into > f.buffer.duration - 0.3) return;
+    f.n = ctx.createBufferSource(); f.g = ctx.createGain();
+    f.n.buffer = f.buffer;
+    f.n.connect(f.g).connect(buses.film);
+    const n = f.n;
+    n.onended = () => { if (f.n === n) { f.n = null; mix(0.4); } };
+    n.start(t + 0.03, into);
+    mix(0.15);
+  }
+  function cut(secs) {
+    if (!film?.n) return;
+    const { n, g } = film, t = ctx.currentTime;
+    film.n = null;
+    g.gain.setTargetAtTime(0, t, secs / 3);
+    n.stop(t + secs * 2);
+  }
+  function soundtrack(at, buffer) {
+    cut(0.2);
+    film = at ? { at, buffer, n: null } : null;
+    mix(0.3);
+    tick();
+  }
+
   // What should be playing: a list of [loop, loudness, how open the sound is in
   // Hz, seconds]. The first piece once, then the others in turn, so that nobody
   // hears the same sixteen seconds for hours. The music never ends by itself: it
@@ -305,8 +337,10 @@
     timer = setTimeout(tick, ms + 5);
   }
   function tick() {
-    if (!ctx || !on || document.hidden || !alive() || !files.music) return;
-    if (lost) { lost = false; fade(0.05); } // back in step with the show
+    if (!ctx || !on || document.hidden || !alive()) return;
+    if (lost) { lost = false; fade(0.05); cut(0.05); } // back in step with the show
+    reel();
+    if (!files.music) return;
     const p = due();
     if (p) section(p); else fade(0.4);
   }
@@ -374,10 +408,11 @@
 
   const api = window.WRAP_SOUND = {
     get on() { return on; },
-    unlock, scene, crowd,
+    get loud() { return on && (asked || !(navigator.audioSession || /iP(hone|ad|od)/.test(navigator.userAgent))); }, // may a <video> be heard?
+    unlock, scene, crowd, film: soundtrack,
     play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
     get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
-    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], lost, stalled, voices, level, ctx }; },
+    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
   };
   offer();
   if (again && on) { build(); ctx.resume().then(tick).catch(() => {}); } // some browsers let it go on without a touch
