@@ -19,14 +19,6 @@
     { "type": "people", "theme": "purple", "kicker": { "ja": "一度でも書き込んだ人", "en": "People who posted at least once" },
       "value": 135, "unit": { "ja": "人", "en": "people" },
       "title": { "ja": "この中に、あなたもいる。", "en": "You are one of them." } },
-    { "type": "quiz", "id": "name", "theme": "green",
-      "kicker": { "ja": "このLINEの名前の由来", "en": "How this LINE group got its name" },
-      "title": { "ja": "「自由広場」になる前、\n18分だけ使われた名前は？", "en": "Before “Free Plaza”, which name lasted just 18 minutes?" },
-      "choices": [
-        { "ja": "みんなの広場", "en": "Everyone’s Plaza" }, { "ja": "フリートーク", "en": "Free Talk" },
-        { "ja": "雑談", "en": "Small Talk" }, { "ja": "寮の掲示板", "en": "Dorm Notice Board" } ],
-      "answer": 1,
-      "explain": { "ja": "3/29 11:14「何かいい案あったらください」\n11:19「自由広場🗽笑」\n11:20「あり」\nノリで出た案が、1分で採用された。", "en": "Mar 29, 11:14: “Any good ideas?”\n11:19: “Free Plaza 🗽 lol”\n11:20: “I like it.”\nA half-joke, approved in one minute." } },
     { "type": "quiz", "id": "borrow", "theme": "blue", "icons": ["negi", "pool", "tank", "kota"],
       "title": { "ja": "今年、だれも\n借りようとしなかった物は？", "en": "Which one did nobody ask to borrow?" },
       "choices": [
