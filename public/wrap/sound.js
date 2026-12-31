@@ -15,7 +15,7 @@
 
   // Where each sound is in the file: [start, length] in seconds (sound/build.py).
   const FX = /*fx*/{ pop: [0.454, 0.11], stamp: [0.654, 0.16], ball: [0.904, 0.2], lock: [1.194, 0.7336], join: [2.0176, 0.7798], shutter: [2.8874, 0.1753], whoosh: [3.1527, 0.5439], taiko: [3.7866, 0.7061], hit: [4.5827, 1.7723], blast: [6.4449, 1.999], drop: [8.5339, 2.2729], count: [10.8968, 1.2739], heart: [12.2608, 0.41], clack: [12.7608, 0.3], reel: [13.1508, 0.018], roll: [13.2588, 1.2638], rise: [14.6125, 3.9997], win: [18.7022, 2.1326], lose: [20.9248, 2.3991], choose0: [23.4139, 0.983], choose1: [24.4869, 0.9893], choose2: [25.5663, 0.9443], choose3: [26.6006, 0.9732], choose4: [27.6637, 0.9454], enter: [28.6992, 1.4899], bell: [30.2791, 6.9], firework: [37.2691, 1.9362], calm: [39.2953, 2.3209], shout1: [41.7062, 0.7478], shout2: [42.544, 0.9295], shout3: [43.5635, 0.8662], waa1: [44.5197, 2.0905], waa2: [46.7002, 2.872], waa3: [49.6622, 3.9625], roar: [53.9147, 8] }/*fx*/;
-  const LOOPS = /*loops*/{}/*loops*/;
+  const LOOPS = /*loops*/{ wait: [0.70397, 16], main: [17.304, 16], think: [33.904, 16], calm: [50.504, 16], final: [67.104, 16] }/*loops*/;
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
   let on = read() !== '0', asked = false, hushed = false;
@@ -34,7 +34,7 @@
   function prepare() {
     if (loading || !on) return;
     loading = true;
-    load('fx').catch(() => {}).then(() => load('music')).then(() => { if (want) section(want.name, want); }).catch(() => {});
+    load('fx').catch(() => {}).then(() => load('music')).then(resume).catch(() => {});
   }
 
   // ---------- on and off ----------
@@ -48,7 +48,7 @@
     on = x;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
     show();
-    if (on) { asked = true; prepare(); unlock(); api.play('pop'); if (want) section(want.name, want); }
+    if (on) { asked = true; prepare(); unlock(); api.play('pop'); }
     if (out) out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.04);
     const video = window.WRAP_FINALE?.video;
     if (video && !video.paused) video.muted = !on;
@@ -71,13 +71,14 @@
       buses.tone.frequency.value = 20000;
       buses.tone.connect(buses.music);
     }
-    if (ctx.state !== 'running' && !document.hidden) ctx.resume().then(() => { if (want) section(want.name, want); }).catch(() => {});
+    if (!document.hidden) ctx.resume().then(resume).catch(() => {});
   }
+  const resume = () => { if (want && !song) section(want.name, want); };
   for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (on && ctx?.state !== 'running') unlock(); }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend().catch(() => {});
-    else if (on) ctx.resume().then(() => { if (want) section(want.name, want); }).catch(() => {});
+    else if (on) { if (song) { const w = want; stopMusic(0.05); want = w; } ctx.resume().then(resume).catch(() => {}); } // back in step with the show
   });
   const ready = () => on && ctx?.state === 'running' && !!files.fx;
 
