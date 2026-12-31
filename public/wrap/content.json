@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "v": 2612312100, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
+  "live": { "v": 2612312105, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -54,7 +54,7 @@
     { "type": "quiz", "id": "bug", "theme": "yellow", "secs": [12, 14],
       "talk": [ { "at": "15:56", "photo": "bug" }, { "at": "15:57", "ja": "これなんて品種かわかる方いたりしませんか？", "en": "Does anyone know what species this is?" } ],
       "reply": { "at": "15:57", "ja": "コクワガタ", "en": "Small stag beetle" },
-      "kicker": { "ja": "5/19の自由広場LINE", "en": "The 自由広場 LINE group, May 19" },
+      "kicker": { "ja": "5/20の自由広場LINE", "en": "The 自由広場 LINE group, May 20" },
       "shouts": [ { "ja": "早すぎる", "en": "Way too fast" }, { "ja": "早い", "en": "Fast" } ],
       "title": { "ja": "Q.この虫が特定されるのに\nかかった時間は？", "en": "Q. How long until it was identified?" },
       "choices": [
