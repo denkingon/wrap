@@ -115,8 +115,10 @@
   const talking = () => onPair() && now.left <= T.TALK && pair.has(); // the chat is open
   let wasTalking = false;
 
+  let newest = 0; // server time of the latest word on the show
   function clockFrom(info, sent) {
-    if (!info) return;
+    if (!info || info.now < newest) return; // a slow reply from before the start was changed
+    newest = info.now;
     if (typeof sent === 'number') {
       const trip = Date.now() - sent;
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
