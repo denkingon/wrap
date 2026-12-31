@@ -36,6 +36,26 @@ test('stamps: only your own building and the shared ones, sent with who tapped',
   assert.deepEqual(other.last('stamps').sort((x, y) => (String(x[1]) < String(y[1]) ? -1 : 1)), [[p, 2, 3], [p, 'laugh', 1], [p, 'mochu', 1], [p, 'pine', 1]]);
 });
 
+test('stamps: one person has a share, and a crowd is not slowed down', async () => {
+  const s = [fake(), fake(), fake()], got = fake();
+  const room = new Room(() => [...s, got]);
+  new Crowd({ room, buildings: 5, save: async () => {}, every: 5 });
+  addStamps(room, 5);
+  s.forEach((x, i) => room.message(x, fr('join', { id: id(i), b: 0 })));
+  const sum = () => got.got.filter((m) => m.e === 'stamps').flatMap((m) => m.a[0]).reduce((n, r) => n + r[2], 0);
+  for (let i = 0; i < 10; i++) room.message(s[0], fr('stamp', [3, 2, 0, 0, 0, 0, 0]));
+  await wait(20);
+  assert.ok(sum() >= 8 && sum() <= 12, 'one: ' + sum());
+  const before = sum();
+  for (const x of s.slice(1)) room.message(x, fr('stamp', [5, 0, 0, 0, 0, 0, 0]));
+  await wait(20);
+  assert.equal(sum() - before, 10, 'the others have their own');
+  await wait(700);
+  room.message(s[0], fr('stamp', [2, 0, 0, 0, 0, 0, 0]));
+  await wait(20);
+  assert.equal(sum() - before, 12, 'and it comes back');
+});
+
 test('names are short, plain and may be empty', () => {
   assert.equal(cleanName('  た\u202eろ\n\u200bう  '), 'た ろ う');
   assert.equal(cleanName('あ'.repeat(50)), 'あ'.repeat(10));

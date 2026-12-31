@@ -16,6 +16,8 @@
   // Workers AI, for translating what people write (src/words.js).
   "ai": { "binding": "AI" },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShowRoom"] }],
+  // SHA-256 of the long random key for /admin. The key itself is never in here.
+  "vars": { "KEY_HASH": "cbf504892d7bc795c63cd2b647edae79997d5f48de0ac31a1da8c8fbeabcb79c" },
   "observability": { "enabled": true },
   // Branch builds run `wrangler preview`, which fails without this block.
   // Each preview gets its own Durable Object data, separate from production.

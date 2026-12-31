@@ -39,7 +39,7 @@ const START_KEY = 'startAt';
 const CROWD_KEY = 'crowd';
 const RUN_KEY = 'trialRun';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
-const WRAP_ROOM = 'wrap-2026';
+const WRAP_ROOM = 'wrap-2026-live';
 const WRAP_WS = '/api/wrap/ws';
 const MEDIA_PATH = '/api/wrap/media/';
 

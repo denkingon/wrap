@@ -31,7 +31,7 @@ class ShowClock {
 
   get startAt() { return this.saved || this.planned; }
   info() {
-    return { now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items, run: this.run };
+    return { now: Date.now(), v: this.content.live?.v, startAt: this.startAt, trial: !!this.trial, media: this.media.items, run: this.run };
   }
   line() { return T.build(this.content.cards, this.media.items, this.content.live?.secs); }
   at(time = Date.now()) { return T.at(this.line(), this.startAt, time); }

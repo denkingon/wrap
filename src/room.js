@@ -73,15 +73,32 @@ const STAMP_MAX = 10; // of one kind in one message
 const STAMP_EVERY = 200; // ms
 const STAMP_ROWS = 14; // in one message
 const STAMP_KINDS = 5; // made ones in one message
+// One person's share: this many at once, then this many a second. A little more
+// than public/wrap/stamps.js lets through, so that a slow network loses nothing.
+const SHARE = 8 + 3;
+const SHARE_RATE = 3 * 1.15;
 
 function addStamps(room, every = STAMP_EVERY, made = null) {
   let rows = null;
+  const shares = new Map(); // p -> { left, at }
+  function share(p, want, now = Date.now()) {
+    if (shares.size > 1000) for (const [k, s] of shares) if (now - s.at > 10000) shares.delete(k);
+    const s = shares.get(p) || { left: SHARE, at: now };
+    s.left = Math.min(SHARE, s.left + ((now - s.at) / 1000) * SHARE_RATE);
+    s.at = now;
+    const got = Math.min(want, Math.floor(s.left));
+    s.left -= got;
+    shares.set(p, s);
+    return got;
+  }
   const okay = (n) => Number.isInteger(n) && n >= 0 && n <= STAMP_MAX;
   room.on('stamp', (conn, taps, more) => {
     const who = conn.tag;
     if (!who || !Array.isArray(taps) || taps.length !== 1 + EXTRA.length || !taps.every(okay)) return;
     const own = Object.entries(more && typeof more === 'object' ? more : {}).slice(0, STAMP_KINDS).filter(([id, n]) => n && okay(n) && made?.ok(id));
-    if (!taps.some(Boolean) && !own.length) return;
+    const all = [...[who.b, ...EXTRA].map((k, i) => [k, taps[i]]), ...own];
+    let left = share(who.p, all.reduce((sum, [, n]) => sum + n, 0));
+    if (!left) return;
     if (!rows) {
       rows = new Map();
       setTimeout(() => {
@@ -94,8 +111,10 @@ function addStamps(room, every = STAMP_EVERY, made = null) {
         room.broadcast('stamps', all.slice(0, STAMP_ROWS));
       }, every);
     }
-    for (const [kind, n] of [...[who.b, ...EXTRA].map((k, i) => [k, taps[i]]), ...own]) {
+    for (const [kind, want] of all) {
+      const n = Math.min(want, left);
       if (!n) continue;
+      left -= n;
       const key = who.p + ' ' + kind;
       const row = rows.get(key);
       if (row) row[2] = Math.min(STAMP_MAX, row[2] + n);

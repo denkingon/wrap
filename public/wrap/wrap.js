@@ -59,6 +59,8 @@
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   let content, cards, pos = 0, totals = null, online = true, poll = null;
+  // Answers from the version before the live show don't count in it: begin again, once.
+  if (store.get('show') !== 1) { for (const k of ['id', 'answers', 'seen', 'done', 'card', 'run', 'at', 'pos']) store.set(k, null); store.set('show', 1); }
   let id = store.get('id');
   if (!id) store.set('id', id = newId());
   const answers = store.get('answers') || {};
@@ -113,10 +115,24 @@
   const asking = () => mode === 'live' && now.phase === 'ask';
   const showing = () => mode === 'live' && now.phase === 'show';
 
+  // A newer version is out (live.v in content.json): load it, not all phones at
+  // once and not while someone types or answers.
+  let renewing = null;
+  function renew() {
+    if (renewing) return;
+    renewing = setTimeout(() => {
+      renewing = null;
+      if (asking() || document.hidden || document.activeElement?.matches('input, textarea') || Date.now() - (store.get('renewed') || 0) < 60000) return renew();
+      store.set('renewed', Date.now());
+      location.reload();
+    }, 1000 + Math.random() * 7000);
+  }
+
   let newest = 0; // server time of the latest word on the show
   function clockFrom(info, sent) {
     if (!info || info.now < newest) return; // a slow reply from before the start was changed
     newest = info.now;
+    if (content && info.v > content.live.v) renew();
     if (typeof sent === 'number') {
       const trip = Date.now() - sent;
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
