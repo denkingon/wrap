@@ -1,5 +1,6 @@
 {
   "edition": "2026",
+  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 300 },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -71,6 +72,7 @@
         { "ja": "行くしかない", "en": "“Gotta go”" }, { "ja": "bro", "en": "bro" }, { "ja": "分厚い", "en": "“Thick”" },
         { "ja": "えぐい", "en": "“Insane”" }, { "ja": "絶対に諦めねえ", "en": "“Never giving up”" } ],
       "explain": { "ja": "大賞は、みんなの票で決まります。", "en": "Your votes decide the winner." } },
+    { "type": "photos", "theme": "black", "kicker": { "ja": "みんなの一枚", "en": "From all of you" } },
     { "type": "farewell", "theme": "night", "kicker": { "ja": "旅立つ人に、送られた言葉", "en": "Said to those who moved out" },
       "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" }, { "ja": "足湯は託された。", "en": "The foot bath is in our hands." } ] },
     { "type": "bow", "theme": "red", "kicker": { "ja": "今年いちばん使われた絵文字", "en": "Our most used emoji of the year" },

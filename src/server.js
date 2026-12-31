@@ -12,6 +12,8 @@ const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
 const { Wrap } = require('./wrap');
 const { Room, addStamps } = require('./room');
+const { ShowClock } = require('./show-clock');
+const { Media, ranged, MAX_BYTES } = require('./media');
 const wrapContent = require('../public/wrap/content.json');
 
 const ROOT = path.join(__dirname, '..');
@@ -57,11 +59,33 @@ function createServer(opts = {}) {
 
   // Votes are kept in memory here; the Cloudflare version stores them.
   const wrap = new Wrap(wrapContent);
-  app.get('/api/wrap', (req, res) => res.json(wrap.results()));
+  const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const room = new Room(() => wrapWss.clients);
+  addStamps(room);
+  const kept = new Map();
+  const media = new Media({ get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } });
+  const clock = new ShowClock({
+    content: opts.wrapContent || wrapContent, room, media, results: () => wrap.results(),
+    trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
+    saved: null, save: async () => {}, reset: async () => wrap.people.clear(),
+  });
+  app.get('/api/wrap/media/:id', async (req, res) => {
+    const f = await media.read(req.params.id);
+    if (!f) return res.status(404).end();
+    const r = ranged(f.bytes, f.type, req.headers.range);
+    res.status(r.status).set(r.headers).end(r.body && Buffer.from(r.body));
+  });
+  app.all(['/api/wrap/show', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
+    const bytes = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : null;
+    const [status, json] = await clock.admin(req.method, req.path, req.get('x-key'), new URLSearchParams(req.query), bytes);
+    res.status(status).json(json);
+  });
+  app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), live: clock.info() }));
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
     const r = wrap.merge(req.body?.id, req.body?.answers);
     if (!r.ok) return res.status(400).json({ error: r.error });
-    res.json({ ...wrap.results(), mine: r.answers });
+    if (r.changed) clock.changed();
+    res.json({ ...clock.totals(), live: clock.info(), mine: r.answers });
   });
 
   app.get('/api/join-info', async (req, res) => {
@@ -91,9 +115,6 @@ function createServer(opts = {}) {
     ws.on('close', () => h.close());
     ws.on('error', () => {});
   });
-  const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-  const room = new Room(() => wrapWss.clients);
-  addStamps(room);
   wrapWss.on('connection', (ws) => {
     room.open(ws);
     ws.on('message', (data) => room.message(ws, data.toString()));
@@ -114,6 +135,7 @@ function createServer(opts = {}) {
   function close() {
     clearInterval(timer);
     hub.stop();
+    clock.stop();
     for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }

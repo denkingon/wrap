@@ -6,6 +6,8 @@ import gameMod from '../src/game.js';
 import hubMod from '../src/hub.js';
 import wrapMod from '../src/wrap.js';
 import roomMod from '../src/room.js';
+import clockMod from '../src/show-clock.js';
+import mediaMod from '../src/media.js';
 import show from '../content/show.json';
 import wrapContent from '../public/wrap/content.json';
 
@@ -13,13 +15,36 @@ const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
+const { ShowClock } = clockMod;
+const { Media, ranged, MAX_BYTES } = mediaMod;
 
 const SNAPSHOT_KEY = 'snapshot';
 const PUBLIC_URL_KEY = 'publicUrl';
 const PERSON_PREFIX = 'wrap:';
+const START_KEY = 'startAt';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
 const WRAP_ROOM = 'wrap-2026';
 const WRAP_WS = '/api/wrap/ws';
+const MEDIA_PATH = '/api/wrap/media/';
+
+// Everyone fetches the same photos within a few minutes. Keeping them here for
+// a while spares the one object that also runs the show.
+const kept = new Map(); // id -> { type, bytes, until }
+async function media(stub, request, id) {
+  let f = kept.get(id);
+  if (!f || f.until < Date.now()) {
+    const res = await stub.fetch(new Request(request.url));
+    if (!res.ok) return res;
+    f = { type: res.headers.get('Content-Type'), bytes: new Uint8Array(await res.arrayBuffer()), until: Date.now() + 600000 };
+    kept.delete(id);
+    let size = f.bytes.length;
+    for (const x of kept.values()) size += x.bytes.length;
+    for (const [k, x] of kept) { if (size < 50e6) break; kept.delete(k); size -= x.bytes.length; }
+    kept.set(id, f);
+  }
+  const r = ranged(f.bytes, f.type, request.headers.get('Range'));
+  return new Response(r.body, { status: r.status, headers: r.headers });
+}
 
 export class ShowRoom extends DurableObject {
   constructor(ctx, env) {
@@ -40,6 +65,17 @@ export class ShowRoom extends DurableObject {
     // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
     this.room = new Room(() => ctx.getWebSockets());
     addStamps(this.room);
+    this.media = new Media(ctx.storage);
+    this.clock = new ShowClock({
+      content: wrapContent, room: this.room, media: this.media, results: () => this.wrap.results(),
+      trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
+      saved: null,
+      save: (v) => (v ? ctx.storage.put(START_KEY, v) : ctx.storage.delete(START_KEY)),
+      reset: async () => { // trial only
+        await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
+        this.wrap.people.clear();
+      },
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     // Restore after a redeploy / restart so scores and players are not lost.
     ctx.blockConcurrencyWhile(async () => {
@@ -47,6 +83,8 @@ export class ShowRoom extends DurableObject {
       if (snap) { try { this.game.restore(snap); } catch (e) { console.error('restore failed', e); } }
       if (pu && !env.PUBLIC_URL) this.publicUrl = pu;
       const people = await ctx.storage.list({ prefix: PERSON_PREFIX });
+      this.clock.saved = (await ctx.storage.get(START_KEY)) || null;
+      await this.media.load();
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
   }
@@ -101,15 +139,26 @@ export class ShowRoom extends DurableObject {
 
     if (url.pathname === '/api/wrap') {
       const headers = { 'Cache-Control': 'no-store' };
-      if (request.method === 'GET') return Response.json(this.wrap.results(), { headers });
+      if (request.method === 'GET') return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
       if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
       const text = await request.text();
       let body = null;
       if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
       const r = this.wrap.merge(body?.id, body?.answers);
       if (!r.ok) return Response.json({ error: r.error }, { status: 400, headers });
-      if (r.changed) await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers);
-      return Response.json({ ...this.wrap.results(), mine: r.answers }, { headers });
+      if (r.changed) { await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers); this.clock.changed(); }
+      return Response.json({ ...this.clock.totals(), live: this.clock.info(), mine: r.answers }, { headers });
+    }
+
+    if (url.pathname.startsWith('/api/wrap/')) {
+      if (request.method === 'GET' && url.pathname.startsWith(MEDIA_PATH)) {
+        const f = await this.media.read(url.pathname.slice(MEDIA_PATH.length));
+        return f ? new Response(f.bytes, { headers: { 'Content-Type': f.type } }) : new Response('not found', { status: 404 });
+      }
+      if (Number(request.headers.get('Content-Length')) > MAX_BYTES) return Response.json({ error: 'too big' }, { status: 413 });
+      const bytes = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
+      const [status, json] = await this.clock.admin(request.method, url.pathname, request.headers.get('x-key'), url.searchParams, bytes);
+      return Response.json(json, { status, headers: { 'Cache-Control': 'no-store' } });
     }
 
     if (url.pathname === '/api/join-info') {
@@ -134,7 +183,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return new Response('ok');
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) {
-      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' || url.pathname === WRAP_WS ? WRAP_ROOM : 'main'));
+      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' || url.pathname.startsWith('/api/wrap/') ? WRAP_ROOM : 'main'));
+      if (request.method === 'GET' && url.pathname.startsWith(MEDIA_PATH)) return media(stub, request, url.pathname.slice(MEDIA_PATH.length));
       return stub.fetch(request);
     }
     return env.ASSETS.fetch(request);

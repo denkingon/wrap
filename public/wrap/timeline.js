@@ -1,0 +1,54 @@
+// When everyone watches together: which card is on screen, given the time since
+// the start. Every phone works this out from the same start time, so nothing
+// has to be pushed for the cards to change. Shared by the page and the server.
+(function (root, make) {
+  if (typeof module === 'object' && module.exports) module.exports = make();
+  else root.WRAP_TIMELINE = make();
+})(typeof self === 'undefined' ? this : self, function () {
+  'use strict';
+  // Seconds per card. Questions have [time to answer, time to see the result].
+  const SECS = {
+    building: [12, 0], quiz: [16, 9], number: [20, 10], vote: [15, 9],
+    stat: 7, people: 8, tags: 8, silence: 8, farewell: 8, bow: 8,
+  };
+  const TARGET = 300; // seconds for the whole show
+  const MEDIA_SHARE = 0.4; // photos and videos take at most this much of it
+
+  function build(cards, media, target) {
+    target = target || TARGET;
+    const parts = [];
+    cards.forEach((c, i) => {
+      if (c.type === 'photos') {
+        (media || []).forEach((x, m) => parts.push({ i, m, phase: 'show', secs: x.secs, media: true }));
+      } else if (SECS[c.type]) { // cover and results are outside the show
+        const [ask, show] = Array.isArray(SECS[c.type]) ? SECS[c.type] : [0, SECS[c.type]];
+        if (ask) parts.push({ i, phase: 'ask', secs: ask });
+        if (show) parts.push({ i, phase: 'show', secs: show });
+      }
+    });
+    // Whatever the number of photos, stretch or squeeze to about the target.
+    const sum = (want) => parts.reduce((t, p) => t + (!!p.media === want ? p.secs : 0), 0);
+    const inMedia = sum(true);
+    const mk = inMedia ? Math.min(1, (target * MEDIA_SHARE) / inMedia) : 1;
+    const ck = Math.min(1.25, Math.max(0.8, (target - inMedia * mk) / sum(false)));
+    let at = 0;
+    const steps = parts.map((p) => {
+      const ms = Math.round(p.secs * (p.media ? mk : ck)) * 1000;
+      const s = { i: p.i, m: p.m, phase: p.phase, from: at, to: at + ms };
+      at = s.to;
+      return s;
+    });
+    return { steps, total: at };
+  }
+
+  // k: 'none' (no start time), 'wait', 'live' or 'end'
+  function at(line, startAt, now) {
+    if (!startAt) return { k: 'none' };
+    const e = now - startAt;
+    if (e < 0) return { k: 'wait', left: -e };
+    const s = line.steps.find((x) => e < x.to);
+    return s ? { k: 'live', ...s, left: s.to - e } : { k: 'end' };
+  }
+
+  return { build, at };
+});

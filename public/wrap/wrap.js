@@ -1,5 +1,7 @@
-// Self-paced Wrap: one card at a time. Answers are kept on the phone and sent
-// to /api/wrap, which returns everyone's totals.
+// The Wrap: one card at a time. Answers are kept on the phone and sent to
+// /api/wrap, which returns everyone's totals. Before the start time people wait
+// together, during the show every phone changes cards at the same moment
+// (timeline.js), and otherwise each person goes at their own pace.
 (function () {
   'use strict';
   const { el, t } = window.HV;
@@ -9,7 +11,7 @@
     start: { ja: 'はじめる', en: 'Start' },
     resume: { ja: 'つづきから', en: 'Continue' },
     again: { ja: 'もう一度見る', en: 'Watch again' },
-    newOne: { ja: '追加された問題に答える', en: 'Answer the new question' },
+    newOne: { ja: 'まだの問題に答える', en: 'Answer the one you missed' },
     toResults: { ja: 'みんなの結果を見る', en: 'See everyone’s results' },
     next: { ja: 'つぎへ', en: 'Next' },
     cover: { ja: '寮の1年を、2分で。\n答えると、みんなの結果が見えます。', en: 'Our year in two minutes.\nAnswer to see how everyone else did.' },
@@ -38,6 +40,13 @@
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
     shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
+    at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
+    waiting: { ja: 'いま{n}人が待っています', en: '{n} waiting with you' },
+    late: { ja: '時間切れ！', en: 'Time’s up!' },
+    locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
+    lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
+    trialStart: { ja: '試し用：10秒後に始める', en: 'Trial: start in 10 seconds' },
+    trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
 
@@ -58,12 +67,17 @@
   const bar = document.getElementById('bar');
   const back = document.getElementById('back');
   const langBtn = document.getElementById('lang');
+  const app = document.getElementById('app');
+  const clock = el('span', { id: 'clock', 'aria-hidden': 'true' });
+  back.before(clock);
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
   const quizzes = () => cards.filter((c) => c.type === 'quiz');
+  // Shown the answer during the show without having answered: too late now.
+  const seen = new Set(store.get('seen') || []);
   const score = () => quizzes().filter((c) => answers[c.id] === c.answer).length;
   const card = (cid) => cards.find((c) => c.id === cid);
 
@@ -78,9 +92,106 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && answers[c.id] === undefined);
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && answers[c.id] === undefined && !seen.has(c.id));
+
+  // ---------- the shared show ----------
+  const T = window.WRAP_TIMELINE;
+  const sock = window.WRAP_LIVE;
+  let mode = 'self'; // 'self', 'wait' or 'live'
+  let now = { k: 'none' }; // where the show is
+  let line = null, media = [], shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
+  const asking = () => mode === 'live' && now.phase === 'ask';
+  const showing = () => mode === 'live' && now.phase === 'show';
+
+  function clockFrom(info, sent) {
+    if (!info) return;
+    if (typeof sent === 'number') {
+      const trip = Date.now() - sent;
+      if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
+    } else if (bestTrip === Infinity) offset = info.now - Date.now();
+    trial = info.trial;
+    if (JSON.stringify(info.media) !== JSON.stringify(media)) { media = info.media || []; preload(); line = null; }
+    if (!line && cards) line = T.build(cards, media, content.live.secs);
+    const sameStart = startAt === info.startAt;
+    startAt = info.startAt;
+    // Every trial run starts clean, so the questions can be answered again.
+    if (trial && startAt && store.get('run') !== startAt) {
+      store.set('run', startAt);
+      for (const k of Object.keys(answers)) delete answers[k];
+      seen.clear();
+      for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? {} : null);
+    }
+    tick();
+    if (!sameStart && mode === 'wait') render('live'); // the time on the cover
+  }
+
+  // Photos are fetched ahead, a little apart from the other phones, and played
+  // from memory so that every phone shows them on time.
+  const files = new Map();
+  let loading = false;
+  async function preload() {
+    if (loading) return;
+    loading = true;
+    await new Promise((r) => setTimeout(r, 1000 + Math.random() * 4000));
+    for (let x; (x = media.find((y) => !files.has(y.id)));) {
+      files.set(x.id, null);
+      try {
+        const res = await fetch('/api/wrap/media/' + x.id);
+        if (res.ok) files.set(x.id, URL.createObjectURL(await res.blob()));
+      } catch { /* shown straight from the server instead */ }
+    }
+    loading = false;
+  }
+  const hidden = (c) => c.type === 'photos' && !media.length;
+
+  let awake = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !awake && !document.hidden) { awake = await navigator.wakeLock.request('screen'); awake.onrelease = () => { awake = null; }; }
+      if (!on && awake) awake.release();
+    } catch { /* not supported: the phone may dim */ }
+  }
+
+  function tick() {
+    if (!line) return;
+    clearTimeout(timer);
+    const was = now, wasMode = mode;
+    now = T.at(line, startAt, Date.now() + offset);
+    if (now.k === 'live') {
+      mode = 'live';
+      const moved = pos !== now.i || shot !== (now.m || 0) || wasMode !== 'live';
+      if (moved || was.phase !== now.phase) {
+        pos = now.i;
+        shot = now.m || 0;
+        const c = cards[pos];
+        if (now.phase === 'show' && c.type === 'quiz' && answers[c.id] === undefined) { seen.add(c.id); store.set('seen', [...seen]); }
+        render(moved ? 'fwd' : 'stay');
+        if (now.phase === 'show' && c.id && !sock?.connected) sync().then(() => { if (cards[pos] === c) render('live'); });
+      }
+    } else if (now.k === 'wait') {
+      if (wasMode === 'live' || (mode === 'self' && pos === 0)) { mode = 'wait'; pos = 0; render(wasMode === 'live' ? 'back' : 'live'); }
+    } else if (mode !== 'self') {
+      mode = 'self';
+      if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
+      else { pos = 0; render('live'); }
+    }
+    keepAwake(mode === 'live' || (mode === 'wait' && now.left < 600000));
+    showClock();
+    if (now.left) timer = setTimeout(tick, Math.min(now.left, (now.left % 1000) || 1000) + 5);
+  }
+
+  function showClock() {
+    const s = Math.ceil((now.left || 0) / 1000);
+    clock.textContent = mode === 'live' ? s : '';
+    clock.classList.toggle('soon', asking() && s <= 5);
+    const n = document.getElementById('left');
+    if (!n) return;
+    const two = (x) => String(x).padStart(2, '0');
+    n.textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : s >= 60 ? `${Math.floor(s / 60)}:${two(s % 60)}` : s;
+  }
 
   async function sync() {
+    const sent = Date.now();
     const has = Object.keys(answers).length > 0;
     try {
       const res = await fetch('/api/wrap', has
@@ -89,7 +200,9 @@
       if (!res.ok) throw new Error(res.status);
       totals = await res.json();
       online = true;
+      const live = totals.live;
       if (totals.mine) { Object.assign(answers, totals.mine); store.set('answers', answers); }
+      clockFrom(live, sent);
     } catch { online = false; }
   }
 
@@ -107,7 +220,7 @@
   const kicker = (x) => x && el('p', { class: 'kicker' }, L(x));
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
-  const nextBtn = () => btn(u('next'), () => go(1));
+  const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
   function icon(k) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 200 200');
@@ -135,6 +248,11 @@
     if (answers[cid] !== undefined) return;
     answers[cid] = v;
     store.set('answers', answers);
+    if (mode === 'live') { // the result comes for everyone at once
+      sync();
+      if (asking()) render('live');
+      return;
+    }
     const at = pos;
     // Show the result once totals arrive, or after a moment without them.
     const wait = new Promise((r) => setTimeout(r, 2500, 'slow'));
@@ -147,13 +265,14 @@
 
   function choiceList(c) {
     const mine = answers[c.id];
-    const open = mine === undefined;
+    const open = mode === 'live' ? asking() : mine === undefined && !seen.has(c.id);
+    const free = open && mine === undefined;
     const counts = open ? null : tally(c.id);
     const total = counts ? sum(counts) : 0;
     const list = el('div', { class: 'opts' }, c.choices.map((ch, i) => {
-      const cls = open ? '' : c.answer === undefined ? (i === mine ? 'yes' : '') : (i === c.answer ? 'yes' : 'no');
-      const tag = open ? null : [i === c.answer && u('correct'), i === mine && u('you')].filter(Boolean).join(' / ');
-      const b = el('button', { class: 'opt ' + cls, disabled: !open, onclick: () => {
+      const cls = open ? (free ? '' : i === mine ? 'yes' : 'no') : c.answer === undefined ? (i === mine ? 'yes' : '') : (i === c.answer ? 'yes' : 'no');
+      const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && u('you')].filter(Boolean).join(' / ');
+      const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
         list.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('no', x !== b); });
         answer(c.id, i);
       } },
@@ -166,6 +285,18 @@
     return { list, open, mine, counts, total };
   }
 
+  // Under a question during the show: how many have answered, never which way.
+  function status(c) {
+    if (!asking()) return null;
+    return el('p', { class: 'count' }, el('span', { id: 'tally', 'data-id': c.id }, answeredText(c.id)),
+      answers[c.id] !== undefined && c.type !== 'building' && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
+  }
+  const answeredText = (cid) => { const a = tally(cid); const n = a ? sum(a) : 0; return n ? u('answered', { n }) + (lang === 'ja' ? '。' : '.') : ''; };
+  const show = (action) => fetch('/api/wrap/show', { method: 'POST', body: JSON.stringify({ action }) }).catch(() => {});
+  const trialBtn = () => trial && sock && (mode === 'live'
+    ? btn(u('trialStop'), () => show('planned'), 'ghost small')
+    : btn(u('trialStart'), () => show('now'), 'solid'));
+
   // ---------- cards ----------
   const draw = {
     cover() {
@@ -173,19 +304,24 @@
       const open = missed(saved);
       const finished = store.get('done');
       const n = totals ? totals.people : 0;
+      const wait = mode === 'wait';
+      const d = new Date(startAt);
       return [
         el('div', { class: 'stripes', 'aria-hidden': 'true' }, [62, 100, 44, 82].map((h, i) => el('i', { style: `height:${h}%;background:${content.buildings[i].color};--i:${i}` }))),
         el('div', { class: 'body' },
           rise(el('h1', null, el('span', null, 'H Village'), el('span', null, 'Wrap 2026')), 0),
-          rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, u('cover')), 2),
+          wait && rise(el('div', { class: 'left', id: 'left', role: 'timer', 'aria-live': 'off' }), 1),
+          rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, wait
+            ? u('at', { d: `${d.getMonth() + 1}/${d.getDate()}`, t: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }) : u('cover')), 2),
           rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
             el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
-          n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4)),
+          wait ? el('p', { class: 'kicker', id: 'here' }, hereText()) : n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4)),
         el('div', { class: 'stack' },
-          finished ? btn(u('toResults'), () => jump(cards.length - 1))
+          trialBtn(),
+          wait ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
-          finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
-          finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
+          !wait && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
+          !wait && finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
       ];
     },
     building(c) {
@@ -194,8 +330,8 @@
         el('div', { class: 'body' }, h2(c.title), note(c.note),
           el('div', { class: 'opts' }, content.buildings.map((b, i) => el('button', {
             class: 'opt ' + (mine === i ? 'yes' : mine !== undefined ? 'no' : ''), disabled: mine !== undefined,
-            onclick: () => { answers[c.id] = i; store.set('answers', answers); sync(); go(1); },
-          }, el('b', { style: `background:${b.color}` }), el('span', null, L(b)))))),
+            onclick: () => { answers[c.id] = i; store.set('answers', answers); sync(); if (mode === 'live') render('live'); else go(1); },
+          }, el('b', { style: `background:${b.color}` }), el('span', null, L(b))))), status(c)),
         mine !== undefined && nextBtn(),
       ];
     },
@@ -221,12 +357,12 @@
           kicker(c.kicker),
           c.words && el('div', { class: 'words' }, c.words.map((w, i) => rise(el('span', null, L(w)), i * 3))),
           c.icons && el('div', { class: 'icons' + (c.icons.length === 1 ? ' one big' : '') }, c.icons.map((k, i) => { const s = icon(k); return rise(s, i); })),
-          h2(c.title), r.list].filter(Boolean));
+          h2(c.title), r.list, status(c)].filter(Boolean));
         return [body];
       }
       const hit = r.mine === c.answer;
       const parts = [
-        el('div', null, el('p', { class: 'verdict' }, u(hit ? 'right' : 'wrong')),
+        el('div', null, el('p', { class: 'verdict' }, u(r.mine === undefined ? 'late' : hit ? 'right' : 'wrong')),
           r.counts && el('p', { class: 'count' }, u('rate', { p: pct(r.counts[c.answer], r.total) }) + (lang === 'ja' ? '・' : ' · ') + u('answered', { n: r.total }))),
         r.list,
         c.chart && chart(c.chart, 22),
@@ -241,34 +377,52 @@
     },
     number(c) {
       const mine = answers[c.id];
-      if (mine === undefined) {
+      if (asking() && mine !== undefined) {
+        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title),
+          el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
+      }
+      if (mine === undefined && !showing()) {
         const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', onclick: () => {
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
           answer(c.id, i + 1);
         } }, i + 1)));
-        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid)];
+        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
       }
       const a = tally(c.id);
       const w = winner();
+      if (mine === undefined) return [el('div', { class: 'body' }, kicker(c.kicker), el('p', { class: 'verdict' }, u('late')), a && h2(w ? u('numWin', { w }) : u('numNone')), offlineNote())];
       const others = a ? Math.max(0, a[mine - 1] - 1) : 0;
       return [el('div', { class: 'body' }, kicker(c.kicker),
         el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)),
         a && h2(others ? u('numDup', { n: others }) : u('numAlone')),
         a && el('p', { class: 'note', style: 'font-weight:700;font-size:17px;opacity:1' }, w === mine ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone')),
-        a && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
+        a && mode !== 'live' && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
     },
     vote(c) {
       const r = choiceList(c);
-      return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), r.list,
+      return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), r.list, status(c),
         !r.open && r.counts && el('p', { class: 'count' }, u('answered', { n: r.total })),
         !r.open && note(c.explain), !r.open && offlineNote()), !r.open && nextBtn()];
+    },
+    photos(c) {
+      const x = media[Math.min(shot, media.length - 1)];
+      const src = files.get(x.id) || '/api/wrap/media/' + x.id;
+      let pic;
+      if (x.type === 'video/mp4') {
+        pic = el('video', { playsinline: true, loop: true, 'aria-label': x.caption || L(c.kicker) });
+        pic.muted = true; // phones only start videos by themselves without sound
+        pic.src = src;
+        pic.play().catch(() => {});
+      } else pic = el('img', { src, alt: x.caption || L(c.kicker) });
+      return [el('div', { class: 'shot' }, pic), el('div', { class: 'cap' }, kicker(c.kicker), x.caption && el('p', null, x.caption)),
+        mode !== 'live' && btn(u('next'), () => { if (shot < media.length - 1) { shot++; render('fwd'); } else go(1); })];
     },
     farewell(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(h2(x), i)))), nextBtn()];
     },
     bow(c) {
       return [el('div', { class: 'body' }, el('div', { class: 'emoji bowing' }, c.emoji), el('p', { class: 'kicker' }, `${L(c.kicker)}${lang === 'ja' ? '　' : ': '}${c.value}${lang === 'ja' ? '' : ' '}${L(c.unit)}`), rise(h2(c.title), 6)),
-        btn(u('toResults'), () => go(1))];
+        mode !== 'live' && btn(u('toResults'), () => go(1))];
     },
     results() {
       const qs = quizzes();
@@ -317,21 +471,28 @@
   }
 
   // ---------- navigation ----------
-  function render(mode) {
+  function render(how) {
     const c = cards[pos];
     const old = stage.querySelector('.card');
     const node = el('section', { class: `card t-${c.type} ${c.theme}${c.tape ? ' tape' : ''}` });
     node.append(...draw[c.type](c).filter(Boolean));
-    if (mode === 'fwd') node.classList.add('in');
-    if (mode === 'back') node.classList.add('inback');
-    if (mode === 'live') { node.querySelectorAll('.rise').forEach((n) => n.classList.remove('rise')); }
+    if (mode === 'live' && trial) node.append(trialBtn());
+    if (how === 'fwd') node.classList.add('in');
+    if (how === 'back') node.classList.add('inback');
+    if (how === 'live') { node.classList.add('calm'); node.querySelectorAll('.rise').forEach((n) => n.classList.remove('rise')); }
     stage.append(node);
-    if (mode === 'live' && old) node.scrollTop = old.scrollTop;
+    if (how === 'live' && old) node.scrollTop = old.scrollTop;
     const drop = () => old && old.remove();
-    if (mode === 'fwd') setTimeout(drop, 430); else drop();
+    if (how === 'fwd') setTimeout(drop, 430); else drop();
     if (old) old.inert = true;
-    bar.replaceChildren(...cards.map((_, i) => el('i', { class: i <= pos ? 'on' : '' })));
-    back.hidden = pos === 0;
+    bar.replaceChildren(...cards.flatMap((x, i) => {
+      if (hidden(x)) return [];
+      const run = mode === 'live' && i === pos; // fills up as the card's time runs out
+      return el('i', { class: run ? 'run' : i <= pos ? 'on' : '', style: run ? `--d:${now.to - now.from}ms;--l:${now.left - (now.to - now.from)}ms` : null });
+    }));
+    app.dataset.mode = mode;
+    showClock();
+    back.hidden = pos === 0 || mode === 'live';
     document.documentElement.lang = lang;
     bar.parentNode.classList.toggle('dark', c.theme === 'yellow');
     langBtn.textContent = lang === 'ja' ? 'English' : '日本語';
@@ -343,9 +504,29 @@
       poll = setInterval(async () => { if (document.hidden) return; await sync(); if (cards[pos].type === 'results') render('live'); }, 10000);
     }
   }
+  const hereText = () => (here > 1 ? u('waiting', { n: here }) : '');
+  function onTotals(t) {
+    here = t.here || 0;
+    totals = t;
+    online = true;
+    const n = document.getElementById('here');
+    if (n) n.textContent = hereText();
+    const c = document.getElementById('tally');
+    if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
+    if (showing() && cards[pos].id) render('live');
+  }
+  if (sock) {
+    sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
+    sock.on('sync', (info) => clockFrom(info, info.sent));
+    sock.on('totals', (t) => { if (cards) onTotals(t); });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
   function jump(to) {
     const dir = to >= pos ? 'fwd' : 'back';
     pos = Math.max(0, Math.min(cards.length - 1, to));
+    if (hidden(cards[pos])) pos += dir === 'fwd' ? 1 : -1;
+    shot = 0;
     if (pos > 0) store.set('card', keyOf(cards[pos]));
     render(dir);
     if (cards[pos].type === 'results') sync().then(() => { if (cards[pos].type === 'results') render('live'); });
@@ -360,6 +541,8 @@
     try {
       content = await (await fetch('/wrap/content.json')).json();
       cards = content.cards;
+      line = T.build(cards, media, content.live.secs);
+      tick();
     } catch {
       stage.textContent = u('loadFail');
       return;
@@ -367,5 +550,7 @@
     render();
     await sync();
     if (pos === 0) render('live');
+    // Without the live connection, still notice a changed start time.
+    setInterval(() => { if (!document.hidden && !sock?.connected && mode !== 'live') sync(); }, 20000);
   })();
 })();
