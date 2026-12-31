@@ -324,6 +324,7 @@
 
   // What to add to a card every time it is drawn. It may be drawn again half way
   // through, so everything timed counts from --s, the time since it came up.
+  const em = (text) => Array.from(text).reduce((t, c) => t + (c < '\u0300' ? .74 : '、。！？'.includes(c) ? .55 : 1), 0); // width in letters
   const dress = {
     stat: reels, people: reels,
     quiz(node, d) {
@@ -334,9 +335,14 @@
       if (title && title.textContent.length > 26) title.classList.add('long');
       if (node.querySelector('.chart')) list.classList.add('mini');
       if (d.phase === 'show') node.classList.add(d.right ? 'hit' : 'miss');
+      // One short word per choice: small enough not to break in the middle.
+      const one = list.firstElementChild, room = one ? one.clientWidth - 2 * parseFloat(getComputedStyle(one).paddingLeft) - 2 : 140;
+      for (const b of list.children) { const n = b.querySelector(':scope > span:not(.pct):not(.tag)'), w = n && !/\s/.test(n.textContent) ? em(n.textContent) : 0; if (w > 3 && w < 10 && room / w < parseFloat(getComputedStyle(n).fontSize)) n.style.fontSize = Math.max(12, Math.floor(room / w)) + 'px'; }
     },
     poll(node) { node.querySelectorAll('.opt').forEach((b, i) => b.style.setProperty('--i', i)); },
-    number(node) {
+    number(node, d) {
+      // The title: every line as wide as the screen.
+      if (d.phase === 'title') { const lines = [...node.querySelectorAll('.slam span')], room = box.w - 44, all = lines.map((n) => Math.min(room / em(n.textContent), box.h * .185)), k = Math.min(1, (box.h - 180) / (all.reduce((a, b) => a + b, 0) * 1.12)); lines.forEach((n, i) => { n.style.fontSize = Math.floor(all[i] * k) + 'px'; }); }
       node.querySelectorAll('.cell').forEach((b, i) => { b.style.setProperty('--i', i); b.style.setProperty('--c', ['#ff3b2f', '#ff7a1a', '#ffb800', '#00b85c', '#16a7ff', '#7b4dff'][i % 6]); });
     },
     write(node, d) {
@@ -347,7 +353,7 @@
       if (d.phase === 'show') { const at = cur.at; new MutationObserver(() => { wall.classList.toggle('led', !!wall.querySelector('i')); node.style.setProperty('--s', Math.round(now() - at) + 'ms'); }).observe(wall, { childList: true }); }
     },
     farewell(node) {
-      node.querySelectorAll('.lines h2').forEach((h, i) => { const text = h.textContent; h.setAttribute('aria-label', text); h.style.setProperty('--l', i); h.replaceChildren(...Array.from(text).map((c, k) => (c === '\n' ? el('br') : el('span', { style: `--k:${k}`, 'aria-hidden': 'true' }, c)))); });
+      node.querySelectorAll('.lines h2').forEach((h, i) => { const text = h.textContent, pics = [...h.children]; h.setAttribute('aria-label', text); h.style.setProperty('--l', i); for (const x of pics) x.style.setProperty('--k', text.length + 2); h.replaceChildren(...Array.from(text).map((c, k) => (c === '\n' ? el('br') : el('span', { style: `--k:${k}`, class: 'ch', 'aria-hidden': 'true' }, c))), ...pics); });
     },
     bow(node) {
       const e = node.querySelector('.emoji')?.textContent || '🙇';
@@ -496,6 +502,18 @@
       });
       later(1750 - s, () => { const me = d.node.querySelector('.map .me'), at = me ? where(me) : { x: .5, y: .5 }; boom(at.x, at.y, { power: 1.3, shake: 11, light: .45, lines: false, bits: 60 }); sound('hit'); sound('cheer'); });
     },
+    // Line by line, each one harder than the last.
+    title(d, s) {
+      energy = 0;
+      sound('whoosh');
+      const lines = [...d.node.querySelectorAll('.slam span')], n = lines.length;
+      lines.forEach((line, i) => later(430 + i * 260 - s, () => {
+        const at = where(line), last = i === n - 1;
+        boom(.5, at.y, { power: last ? 2.4 : 1 + i * .12, shake: last ? 20 : 8 + i * 2, light: last ? 1 : .35, lines: last, bits: last ? 150 : 16, kinds: last ? undefined : [i % 4, (i + 1) % 4] });
+        sound('slam', i, last);
+        if (last) { energy = 1; rays(.5, at.y, 'rgba(255,255,255,.16)'); }
+      }));
+    },
     number(d, s) {
       energy = .8;
       boom(.5, .1, { power: 1.2, shake: 10, light: .6 });
@@ -581,13 +599,13 @@
       const [x, y] = ORIGINS[turn++ % ORIGINS.length];
       if (theme !== name || !cur) paint(name, x, y, s > 1500 ? 0 : 420);
       app.dataset.card = d.type;
-      if (d.mode !== 'wait' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { boom(x, y, { power: 1.35, shake: 9, light: .5 }); sound('whoosh'); }
+      if (d.mode !== 'wait' && d.phase !== 'title' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { boom(x, y, { power: 1.35, shake: 9, light: .5 }); sound('whoosh'); }
       if (d.type === 'farewell') burst(x, y, { power: .7, n: 12 });
       if (d.type === 'stat' || d.type === 'people') { burst(x, y, { power: 1 }); flash('#fff', .5); }
     }
     pit.on = d.type === 'cover';
     if (d.type !== 'photos' && d.type !== 'finale') quiet(node, d.type === 'start' ? 5000 : 650, d.type === 'cover' ? .5 : .88);
-    const key2 = d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
+    const key2 = d.phase === 'title' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
     if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
     else energy = .4;
     window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero });

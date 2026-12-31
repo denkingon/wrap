@@ -401,3 +401,11 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .p-ask .map-places button { animation: deal .5s var(--pop) both; animation-delay: calc(300ms - var(--s)); }
 .on .map-places button[aria-pressed=true] { background: #fff; color: #0d0a12; box-shadow: 0 0 0 4px #ffe100; }
 .map .halo { opacity: .42; }
+
+/* ---------- a title that fills the screen ---------- */
+.on .slam { margin: auto 0; font-weight: 400; line-height: 1.12; color: #fff; text-shadow: .035em .035em 0 #7a0038, .07em .07em 0 #7a0038; letter-spacing: -.03em; }
+.on .slam span { white-space: nowrap; width: max-content; animation: smack .3s var(--slam) both; animation-delay: calc(.35s + var(--i) * .26s - var(--s)); transform-origin: 40% 50%; }
+.on .slam span:last-child { color: #ffe100; }
+.on .t-farewell .lines h2 > :not(.ch) { animation: ink .9s ease-out both; animation-delay: calc(350ms + var(--l) * 850ms + var(--k) * 45ms - var(--s)); }
+.lang-en [data-digits] .num small { font-size: 21px; bottom: -1.35em; }
+@media (max-width: 350px) { .lang-en .t-quiz.p-show .opt { font-size: 13px; line-height: 1.12; } }
