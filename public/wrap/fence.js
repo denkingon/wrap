@@ -1,7 +1,8 @@
-// From the end of the show until midnight, everyone's drawings jump a fence. At
-// first in a strip above whatever people are looking at, with the drawer's name.
-// Then once more over the whole screen, each one exactly once and counted: the
-// last lands ten seconds before midnight, when newyear.js takes over.
+// From the end of the show until midnight, everyone's drawings jump a fence, in
+// a strip above whatever people are looking at, with the drawer's name. Whoever
+// taps the strip gets it over the whole screen. There, for the last two minutes,
+// each one jumps exactly once and is counted: the last lands ten seconds before
+// midnight, when newyear.js takes over. It never opens by itself.
 // Every phone works the times out for itself, so they all show the same animal.
 (function () {
   'use strict';
@@ -16,12 +17,13 @@
   const count = el('div', { class: 'num' });
   const lane = el('div', { class: 'lane' });
   const field = el('div', { class: 'meadow' });
-  const shut = el('button', { class: 'skipout', onclick: () => { closed = s.at; draw(); } });
+  const shut = el('button', { class: 'skipout', onclick: (ev) => { ev.stopPropagation(); opened = 0; draw(); } });
   const box = el('div', { id: 'fence', hidden: true }, count, lane, el('div', { class: 'posts' }, el('i'), el('i'), el('i'), el('i')), field, shut);
   app.append(box);
+  for (const n of [box, document.getElementById('until')]) n.addEventListener('click', () => { if (!box.hidden && opened !== s.at) { opened = s.at; draw(); } });
 
   // s: { at: midnight, from: end of the show, now(), bar: the show is over, lang, colors }
-  let s = null, timer = null, closed = 0, herd = null, counted = 0;
+  let s = null, timer = null, opened = 0, herd = null, counted = 0;
   const jumping = new Map(); // key -> element
   const landed = new Map(); // p -> element
 
@@ -71,7 +73,7 @@
       return;
     }
     const { pace, start } = plan(xs.length);
-    const big = time >= start && closed !== s.at;
+    const big = opened === s.at, counting = big && time >= start;
     if (box.hidden || big !== app.classList.contains('counting')) {
       empty();
       box.hidden = false;
@@ -80,7 +82,7 @@
       box.classList.toggle('fast', pace < 500); // too close together to read the names
       shut.textContent = t(UI.close, s.lang);
     }
-    if (big) {
+    if (counting) {
       herd = xs; // whoever draws from now on is too late for this round
       let over = 0;
       const gone = new Set(xs.map((x) => x.p));
@@ -101,10 +103,10 @@
         count.style.animation = '';
         document.dispatchEvent(new CustomEvent('wrap:sheep', { detail: { n: over, of: xs.length } })); // for fx.js
       }
-      if (!over) count.textContent = '';
     } else {
+      if (big) count.textContent = '';
       const k = Math.floor((time - s.from) / STROLL), since = (time - s.from) % STROLL;
-      if (k >= 0 && since < JUMP && (closed === s.at || time - since + JUMP < start)) jump('k' + k, xs[k % xs.length], since);
+      if (k >= 0 && since < JUMP && (!big || time - since + JUMP < start)) jump('k' + k, xs[k % xs.length], since);
     }
     for (const [key, n] of jumping) if (n.getAnimations && !n.getAnimations().some((a) => a.playState === 'running')) { n.remove(); jumping.delete(key); }
     timer = setTimeout(draw, 100);
