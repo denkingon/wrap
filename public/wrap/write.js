@@ -102,6 +102,7 @@
         draw();
         return box;
       },
+      focus: () => input.focus(),
       list: () => list.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([text, n]) => ({ text: first() + say(text), n, mine: mine.includes(text) })),
       hello() { unanswered = 0; if (mine.length) { unanswered++; live.emit('write', id, mine); } unanswered++; live.emit('write', id, null); },
       wrote(texts) {
@@ -124,10 +125,11 @@
   window.WRAP_WRITE = {
     start(o) {
       lang = o.lang;
-      for (const c of o.cards) if (c.type === 'write') qs.set(c.id, question(c.id, c.ideas || [], c.lead));
+      for (const c of o.cards) if (c.type === 'write' || (c.choices || c.places)?.some((x) => x.write)) qs.set(c.id, question(c.id, c.ideas || [], c.lead));
       hello();
     },
     box: (id, open) => qs.get(id).box(open),
+    focus: (id) => qs.get(id).focus(),
     list: (id) => qs.get(id).list(),
     relang() { for (const q of qs.values()) q.draw(); },
     reset() { for (const q of qs.values()) q.reset(); },

@@ -316,6 +316,7 @@
       const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
         list.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('no', x !== b); });
         answer(c.id, i, b);
+        if (ch.write && asking()) writing.focus(c.id);
       } },
       counts && el('i', { class: 'fill', style: `--p:${pct(counts[i], total)}%` }),
       el('b', { style: `background:${COLORS[i]}` }, 'ABCDE'[i]),
@@ -327,11 +328,35 @@
     return { list, open, mine, counts, total };
   }
 
+  // Where someone tapped, sent once the finger rests.
+  const M = window.WRAP_MAP;
+  let placed = null, placing = null;
+  const map = M.map((v, node) => {
+    const c = cards[pos];
+    const writes = (x) => !!c.places[x - M.PLACE]?.write;
+    const before = placed ? placed[1] : answers[c.id];
+    placed = [c.id, v];
+    document.dispatchEvent(new CustomEvent('wrap:answer', { detail: { id: c.id, node } }));
+    clearTimeout(placing);
+    const send = () => { place(); if (mode !== 'live') sync().then(() => { if (cards[pos] === c && !app.classList.contains('typing')) render('live'); }); };
+    if (writes(v) && mode !== 'live') send(); else placing = setTimeout(send, mode === 'live' ? 400 : 1200);
+    if (writes(v) !== writes(before)) render('live');
+    if (writes(v)) writing.focus(c.id); // in the same tap, or the keyboard stays away
+  });
+  function place() {
+    if (!placed) return;
+    clearTimeout(placing);
+    answers[placed[0]] = placed[1];
+    placed = null;
+    store.set('answers', answers);
+    if (mode === 'live') sync();
+  }
+
   // Under a question during the show: how many have answered, never which way.
   function status(c) {
     if (!asking()) return null;
     return el('p', { class: 'count' }, el('span', { id: 'tally', 'data-id': c.id }, answeredText(c.id)),
-      answers[c.id] !== undefined && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
+      answers[c.id] !== undefined && c.type !== 'map' && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
   }
   const answeredText = (cid) => { const a = tally(cid); const n = a ? sum(a) : 0; return n ? u('answered', { n }) + (lang === 'ja' ? '。' : '.') : ''; };
   const show = (action) => fetch('/api/wrap/show', { method: 'POST', body: JSON.stringify({ action }) }).catch(() => {});
@@ -410,10 +435,29 @@
       body.append(...parts);
       return [body, nextBtn()];
     },
-    // A poll: afterwards everyone is a dot in the colour of their building.
+    // Tap the map: until the time is up people can move, afterwards everyone lights
+    // up. A place with "write" is for those who are not on it, in their own words.
+    map(c) {
+      const live = mode === 'live';
+      if (live && !asking()) place(); // the time is up
+      const mine = placed ? placed[1] : answers[c.id];
+      const open = live ? asking() : answers[c.id] === undefined;
+      const own = c.places.findIndex((x) => x.write);
+      const says = own >= 0 && mine === M.PLACE + own;
+      map.set({
+        open, mine, b: answers.bld, by: !open && online && totals?.by?.[c.id],
+        places: c.places.map(L), colors: content.buildings.map((b) => b.color), label: L(c.title),
+      });
+      const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
+      return [el('div', { class: 'body' }, open && kicker(c.kicker), h2(c.title), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
+    },
+    // A poll: afterwards everyone is a dot in the colour of their building. Who
+    // picks a choice with "write" can say it in their own words.
     poll(c) {
       const r = choiceList(c);
-      if (r.open) return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), r.list, status(c))];
+      const own = c.choices.findIndex((x) => x.write);
+      const mine = own >= 0 && r.mine === own;
+      if (r.open) return [el('div', { class: 'body' + (mine ? ' own' : '') }, kicker(c.kicker), h2(c.title), r.list, mine && writing.box(c.id, true), status(c))];
       const by = online && totals?.by?.[c.id];
       let k = 0;
       const places = by && c.choices.map((ch, i) => {
@@ -424,7 +468,8 @@
           if (you) me = false;
           return el('i', { class: you ? 'me' : null, style: `--c:${content.buildings[b].color};--i:${k++}` });
         }));
-        return el('div', { class: 'place' + (n ? '' : ' empty') }, el('p', null, el('span', null, L(ch)), el('b', null, u('people', { n }))), n > 0 && el('div', { class: 'spots' }, dots));
+        return el('div', { class: 'place' + (n ? '' : ' empty') }, el('p', null, el('span', null, L(ch)), el('b', null, u('people', { n }))), n > 0 && el('div', { class: 'spots' }, dots),
+          i === own && writing.box(c.id, mine && mode !== 'live'));
       });
       return [el('div', { class: 'body' + (r.total > 90 ? ' many' : '') }, h2(c.title), places, offlineNote()), nextBtn()];
     },
