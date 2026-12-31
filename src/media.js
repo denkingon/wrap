@@ -21,11 +21,15 @@ function sniff(b) {
   return null;
 }
 const SHAPED = ['image/png', 'image/webp']; // can be see-through: only for a photo that belongs on a card
+// Sent on 1 January through the box for photos with a card of their own, but it
+// belongs on a card. That box makes a JPEG of everything, so this cut-out is black
+// where it was see-through ("flat"): the page cuts it out again (cutOut in wrap.js).
+const STRAY = { '9af94a835637e8a5834962d7': { place: 'onsen', flat: true } };
 
 class Media {
   // store: { get(key), put(key, value), delete(key) }, all async
   constructor(store) { this.store = store; this.items = []; }
-  async load() { this.items = (await this.store.get(LIST)) || []; }
+  async load() { this.items = ((await this.store.get(LIST)) || []).map((x) => (x.place ? x : { ...x, ...STRAY[x.id] })); }
 
   // Returns { item } or { error }.
   async add(bytes, { secs, caption, finale, silent, place } = {}) {
