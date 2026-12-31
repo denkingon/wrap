@@ -427,3 +427,9 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .t-quiz.p-show .reveal:has(.shouts) .opt .tag { display: block; font-size: 11px; line-height: 1.2; }
 .on .t-quiz.p-show .reveal:has(.shouts) .opt .pct { position: static; font-size: 17px; }
 @media (max-width: 350px) { .on .t-quiz.p-show .reveal:has(.shouts) .opt > span:not(.pct) { font-size: 12.5px !important; } .on .t-quiz.p-show .reveal:has(.shouts) .opt .pct { font-size: 14px; } }
+
+/* ---------- hold on! ---------- */
+.on #hold { --s: 0ms; background: #ff2a1c; }
+.on #hold .slam { text-shadow: .035em .035em 0 #7d0007, .07em .07em 0 #7d0007; line-height: 1.16; }
+.on #hold::before, .on #hold::after { height: 34px; background-size: 50.9px 100%; animation: tape .7s linear infinite; }
+.still .t-start h1 { font-size: min(23vw, 116px); }

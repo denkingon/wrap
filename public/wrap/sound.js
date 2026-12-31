@@ -153,6 +153,7 @@
     roll: (secs = 1) => hit('roll', 0.8, { rate: 1 / secs }),
     win: () => { hit('win', 0.95, { keep: true }); hit('waa2', 0.8, { at: 0.1, to: 'crowd', keep: true }); },
     lose: () => hit('lose', 0.85, { keep: true }),
+    hold: () => { stopMusic(0.06); hit('whoosh', 0.9, { rate: 0.6, keep: true }); hit('reel', 0.9, { rate: 0.5 }); },
     whoosh: () => hit('whoosh', 0.6, { rate: rnd(0.9, 1.15) }),
     shutter: () => hit('shutter', 0.9),
     calm: () => hit('calm', 0.6),
@@ -227,15 +228,16 @@
     if (mode !== 'live') return ['wait', 0.4];
     return ['main', 0.85];
   }
-  let timer = null;
+  let timer = null, calmer = null;
   function scene(d) {
     zero = d.zero ?? zero;
     clearTimeout(timer);
+    clearTimeout(calmer);
     const p = pick(d);
     const go = () => (p ? play(...p) : stopMusic(0.4));
     // A drumroll in silence, then the answer.
-    if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) { stopMusic(0.12); timer = setTimeout(go, 2000 - d.since); } else go();
-    if (d.type === 'results') timer = setTimeout(() => { if (want?.name === 'final') play('wait', 0.35, 20000, 0.4); }, 32000 - (d.since || 0));
+    if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) { stopMusic(0.12); timer = setTimeout(go, 2000 - d.since); } else if (d.held) { stopMusic(0.06); timer = setTimeout(go, 2650); } else go();
+    if (d.type === 'results') calmer = setTimeout(() => { if (want?.name === 'final') play('wait', 0.35, 20000, 0.4); }, 32000 - (d.since || 0));
   }
 
   const api = window.WRAP_SOUND = {

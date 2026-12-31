@@ -325,6 +325,10 @@
   // What to add to a card every time it is drawn. It may be drawn again half way
   // through, so everything timed counts from --s, the time since it came up.
   const em = (text) => Array.from(text).reduce((t, c) => t + (c < '\u0300' ? .74 : '、。！？'.includes(c) ? .55 : 1), 0); // width in letters
+  function fill(node) { // a title with every line as wide as the screen
+    const lines = [...node.querySelectorAll('.slam span')], room = box.w - 46, all = lines.map((n) => Math.min(room / em(n.textContent), box.h * .185)), k = Math.min(1, (box.h - 190) / (all.reduce((a, b) => a + b, 0) * 1.12));
+    lines.forEach((n, i) => { n.style.fontSize = Math.floor(all[i] * k) + 'px'; });
+  }
   const dress = {
     stat: reels, people: reels,
     quiz(node, d) {
@@ -342,7 +346,7 @@
     poll(node) { node.querySelectorAll('.opt').forEach((b, i) => b.style.setProperty('--i', i)); },
     number(node, d) {
       // The title: every line as wide as the screen.
-      if (d.phase === 'title') { const lines = [...node.querySelectorAll('.slam span')], room = box.w - 44, all = lines.map((n) => Math.min(room / em(n.textContent), box.h * .185)), k = Math.min(1, (box.h - 180) / (all.reduce((a, b) => a + b, 0) * 1.12)); lines.forEach((n, i) => { n.style.fontSize = Math.floor(all[i] * k) + 'px'; }); }
+      if (d.phase === 'title') fill(node);
       node.querySelectorAll('.cell').forEach((b, i) => { b.style.setProperty('--i', i); b.style.setProperty('--c', ['#ff3b2f', '#ff7a1a', '#ffb800', '#00b85c', '#16a7ff', '#7b4dff'][i % 6]); });
     },
     write(node, d) {
@@ -546,7 +550,7 @@
         sound('hit');
       });
     },
-    results() { energy = .3; boom(.5, .2, { power: 1.4, shake: 6, light: .4, bits: 110 }); sound('win'); },
+    results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: 1.4, shake: 6, light: .4, bits: 110 }); sound('win'); },
     finale() { energy = 0; running = false; },
   };
   // Glowing specks drifting up, for the quiet part.
@@ -608,8 +612,18 @@
     const key2 = d.phase === 'title' ? 'title' : d.phase === 'show' ? { quiz: 'quizshow', map: 'japan', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
     if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
     else energy = .4;
-    window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero });
+    window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero, held: now() - held < 400 });
   }
+  // The show is over, the music stops: hold on!
+  let held = -1e9;
+  document.addEventListener('wrap:hold', () => {
+    const node = document.getElementById('hold');
+    held = now();
+    if (!node) return;
+    fill(node);
+    sound('hold');
+    [...node.querySelectorAll('.slam span')].forEach((n, i, all) => setTimeout(() => { const last = i === all.length - 1; flash('#fff', last ? .9 : .5, 200); node.animate(still ? [] : [{ transform: `translate(${last ? 14 : 8}px, -6px)` }, { transform: `translate(-${last ? 11 : 6}px, 7px)` }, { transform: 'none' }], { duration: 260 }); ring(.5, .5, { size: 1.2, width: 36, on: front }); if (last) chips(70, .5, .55, { power: 1.1, up: 0 }); buzz(last ? [60, 40, 90] : 40); sound('slam', i * 3, last); }, 420 + i * 260));
+  });
   // Two people who did not know it a second ago.
   document.addEventListener('wrap:match', () => {
     const b = window.WRAP_PAIR?.box, r = b?.isConnected ? where(b).r : null, y = r ? clamp((r.top + 60 - box.top) / box.h, .15, .8) : .3;
