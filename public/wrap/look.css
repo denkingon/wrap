@@ -289,6 +289,10 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .on .t-number.p-show .bigpick .num { animation: won2 .6s var(--pop) both; animation-delay: calc(900ms - var(--s)); }
 .on .t-number.p-show h2, .on .t-number.p-show .note { animation: punch .45s var(--pop) both; animation-delay: calc(1100ms - var(--s)); }
 .on .t-number.p-show .note { animation-delay: calc(1500ms - var(--s)); }
+/* The winner, a moment after the time to pick is up. */
+.victor { margin: 0; font: 400 26px/1.35 var(--head); }
+.victor.yet { visibility: hidden; }
+.on .t-number.p-show .victor { color: #ffe100; animation: punch .45s var(--pop) both; animation-delay: var(--ago, 0ms); }
 
 /* In a trial, the button to stop takes no room from the card. */
 [data-mode=live] .card > .go.ghost.small { position: absolute; bottom: 3px; left: 50%; width: max-content; min-height: 24px; padding: 3px 12px; font-size: 11px; opacity: .75; transform: translateX(-50%); }
