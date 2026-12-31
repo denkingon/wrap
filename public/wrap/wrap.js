@@ -217,7 +217,7 @@
     }
     loading = false;
   }
-  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'slam', 'champ'].includes(c.type) && mode !== 'live');
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (['start', 'slam', 'champ', 'cheer'].includes(c.type) && mode !== 'live');
 
   let awake = null;
   async function keepAwake(on) {
@@ -630,6 +630,7 @@
         who, offlineNote()), nextBtn()];
     },
     slam(c) { return [slam(c.title)]; },
+    cheer(c) { return [window.WRAP_CHEER.box({ card: c, L, phase: now.phase, since: Math.max(0, Date.now() + offset - startAt - now.from), still: still.matches })]; },
     champ() { return [champ.box(() => startAt + now.to - Date.now() - offset)]; },
     photos(c) {
       const x = photos[Math.min(shot, photos.length - 1)];

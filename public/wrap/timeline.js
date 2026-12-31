@@ -11,9 +11,9 @@
   // content.json can have its own `secs`.
   const SECS = {
     quiz: [10, 6], map: [10, 6], number: [4, 18, 6], poll: [10, 6], write: [12, 6],
-    start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, unsent: 10, bow: 6, draw: [30, 10], champ: 20, slam: 4,
+    start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, unsent: 10, bow: 6, draw: [30, 10], champ: 20, slam: 4, cheer: [4, 8, 4],
   };
-  const FIXED = new Set(['draw', 'unsent']); // never squeezed
+  const FIXED = new Set(['draw', 'unsent', 'cheer']); // never squeezed
   const TARGET = 480; // seconds the whole show may take
   const MEDIA_SHARE = 0.21; // photos and videos take at most this much of it
 

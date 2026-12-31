@@ -13,6 +13,7 @@ import wordsMod from '../src/words.js';
 import drawsMod from '../src/draws.js';
 import shoutsMod from '../src/shouts.js';
 import champMod from '../src/champ.js';
+import cheerMod from '../src/cheer.js';
 import pairsMod from '../src/pairs.js';
 import recordMod from '../src/record.js';
 import clockMod from '../src/show-clock.js';
@@ -31,6 +32,7 @@ const { Words, PREFIX: WORDS_PREFIX, USED: WORDS_USED } = wordsMod;
 const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
 const { Shouts, PREFIX: SHOUTS_PREFIX } = shoutsMod;
 const { Champ, KEY: CHAMP_KEY } = champMod;
+const { Cheer, KEY: CHEER_KEY } = cheerMod;
 const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
 const { Record, PREFIX: RECORD_PREFIX } = recordMod;
 const { ShowClock } = clockMod;
@@ -128,6 +130,7 @@ export class ShowRoom extends DurableObject {
     this.draws = new Draws({ room: this.room, store: ctx.storage });
     this.champ = new Champ({ room: this.room, store: ctx.storage, cards: wrapContent.cards, people: () => this.wrap.people, clock: () => this.clock });
     this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards, first: (p) => this.champ.isWinner(p), said: (id, x) => this.record.shout(id, x) });
+    this.cheer = new Cheer({ room: this.room, store: ctx.storage, cards: wrapContent.cards, clock: () => this.clock });
     this.pairs = new Pairs({
       room: this.room, crowd: this.crowd, store: ctx.storage, words: this.words, open: () => wrapContent.live.match !== false && this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
@@ -141,7 +144,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
-        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.champ.clear(), this.pairs.clear(), this.crowd.clear()]);
+        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.champ.clear(), this.cheer.clear(), this.pairs.clear(), this.crowd.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -164,6 +167,7 @@ export class ShowRoom extends DurableObject {
       this.shouts.load(await rows(SHOUTS_PREFIX));
       try { this.record.load(await rows(RECORD_PREFIX + 'end:').then((x) => x.map(([k, v]) => ['end:' + k, v]))); } catch (e) { console.error('record not loaded', e); }
       this.champ.load(await ctx.storage.get(CHAMP_KEY));
+      this.cheer.load(await ctx.storage.get(CHEER_KEY));
       this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
