@@ -440,7 +440,7 @@
       own.querySelector('h3')?.remove();
       own.querySelector('.score')?.remove();
       own.prepend(el('div', { class: 'ticket' + (drawn ? '' : ' bare'), style: `--c:${['#f02a1e', '#00914a', '#6f3dff', '#e07f00', '#4b5160'][me.b]};--n:${Math.max(3.4, wide(name)).toFixed(1)}` },
-        el('i', { class: 'letter', 'aria-hidden': 'true' }, 'PBRTH'[me.b]),
+        el('i', { class: 'letter', 'aria-hidden': 'true' }, window.WRAP_SPICE?.svg(me.b) || 'PBRTH'[me.b]),
         el('b', { class: 'brand' }, 'H Village Wrap 2026'),
         el('strong', null, name),
         drawn ? el('div', { class: 'drawn' + (champion ? ' won' : '') }, window.WRAP_STROKES.svg(drawn.s, true)) : null,
@@ -1032,10 +1032,12 @@
     const top = () => { const n = stage.querySelector('.t-cover .stack, .t-cover #crowd'); return n ? n.getBoundingClientRect().bottom - box.top : box.h * .5; };
     function picture(b) {
       const s = Math.ceil(b.r * 2 + 4);
-      return sprite(`ball ${b.b} ${b.name} ${Math.round(b.r)}`, s, (g) => {
+      const spice = window.WRAP_SPICE?.image(b.b, () => { dirty = true; }); // whoever gave no name wears it
+      return sprite(`ball ${b.b} ${b.name} ${Math.round(b.r)}${spice ? '' : ' plain'}`, s, (g) => {
         const c = s / 2, r = b.r;
         g.fillStyle = FILL[b.b]; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill();
         g.save(); g.clip(); g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c, c + r * .32, r * 1.18, 0, 7); g.rect(s, 0, -s, s); g.fill('evenodd'); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(c - r * .34, c - r * .58, r * .3, r * .15, -.5, 0, 7); g.fill(); g.restore();
+        if (spice && !b.name) { g.drawImage(spice, c - r * .8, c - r * .8, r * 1.6, r * 1.6); return; }
         g.fillStyle = b.b === 3 ? '#1d1000' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
         const text = b.name || LETTER[b.b], chars = Array.from(text), wide = chars.reduce((t, ch) => t + (ch < '\u0300' ? .62 : 1), 0);
         const rows = b.name && wide > 4.4 ? 2 : 1, size = Math.min(r * (b.name ? .72 : 1.15), (r * (rows === 2 ? 3.1 : 1.72)) / wide);
@@ -1211,7 +1213,8 @@
     tiles.forEach((b, i) => {
       b.style.setProperty('--c', [...SPICE, '#8a8f98'][i]);
       b.style.setProperty('--i', i);
-      b.dataset.letter = 'PBRTH'[i];
+      const spice = window.WRAP_SPICE?.svg(i);
+      if (spice) b.prepend(spice); else b.dataset.letter = 'PBRTH'[i];
       b.addEventListener('click', () => {
         const at = where(b);
         form.classList.add('picked');
