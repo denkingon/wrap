@@ -427,6 +427,7 @@
     reel();
     fetchTune();
     if (!files.music) return;
+    if (tuneUrl && tuneTries < 2 && !during && !song && LOOPS === usual.loops) return; // the right song is on its way: not another one first
     const p = due();
     if (p) section(p); else fade(0.4);
   }
