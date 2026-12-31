@@ -13,6 +13,7 @@
     anew: { ja: 'もう一度ニックネーム入れてもらってもいいですか？', en: 'Could you enter your nickname one more time?' },
     bad: { ja: 'この名前は使えません。書き直してください。', en: "This name can't be used. Please change it." },
     you: { ja: 'あなた', en: 'You' },
+    three: { ja: '同じ棟の3人でいっしょに押すと、でかくなる。', en: 'Tap it together, three of you, and it gets huge.' },
     why: { ja: '選んだ棟の絵と色で、みんなの画面に出ます。', en: 'You’ll appear on everyone’s screen as this.' },
     more: { ja: 'ほか{n}人', en: '+{n} more' },
     here: { ja: '{n}人', en: '{n}' },
@@ -92,7 +93,7 @@
     const n = everyone().filter((x) => x.b === me.b).length;
     team.hidden = n < 2;
     team.style.setProperty('--c', opts.buildings[me.b].color);
-    team.replaceChildren(...[window.WRAP_SPICE?.svg(me.b), el('b', null, L(opts.buildings[me.b])), el('span', null, L(UI.here).replace('{n}', n))].filter(Boolean));
+    team.replaceChildren(...[window.WRAP_SPICE?.svg(me.b), el('b', null, L(opts.buildings[me.b])), el('span', null, L(UI.here).replace('{n}', n)), n > 2 && me.b < 4 && el('small', null, L(UI.three))].filter(Boolean));
   }
   function drawMine() {
     if (!opts || me.b === undefined) return;
@@ -192,10 +193,11 @@
 
   window.WRAP_CROWD = {
     me, box,
+    everyone, // [{ b, name, me }], whoever has come in, still there or not
+    building: (b) => L(opts.buildings[b]),
     nameOf: (p) => people.get(p)?.name || '',
     buildingOf: (p) => (p === me.p ? me.b : people.get(p)?.b),
     isHere: (p) => people.has(p),
-    all: everyone, // [{ b, name, me }], whoever has come in, still there or not
     onChange(fn) { watchers.push(fn); },
     here(n) { here = n; drawHere(); },
     total(n) { if (n === total) return; const more = total && n > total; total = n; drawTotal(more); fit(); },
