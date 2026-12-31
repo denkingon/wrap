@@ -10,7 +10,6 @@
   const UI = {
     start: { ja: 'はじめる', en: 'Start' },
     resume: { ja: 'つづきから', en: 'Continue' },
-    again: { ja: 'もう一度見る', en: 'Watch again' },
     newOne: { ja: 'まだの問題に答える', en: 'Answer the one you missed' },
     toResults: { ja: 'みんなの結果を見る', en: 'See everyone’s results' },
     next: { ja: 'つぎへ', en: 'Next' },
@@ -469,8 +468,7 @@
           trialBtn(),
           !self ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
-          self && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
-          self && finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
+          self && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid')),
       ];
     },
     start(c) {
@@ -652,7 +650,6 @@
         return el('div', { class: 'stack', style: 'gap:5px' }, el('p', { style: 'font-size:14px' }, L(c.title).replace(/\n/g, lang === 'ja' ? '' : ' ')), row(L(c.choices[c.answer]), p, p + '%', false, '#14783f'));
       })));
 
-      body.append(btn(u('again'), () => jump(0), 'ghost'));
       return [body];
     },
   };
