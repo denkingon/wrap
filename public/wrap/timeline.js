@@ -7,9 +7,10 @@
 })(typeof self === 'undefined' ? this : self, function () {
   'use strict';
   // Seconds per card, all even. Questions have [time to answer, time to see the
-  // result]. A card in content.json can have its own `secs`.
+  // result]. With three numbers, the title fills the screen first. A card in
+  // content.json can have its own `secs`.
   const SECS = {
-    quiz: [10, 6], map: [10, 6], number: [12, 6], poll: [10, 6], write: [12, 6],
+    quiz: [10, 6], map: [10, 6], number: [4, 18, 6], poll: [10, 6], write: [12, 6],
     start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, bow: 6, draw: [30, 10],
   };
   const FIXED = new Set(['draw']); // never squeezed
@@ -27,8 +28,9 @@
         if (x) parts.push({ i, phase: 'show', secs: x.secs, fixed: true }); // to the end, never squeezed
       } else if (SECS[c.type]) { // cover, building and results are outside the show
         const secs = c.secs || SECS[c.type];
-        const [ask, show] = Array.isArray(secs) ? secs : [0, secs];
+        const [show, ask, title] = [secs].flat().reverse();
         const fixed = FIXED.has(c.type);
+        if (title) parts.push({ i, phase: 'title', secs: title, fixed });
         if (ask) parts.push({ i, phase: 'ask', secs: ask, fixed });
         if (show) parts.push({ i, phase: 'show', secs: show, fixed });
       }
