@@ -26,6 +26,7 @@
 .dig .words strong { position: absolute; left: -20px; right: -20px; top: 12px; font: 400 min(18.4vw, 88px)/1 var(--head); text-align: center; white-space: nowrap; letter-spacing: -.02em; color: #ffe100; -webkit-text-stroke: .14em #1d1000; paint-order: stroke fill; }
 .dig.out .words strong { opacity: 1; animation: digout .42s cubic-bezier(.2, 1.7, .35, 1); }
 .dig.show .words h2 { margin: 0; font-size: min(10.6vw, 48px); line-height: 1.2; text-align: center; -webkit-text-stroke: .2em #1d1000; paint-order: stroke fill; }
+:lang(en) .dig.show .words h2 { font-size: min(8.6vw, 39px); }
 .dig.show .sum { top: calc(134px + env(safe-area-inset-top)); }
 .dig.bath .words h2, .dig.bath .sum { opacity: 1; animation: digrise .5s cubic-bezier(.2, 1.4, .35, 1); }
 .dig.bath .sum { animation-delay: .5s; animation-fill-mode: backwards; }
