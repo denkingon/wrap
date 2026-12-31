@@ -34,8 +34,6 @@
     live: { ja: '{n}人が参加中。答える人が増えると変わります。', en: '{n} people so far. Updates as more people play.' },
     score: { ja: 'あなたの正解', en: 'Your score' },
     of: { ja: '問中', en: 'of' },
-    bld: { ja: '棟ごとの正解率', en: 'Score by building' },
-    none: { ja: 'まだ回答なし', en: 'No answers yet' },
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
@@ -117,8 +115,10 @@
   const talking = () => onPair() && now.left <= T.TALK && pair.has(); // the chat is open
   let wasTalking = false;
 
+  let newest = 0; // server time of the latest word on the show
   function clockFrom(info, sent) {
-    if (!info) return;
+    if (!info || info.now < newest) return; // a slow reply from before the start was changed
+    newest = info.now;
     if (typeof sent === 'number') {
       const trip = Date.now() - sent;
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
@@ -338,7 +338,7 @@
       counts && el('i', { class: 'fill', style: `--p:${pct(counts[i], total)}%` }),
       el('b', { style: `background:${COLORS[i]}` }, 'ABCDE'[i]),
       c.icons?.length === c.choices.length && icon(c.icons[i]),
-      el('span', null, L(ch), tag && el('small', { class: 'tag' }, tag)),
+      el('span', null, el('span', { class: 'word' }, L(ch)), tag && el('small', { class: 'tag' }, tag)),
       counts && el('span', { class: 'pct', style: 'flex:none' }, pct(counts[i], total) + '%'));
       return b;
     }));
@@ -505,7 +505,7 @@
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(h2(x), i)))), nextBtn()];
     },
     bow(c) {
-      return [el('div', { class: 'body' }, el('div', { class: 'emoji bowing' }, c.emoji), rise(h2(c.title), 6)),
+      return [el('div', { class: 'body' }, el('div', { class: 'emoji' }, el('div', { class: 'bowing' }, c.emoji)), rise(h2(c.title), 6)),
         mode !== 'live' && btn(u(pairOpen() ? 'next' : 'toResults'), () => go(1))];
     },
     results() {
@@ -529,12 +529,6 @@
       const w = winner();
       body.append(el('section', null, el('h3', null, u('game')), el('div', { class: 'score' }, w ?? '－'),
         answers.num && el('p', { class: 'note' }, `${u('you')}: ${answers.num}`)));
-
-      const bl = totals.buildings.map((b, i) => ({ ...b, i, p: pct(b.correct, b.answered) })).sort((a, b) => (b.answered > 0) - (a.answered > 0) || b.p - a.p);
-      body.append(section(UI.bld, bl.map((b) => {
-        const def = content.buildings[b.i];
-        return row(L(def), b.p, b.answered ? `${b.p}%` : u('none'), b.i === answers.bld, def.color + 'aa', u('people', { n: b.people }));
-      })));
 
       body.append(section(UI.quizRate, qs.map((c) => {
         const a = tally(c.id);
@@ -565,17 +559,44 @@
     const node = el('section', { class: `card t-${c.type} ${c.theme}${c.tape ? ' tape' : ''}` });
     node.append(...draw[c.type](c).filter(Boolean));
     if (mode === 'live' && trial) node.append(trialBtn());
-    if (how === 'fwd') node.classList.add('in');
+    const landing = how === 'fwd' && old && c.type === 'bow' && grows(cards[pos - 1]) && old.classList.contains('t-quiz') && !still.matches;
+    if (how === 'fwd' && !landing) node.classList.add('in');
     if (how === 'back') node.classList.add('inback');
     if (how === 'live') { node.classList.add('calm'); node.querySelectorAll('.rise').forEach((n) => n.classList.remove('rise')); }
     stage.append(node);
+    if (mode === 'live' && now.phase === 'show' && grows(c)) swell(c, node);
+    if (landing) land(node.querySelector('.emoji'), node);
     tell(c, node, how);
     if (how === 'live' && old) node.scrollTop = old.scrollTop;
     const drop = () => olds.forEach((x) => x.remove());
-    if (how === 'fwd') setTimeout(drop, 430); else drop();
+    if (how === 'fwd' && !landing) setTimeout(drop, 430); else drop();
     olds.forEach((x) => { x.inert = true; });
     chrome();
   }
+  // When a quiz's answer is the emoji of the next card, it grows over the last
+  // seconds of the result until it is that card, and there it lands in its place.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const GROW = 4000; // ms
+  const grows = (c) => c?.type === 'quiz' && cards[cards.indexOf(c) + 1]?.emoji === c.choices[c.answer].ja;
+  const middle = (n, node) => { const a = n.getBoundingClientRect(), b = node.getBoundingClientRect(); return { x: a.x - b.x + a.width / 2, y: a.y - b.y + a.height / 2, w: b.width, h: b.height, size: parseFloat(getComputedStyle(n).fontSize) }; };
+  const huge = (m) => Math.min(m.w * .95, m.h * .6); // px, how large it gets
+  function swell(c, node) {
+    const from = node.querySelectorAll('.opt')[c.answer]?.querySelector('.word');
+    if (!from || still.matches) return;
+    const next = cards[cards.indexOf(c) + 1], m = middle(from, node), size = huge(m);
+    const face = el('b', { style: `font-size:${size}px` }, next.emoji), disc = el('i', { class: next.theme });
+    node.append(el('div', { class: 'swell', 'aria-hidden': 'true' }, disc, face));
+    const time = { duration: GROW, delay: startAt + now.to - GROW - Date.now() - offset, fill: 'both' };
+    const at = `translate(${m.x - m.w / 2}px, ${m.y - m.h / 2}px)`;
+    face.animate([{ transform: `${at} scale(${m.size / size})`, opacity: 0, easing: 'step-start' }, { transform: `${at} scale(${m.size / size})`, opacity: 1, offset: .001, easing: 'cubic-bezier(.55, .1, .85, .6)' }, { transform: 'none', opacity: 1 }], time);
+    from.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, fill: 'forwards' }); // the mark itself is what grows
+    disc.animate([{ clipPath: 'circle(0%)' }, { clipPath: 'circle(0%)', offset: .55, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { clipPath: 'circle(75%)' }], time);
+  }
+  function land(face, node) {
+    const m = middle(face.firstChild, node);
+    face.animate([{ transform: `translate(${m.w / 2 - m.x}px, ${m.h / 2 - m.y}px) scale(${huge(m) / m.size})` }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.5, 0, .2, 1.25)', fill: 'backwards' });
+  }
+
   // For the effects (fx.js), every time a card is drawn. `how` is 'live' or
   // 'stay' when it is the same card again. Times are in ms, by the shared clock.
   function tell(c, node, how) {
