@@ -7,16 +7,6 @@
     { "id": "turmeric", "ja": "ターメリック", "en": "Turmeric", "color": "#ffb800" },
     { "id": "other", "ja": "ほか・もう出た人", "en": "Other / moved out", "color": "#8a8f98" }
   ],
-  "types": [
-    { "e": "🔥", "ja": "行くしかない族", "en": "The Gotta-Goer", "d": { "ja": "手ぶらで、深夜に、\nもう出発している。", "en": "Empty-handed, past midnight, already out the door." } },
-    { "e": "📱", "ja": "既読の夜ふかし", "en": "The Midnight Reader", "d": { "ja": "ぜんぶ読んでいる。\nついでに何か借りたい。", "en": "Reads everything. Would also like to borrow something." } },
-    { "e": "⚽️", "ja": "朝5時のキックオフ", "en": "The 5 AM Kickoff", "d": { "ja": "ふだんは早寝。\n試合の日だけ4:45に集合。", "en": "Early to bed, unless there is a match at 5 AM." } },
-    { "e": "🐐", "ja": "冬眠中のヤギ", "en": "The Hibernating Goat", "d": { "ja": "よく寝る。用があるときだけ\n「持ってる方いませんか？」", "en": "Sleeps well. Wakes up only to ask “does anyone have…?”" } },
-    { "e": "♨️", "ja": "足湯の主", "en": "Keeper of the Foot Bath", "d": { "ja": "深夜1時でもお湯を用意して、\nみんなを待っている。", "en": "Has hot water ready at 1 AM, waiting for everyone." } },
-    { "e": "🔦", "ja": "夜の倉庫番", "en": "The Night Storekeeper", "d": { "ja": "電動ドリルも朱肉もある。\n聞かれたら、そっと出す。", "en": "Owns a power drill and an ink pad. Lends them quietly." } },
-    { "e": "🤸", "ja": "朝7:15の体操係", "en": "The 7:15 Stretcher", "d": { "ja": "道具も予定もそろえて、\n朝からもう動いている。", "en": "Fully equipped, fully scheduled, already moving." } },
-    { "e": "🧚", "ja": "台布巾の妖精", "en": "The Dishcloth Fairy", "d": { "ja": "だれにも気づかれず、\n2日に1回、替えている。", "en": "Changes the cloths every two days. Nobody has noticed." } }
-  ],
   "cards": [
     { "type": "cover", "theme": "black" },
     { "type": "building", "id": "bld", "theme": "black",
@@ -47,20 +37,6 @@
         { "ja": "夜10時台", "en": "10 PM" }, { "ja": "深夜0時台", "en": "Midnight" } ],
       "answer": 2, "chart": [75, 19, 24, 7, 6, 1, 9, 6, 21, 67, 64, 114, 94, 79, 121, 95, 80, 91, 104, 116, 153, 143, 167, 66],
       "explain": { "ja": "夜10時台が167件。\n朝5時台は、1年でたった1件。", "en": "167 messages at 10 PM. Just one, all year, at 5 AM." } },
-    { "type": "quiz", "id": "cloth", "theme": "green", "icons": ["cloth"],
-      "kicker": { "ja": "5/17 15:00のお知らせ", "en": "A notice on May 17, 15:00" },
-      "quote": { "ja": "台布巾は、2日に1回\n交換されているそうです", "en": "The table cloths are changed every two days" },
-      "title": { "ja": "約3時間後、\n何の話になっていた？", "en": "Three hours later, what was it about?" },
-      "choices": [
-        { "ja": "掃除当番", "en": "Cleaning duty" }, { "ja": "龍のエネルギー", "en": "Dragon energy" },
-        { "ja": "洗剤の銘柄", "en": "Detergent brands" }, { "ja": "布巾の色", "en": "Cloth colours" } ],
-      "answer": 1,
-      "timeline": [
-        ["15:00", { "ja": "台布巾は2日に1回交換", "en": "Cloths changed every two days" }],
-        ["16:42", { "ja": "森の土は微生物がつくる", "en": "Microbes make forest soil" }],
-        ["18:21", { "ja": "2階ラウンジで\nドラゴン・グリッドが交差", "en": "Dragon grids cross in the 2F lounge" }],
-        ["18:24", { "ja": "洗濯機の100円玉が足りない", "en": "One coin short for the laundry" }] ],
-      "explain": { "ja": "3時間24分で、原型がなくなった。", "en": "It took 3 h 24 min to lose the plot." } },
     { "type": "silence", "theme": "night", "kicker": { "ja": "8/11から8/18", "en": "Aug 11 to 18" },
       "value": 0, "unit": { "ja": "件", "en": "messages" },
       "title": { "ja": "寮は、眠っていた。", "en": "The dorm was asleep." },
@@ -92,12 +68,6 @@
         { "ja": "行くしかない", "en": "“Gotta go”" }, { "ja": "bro", "en": "bro" }, { "ja": "分厚い", "en": "“Thick”" },
         { "ja": "えぐい", "en": "“Insane”" }, { "ja": "絶対に諦めねえ", "en": "“Never giving up”" } ],
       "explain": { "ja": "大賞は、みんなの票で決まります。", "en": "Your votes decide the winner." } },
-    { "type": "typetest", "id": "type", "theme": "black",
-      "kicker": { "ja": "あなたのイータタイプ", "en": "Your H Village type" },
-      "questions": [
-        [ { "ja": "メジャーが必要になった。", "en": "You need a tape measure." }, { "ja": "「持ってる方いませんか？」", "en": "“Does anyone have one?”" }, { "ja": "自分のがある。貸せる。", "en": "I own one. Want to borrow it?" } ],
-        [ { "ja": "夜0時のあなたは？", "en": "It is midnight. You are…" }, { "ja": "ここからが本番", "en": "Just getting started" }, { "ja": "もう寝てる", "en": "Fast asleep" } ],
-        [ { "ja": "「今から集合！」と連絡が来た。", "en": "“Everyone meet now!”" }, { "ja": "行くしかない", "en": "Gotta go" }, { "ja": "あとで写真を見る", "en": "I will see the photos later" } ] ] },
     { "type": "farewell", "theme": "night", "kicker": { "ja": "旅立つ人に、送られた言葉", "en": "Said to those who moved out" },
       "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" }, { "ja": "足湯は託された。", "en": "The foot bath is in our hands." } ] },
     { "type": "bow", "theme": "red", "kicker": { "ja": "今年いちばん使われた絵文字", "en": "Our most used emoji of the year" },

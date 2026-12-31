@@ -30,6 +30,17 @@ test('number game counts from 1 and the size limit holds', () => {
   assert.equal(num[29], 1);
 });
 
+test('answers to removed questions stay stored but are not counted', () => {
+  const w = new Wrap(content);
+  w.load([[id(1), { bld: 0, borrow: 3, hour: 2, cloth: 3, type: 1 }]]);
+  const r = w.results();
+  assert.equal(r.people, 1);
+  assert.deepEqual(r.q.hour, [0, 0, 1, 0]);
+  assert.equal(r.q.cloth, undefined);
+  assert.deepEqual(r.buildings[0], { id: 'paprika', people: 1, answered: 2, correct: 2 });
+  assert.deepEqual(w.merge(id(1), { bug: 0 }).answers, { bld: 0, borrow: 3, hour: 2, cloth: 3, type: 1, bug: 0 });
+});
+
 test('content is complete in both languages', () => {
   const walk = (o, path) => {
     if (!o || typeof o !== 'object') return;
@@ -37,7 +48,6 @@ test('content is complete in both languages', () => {
     for (const [k, v] of Object.entries(o)) walk(v, path + '/' + k);
   };
   walk(content, '');
-  assert.equal(content.types.length, 8);
   for (const c of content.cards) if (c.type === 'quiz') assert.ok(c.choices[c.answer], c.id);
 });
 
