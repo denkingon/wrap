@@ -293,7 +293,6 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .writes button { margin: 0 calc(26px - var(--mx, 13px)) 0 var(--mx, 13px); margin: 0 calc((26px - var(--mx, 13px)) * .5) 0 calc(var(--mx, 13px) * .5); translate: 0 var(--y, 0); rotate: var(--t, 0deg); }
 .on .both .writes:not(.wall) { gap: 9px 2px; padding: 9px 6px 8px; } .both .writes button { translate: none; }
 @media (max-height: 640px) { .both > section { gap: 6px; } .on .both h2 { font-size: 22px; } .both .writebox { gap: 3px; } .both .line-in input, .both .field, .both .line-in button { height: 40px; } .on .both .writes button { min-height: 40px; } .on .both .writes:not(.wall) { gap: 6px 2px; } }
-.on .writes button.big { order: -1; flex: 0 0 auto; min-height: 74px; padding: 10px 20px; border-radius: 22px; font: 400 clamp(22px, 7.2vw, 32px)/1.2 var(--head); white-space: nowrap; rotate: -2.5deg; translate: none; margin: 2px 0; }
 .writes button[aria-pressed=true] { background: #ffe100; color: #1d1000; box-shadow: 0 0 0 3px #1d1000, 0 0 0 5.5px #fff; transform: scale(1.07); }
 .wall { gap: 11px; }
 .wall span { --k2: #fff; padding: 7px 14px 8px; border-radius: 13px; background: var(--k2); color: #1d1000; font: 900 calc(18px + 18px * var(--k))/1.25 var(--body); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }

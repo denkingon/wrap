@@ -18,7 +18,7 @@
   let lang = () => 'ja';
   const L = (k) => t(UI[k], lang());
   const qs = new Map();
-  // Ideas lie about: each has its own tilt and place, always the same one. All are one size, but for one marked "big".
+  // Ideas lie about: each has its own tilt and place, always the same one. All are one size.
   function strew(b, text) {
     let h = 7;
     for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
@@ -34,7 +34,6 @@
     // Ideas from content.json are counted in Japanese and shown in either language.
     // What people wrote comes with a translation a moment later.
     const say = (text) => { const idea = ideas.find((x) => x.ja === text); return idea ? t(idea, lang()) : said.get(text)?.[lang()] || text; };
-    const big = (text) => !!ideas.find((x) => x.ja === text)?.big;
     const first = () => (lead ? t(lead, lang()) + (lang() === 'ja' ? '' : ' ') : '');
     const bare = (text) => { for (const x of Object.values(lead || {})) if (text.startsWith(x)) return text.slice(x.length).trim(); return text; };
 
@@ -89,7 +88,6 @@
           if (!b) {
             b = el('button', { type: 'button', class: 'new', onclick: () => toggle(text) }, el('span'), el('small'));
             strew(b, text);
-            if (big(text)) b.classList.add('big');
             buttons.set(text, b);
             chips.append(b);
           }
@@ -100,7 +98,7 @@
       } else {
         const some = [...all].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         const top = some[0]?.[1] || 1;
-        wall.replaceChildren(lead && some.length ? el('p', { class: 'lead' }, first()) : '', ...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${big(text) ? Math.max(.5, n / top) : n / top};--i:${Math.min(i, 20)}` }, el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
+        wall.replaceChildren(lead && some.length ? el('p', { class: 'lead' }, first()) : '', ...some.map(([text, n], i) => el('span', { class: mine.includes(text) ? 'mine' : null, style: `--k:${n / top};--i:${Math.min(i, 20)}` }, el('b', null, say(text), el('small', null, L('people').replace('{n}', n))))));
       }
     }
     draw();
