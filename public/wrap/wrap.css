@@ -297,8 +297,9 @@ header.dark #watching::before { background: #14783f; }
 .writes button[aria-pressed=true] { background: #ffd23f; color: #111; }
 .writes small { margin-left: 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .writes .new { animation: dot .35s var(--ease) both; }
-.wall span { padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, .18); font-weight: 800; font-size: calc(15px + 15px * var(--k)); line-height: 1.3; overflow-wrap: anywhere; animation: rise .5s var(--ease) both; animation-delay: calc(var(--i) * 80ms); }
+.wall span { padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, .18); font-weight: 800; font-size: calc(15px + 15px * var(--k)); line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; animation: rise .5s var(--ease) both; animation-delay: calc(var(--i) * 80ms); }
 .wall .mine { background: #ffd23f; color: #111; }
+.wall small { white-space: nowrap; }
 
 /* Your pair. */
 .t-pair { padding-bottom: 12px; }
