@@ -201,7 +201,7 @@
         const res = await fetch('/api/wrap/media/' + x.id);
         if (res.ok) files.set(x.id, URL.createObjectURL(await res.blob()));
       } catch { /* shown straight from the server instead */ }
-      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id);
+      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id, x.silent);
     }
     loading = false;
   }
@@ -575,7 +575,7 @@
       const from = mode === 'live' ? startAt + now.from - offset : Date.now();
       const loud = btn(u('sound'), () => {}, 'solid small loud'); // any touch turns the sound on
       loud.hidden = true;
-      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id);
+      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id, finale.silent);
       setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
       return [closing.video, loud, nextBtn()];
     },
