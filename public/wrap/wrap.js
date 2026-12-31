@@ -617,19 +617,20 @@
     try {
       content = await (await fetch('/wrap/content.json')).json();
       cards = content.cards.filter((c) => c.type !== 'building'); // asked on the way in
+      // Before the first tick: that may already draw one of these cards.
+      writing.start({ cards, lang: () => lang });
+      pair.start({
+        lang: () => lang, buildings: content.buildings,
+        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
+        onNews() { if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
+        visible: () => cards[pos].type === 'pair' && !document.hidden,
+      });
       line = T.build(cards, media, content.live.secs);
       tick();
     } catch {
       stage.textContent = u('loadFail');
       return;
     }
-    writing.start({ cards, lang: () => lang });
-    pair.start({
-      lang: () => lang, buildings: content.buildings,
-      answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
-      onNews() { if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
-      visible: () => cards[pos].type === 'pair' && !document.hidden,
-    });
     render();
     crowd.start({
       id, b: answers.bld, buildings: content.buildings, title: content.cards.find((c) => c.type === 'building').title,
