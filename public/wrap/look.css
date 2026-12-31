@@ -675,4 +675,4 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .everyone > div:nth-of-type(4) .names span { color: #1d1000; }
 .everyone .names .me { box-shadow: 0 0 0 2.5px #fff; }
 .everyone .names small { font-size: 13px; font-weight: 700; opacity: .85; }
-@media (max-height: 640px) { .teams > span { --d: 20px; padding-right: 8px; } .teams { gap: 5px; } .sofar { gap: 4px; } #gate h2 small { font-size: 12px; margin-top: 2px; } #crowd .team { font-size: 16px; } .team .spice { width: 26px; height: 26px; } }
+@media (max-height: 640px) { .teams > span { --d: 20px; padding-right: 8px; } .teams { gap: 5px; } .sofar { gap: 4px; } #gate h2 small { display: none; } #crowd .team { font-size: 16px; } .team .spice { width: 26px; height: 26px; } }
