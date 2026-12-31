@@ -33,6 +33,9 @@ class Wrap {
   }
 
   // The first answer to a question counts; sending it again changes nothing.
+  // A phone starts over (/?again). Only it knows its id, so nobody can do this to another.
+  leave(id) { return typeof id === 'string' && this.people.delete(id); }
+
   // Only on the map can people move, as a finger easily misses.
   // Returns { ok, changed, answers }.
   merge(id, answers) {

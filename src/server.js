@@ -106,6 +106,10 @@ function createServer(opts = {}) {
   app.get('/api/wrap', (req, res) => res.json({ ...clock.totals(), live: clock.info() }));
   app.post('/api/wrap', express.json({ limit: '4kb' }), (req, res) => {
     if (clock.stale(req.body)) return res.json({ ...clock.totals(), live: clock.info() });
+    if (req.body.leave) {
+      if (wrap.leave(req.body.id)) clock.changed();
+      return res.json({ ...clock.totals(), live: clock.info() });
+    }
     const r = wrap.merge(req.body?.id, req.body?.answers);
     if (!r.ok) return res.status(400).json({ error: r.error });
     if (r.changed) clock.changed();

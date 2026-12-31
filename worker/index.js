@@ -205,6 +205,10 @@ export class ShowRoom extends DurableObject {
       let body = null;
       if (text.length <= 4096) { try { body = JSON.parse(text); } catch { /* handled below */ } }
       if (this.clock.stale(body)) return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
+      if (body.leave) {
+        if (this.wrap.leave(body.id)) { await this.ctx.storage.delete(PERSON_PREFIX + body.id); this.clock.changed(); }
+        return Response.json({ ...this.clock.totals(), live: this.clock.info() }, { headers });
+      }
       const r = this.wrap.merge(body?.id, body?.answers);
       if (!r.ok) return Response.json({ error: r.error }, { status: 400, headers });
       if (r.changed) { await this.ctx.storage.put(PERSON_PREFIX + body.id, r.answers); this.clock.changed(); }
