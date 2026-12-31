@@ -21,7 +21,7 @@ class Room {
   // fn(conn, ...args); conn.emit(name, ...args) answers that phone only.
   on(name, fn) { this.handlers.set(name, fn); return this; }
 
-  // fn(conn) when a phone connects, fn() after one leaves.
+  // fn(conn) when a phone connects and after one leaves.
   onOpen(fn) { this.openers.push(fn); return this; }
   onClose(fn) { this.closers.push(fn); return this; }
 
@@ -29,9 +29,19 @@ class Room {
   get size() { return this.live().length; }
   live() { return [...this.sockets()].filter((s) => s.readyState === 1); }
 
-  conn(socket) { return { emit: (e, ...a) => this.send(socket, JSON.stringify({ e, a })) }; }
+  // conn.tag: a small value that stays with the phone's connection. On Cloudflare
+  // it is attached to the socket, so it outlives hibernation.
+  conn(socket) {
+    const cf = typeof socket.serializeAttachment === 'function';
+    return {
+      emit: (e, ...a) => this.send(socket, JSON.stringify({ e, a })),
+      get tag() { return (cf ? socket.deserializeAttachment() : socket.tag) || null; },
+      set tag(v) { if (cf) socket.serializeAttachment(v); else socket.tag = v; },
+    };
+  }
+  conns() { return this.live().map((s) => this.conn(s)); }
   open(socket) { for (const fn of this.openers) fn(this.conn(socket)); }
-  close() { for (const fn of this.closers) fn(); }
+  close(socket) { for (const fn of this.closers) fn(this.conn(socket)); }
 
   message(socket, raw) {
     if (typeof raw !== 'string' || raw.length > 4096) return;
@@ -52,24 +62,42 @@ class Room {
   }
 }
 
-// Stamps: phones send how many of each they tapped, e.g. [2, 0, 0, 1]. Taps from
-// everyone are added up and sent out together a few times a second, so a crowd
-// tapping at once costs one message per phone, not one per tap.
-const STAMP_KINDS = 4;
+// Stamps: everyone has their own building's and the EXTRA ones. A phone sends
+// how many of each it tapped, own first. A few times a second all taps go out
+// together as [p, kind, n], where p says who (src/crowd.js) and kind is the
+// building's number or a name from EXTRA. Phones can only draw so many, so a big
+// crowd's taps are sampled and the messages stay small.
+const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat']; // same order as public/wrap/stamps.js
 const STAMP_MAX = 10; // of one kind in one message
 const STAMP_EVERY = 200; // ms
+const STAMP_ROWS = 14; // in one message
 
 function addStamps(room, every = STAMP_EVERY) {
-  let sum = null;
+  let rows = null;
+  const okay = (n) => Number.isInteger(n) && n >= 0 && n <= STAMP_MAX;
   room.on('stamp', (conn, taps) => {
-    if (!Array.isArray(taps) || taps.length !== STAMP_KINDS) return;
-    if (!taps.every((n) => Number.isInteger(n) && n >= 0 && n <= STAMP_MAX) || !taps.some(Boolean)) return;
-    if (!sum) {
-      sum = new Array(STAMP_KINDS).fill(0);
-      setTimeout(() => { const s = sum; sum = null; room.broadcast('stamps', s); }, every);
+    const who = conn.tag;
+    if (!who || !Array.isArray(taps) || taps.length !== 1 + EXTRA.length || !taps.every(okay) || !taps.some(Boolean)) return;
+    if (!rows) {
+      rows = new Map();
+      setTimeout(() => {
+        const all = [...rows.values()];
+        rows = null;
+        for (let i = 0; i < STAMP_ROWS && i < all.length; i++) {
+          const j = i + Math.floor(Math.random() * (all.length - i));
+          [all[i], all[j]] = [all[j], all[i]];
+        }
+        room.broadcast('stamps', all.slice(0, STAMP_ROWS));
+      }, every);
     }
-    taps.forEach((n, i) => { sum[i] += n; });
+    [who.b, ...EXTRA].forEach((kind, i) => {
+      if (!taps[i]) return;
+      const key = who.p + ' ' + kind;
+      const row = rows.get(key);
+      if (row) row[2] = Math.min(STAMP_MAX, row[2] + taps[i]);
+      else rows.set(key, [who.p, kind, taps[i]]);
+    });
   });
 }
 
-module.exports = { Room, addStamps, PING, PONG };
+module.exports = { Room, addStamps, EXTRA, PING, PONG };

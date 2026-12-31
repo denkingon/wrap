@@ -8,7 +8,7 @@
   'use strict';
   // Seconds per card. Questions have [time to answer, time to see the result].
   const SECS = {
-    building: [12, 0], quiz: [16, 9], number: [20, 10], vote: [15, 9],
+    quiz: [16, 9], number: [20, 10], vote: [15, 9],
     stat: 7, people: 8, tags: 8, silence: 8, farewell: 8, bow: 8,
   };
   const TARGET = 300; // seconds for the whole show
@@ -20,7 +20,7 @@
     cards.forEach((c, i) => {
       if (c.type === 'photos') {
         (media || []).forEach((x, m) => parts.push({ i, m, phase: 'show', secs: x.secs, media: true }));
-      } else if (SECS[c.type]) { // cover and results are outside the show
+      } else if (SECS[c.type]) { // cover, building and results are outside the show
         const [ask, show] = Array.isArray(SECS[c.type]) ? SECS[c.type] : [0, SECS[c.type]];
         if (ask) parts.push({ i, phase: 'ask', secs: ask });
         if (show) parts.push({ i, phase: 'show', secs: show });
@@ -30,7 +30,7 @@
     const sum = (want) => parts.reduce((t, p) => t + (!!p.media === want ? p.secs : 0), 0);
     const inMedia = sum(true);
     const mk = inMedia ? Math.min(1, (target * MEDIA_SHARE) / inMedia) : 1;
-    const ck = Math.min(1.25, Math.max(0.8, (target - inMedia * mk) / sum(false)));
+    const ck = Math.min(1.35, Math.max(0.8, (target - inMedia * mk) / sum(false)));
     let at = 0;
     const steps = parts.map((p) => {
       const ms = Math.round(p.secs * (p.media ? mk : ck)) * 1000;

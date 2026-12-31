@@ -42,6 +42,7 @@
     shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     waiting: { ja: 'いま{n}人が待っています', en: '{n} waiting with you' },
+    remain: { ja: 'のこり', en: 'Time' },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
@@ -68,8 +69,9 @@
   const back = document.getElementById('back');
   const langBtn = document.getElementById('lang');
   const app = document.getElementById('app');
-  const clock = el('span', { id: 'clock', 'aria-hidden': 'true' });
-  back.before(clock);
+  const clock = document.getElementById('clock');
+  const final = document.getElementById('final');
+  const crowd = window.WRAP_CROWD;
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
@@ -117,9 +119,10 @@
     // Every trial run starts clean, so the questions can be answered again.
     if (trial && startAt && store.get('run') !== startAt) {
       store.set('run', startAt);
-      for (const k of Object.keys(answers)) delete answers[k];
+      for (const k of Object.keys(answers)) if (k !== 'bld') delete answers[k];
       seen.clear();
-      for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? {} : null);
+      for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? answers : null);
+      if (answers.bld !== undefined) sync(); // the votes were cleared there too
     }
     tick();
     if (!sameStart && mode === 'wait') render('live'); // the time on the cover
@@ -180,10 +183,14 @@
     if (now.left) timer = setTimeout(tick, Math.min(now.left, (now.left % 1000) || 1000) + 5);
   }
 
+  // Time left to answer. Only shown while an answer is possible.
   function showClock() {
     const s = Math.ceil((now.left || 0) / 1000);
-    clock.textContent = mode === 'live' ? s : '';
-    clock.classList.toggle('soon', asking() && s <= 5);
+    app.classList.toggle('asking', asking());
+    clock.lastChild.textContent = s;
+    clock.classList.toggle('soon', s <= 5);
+    const last = asking() && s <= 5 && s > 0 ? String(s) : '';
+    if (final.textContent !== last) final.replaceChildren(last && el('b', null, last));
     const n = document.getElementById('left');
     if (!n) return;
     const two = (x) => String(x).padStart(2, '0');
@@ -289,7 +296,7 @@
   function status(c) {
     if (!asking()) return null;
     return el('p', { class: 'count' }, el('span', { id: 'tally', 'data-id': c.id }, answeredText(c.id)),
-      answers[c.id] !== undefined && c.type !== 'building' && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
+      answers[c.id] !== undefined && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
   }
   const answeredText = (cid) => { const a = tally(cid); const n = a ? sum(a) : 0; return n ? u('answered', { n }) + (lang === 'ja' ? '。' : '.') : ''; };
   const show = (action) => fetch('/api/wrap/show', { method: 'POST', body: JSON.stringify({ action }) }).catch(() => {});
@@ -315,24 +322,13 @@
             ? u('at', { d: `${d.getMonth() + 1}/${d.getDate()}`, t: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }) : u('cover')), 2),
           rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
             el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
-          wait ? el('p', { class: 'kicker', id: 'here' }, hereText()) : n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4)),
+          wait ? el('p', { class: 'kicker', id: 'here' }, hereText()) : n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4), wait && crowd.box),
         el('div', { class: 'stack' },
           trialBtn(),
           wait ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
           !wait && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
           !wait && finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
-      ];
-    },
-    building(c) {
-      const mine = answers[c.id];
-      return [
-        el('div', { class: 'body' }, h2(c.title), note(c.note),
-          el('div', { class: 'opts' }, content.buildings.map((b, i) => el('button', {
-            class: 'opt ' + (mine === i ? 'yes' : mine !== undefined ? 'no' : ''), disabled: mine !== undefined,
-            onclick: () => { answers[c.id] = i; store.set('answers', answers); sync(); if (mode === 'live') render('live'); else go(1); },
-          }, el('b', { style: `background:${b.color}` }), el('span', null, L(b))))), status(c)),
-        mine !== undefined && nextBtn(),
       ];
     },
     stat(c) {
@@ -485,19 +481,25 @@
     const drop = () => old && old.remove();
     if (how === 'fwd') setTimeout(drop, 430); else drop();
     if (old) old.inert = true;
+    // Where the running bars are, also when a card is drawn again half way.
+    const gone = mode === 'live' ? `--d:${now.to - now.from}ms;--l:${startAt + now.from - Date.now() - offset}ms` : null;
     bar.replaceChildren(...cards.flatMap((x, i) => {
       if (hidden(x)) return [];
       const run = mode === 'live' && i === pos; // fills up as the card's time runs out
-      return el('i', { class: run ? 'run' : i <= pos ? 'on' : '', style: run ? `--d:${now.to - now.from}ms;--l:${now.left - (now.to - now.from)}ms` : null });
+      return el('i', { class: run ? 'run' : i <= pos ? 'on' : '', style: run ? gone : null });
     }));
     app.dataset.mode = mode;
+    clock.firstChild.textContent = u('remain');
+    clock.children[1].replaceChildren(asking() ? el('i', { style: gone }) : '');
     showClock();
     back.hidden = pos === 0 || mode === 'live';
     document.documentElement.lang = lang;
     bar.parentNode.classList.toggle('dark', c.theme === 'yellow');
     langBtn.textContent = lang === 'ja' ? 'English' : '日本語';
     langBtn.hidden = pos === 0; // the cover has its own switch
-    document.querySelector('meta[name=theme-color]').content = getComputedStyle(node).backgroundColor;
+    const tone = getComputedStyle(node).backgroundColor;
+    document.querySelector('meta[name=theme-color]').content = tone;
+    app.style.backgroundColor = tone; // behind the stamps
     clearInterval(poll);
     if (c.type === 'results') {
       store.set('done', true);
@@ -507,6 +509,7 @@
   const hereText = () => (here > 1 ? u('waiting', { n: here }) : '');
   function onTotals(t) {
     here = t.here || 0;
+    crowd.here(here);
     totals = t;
     online = true;
     const n = document.getElementById('here');
@@ -534,13 +537,13 @@
   const go = (d) => jump(pos + d);
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); render('live'); }
+  function setLang(k) { lang = k; store.set('lang', k); render('live'); crowd.relang(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
 
   (async function boot() {
     try {
       content = await (await fetch('/wrap/content.json')).json();
-      cards = content.cards;
+      cards = content.cards.filter((c) => c.type !== 'building'); // asked on the way in
       line = T.build(cards, media, content.live.secs);
       tick();
     } catch {
@@ -548,6 +551,10 @@
       return;
     }
     render();
+    crowd.start({
+      id, b: answers.bld, buildings: content.buildings, title: content.cards.find((c) => c.type === 'building').title,
+      lang: () => lang, setLang, onEnter: (b) => { answers.bld = b; store.set('answers', answers); sync(); },
+    });
     await sync();
     if (pos === 0) render('live');
     // Without the live connection, still notice a changed start time.
