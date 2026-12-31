@@ -917,7 +917,7 @@
     }
     function stand() {
       const picked = app.classList.contains('picking'), low = (document.querySelector(picked ? '#left' : '#gate h2')?.getBoundingClientRect().bottom || box.top) - box.top;
-      const all = [...balls.values()].reverse(); // the newest first
+      const all = [...balls.values()].reverse().sort((a, b) => !!b.name - !!a.name); // the newest first, those with a name before the rest
       for (const b of all) if (!cols[b.b]) b.off = true;
       cols.forEach((c, i) => {
         const line = all.filter((b) => b.b === i), wide = c.hi - c.lo, two = line.length > 2, r = two ? wide / 4 - .5 : Math.min(picked ? 23 : 33, wide / 2 - 8);
