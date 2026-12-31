@@ -544,6 +544,7 @@
         sound('hit');
       });
     },
+    champ(d, s) { energy = .5; later(350 - s, () => { boom(.3, .22, { power: 1.2, shake: 8, light: .5, bits: 90 }); sound('win'); }); },
     results() { energy = .3; if (now() - held < 400) return; boom(.5, .2, { power: .9, bits: 70 }); sound('win'); },
     finale() { energy = 0; running = false; },
   };
@@ -626,6 +627,8 @@
     boom(.5, y, { power: 1.2, shake: 6, light: .3, bits: 70 });
     sound('win');
   });
+  // The winner has said something.
+  document.addEventListener('wrap:says', ({ detail: { node } }) => { const at = where(node); boom(at.x, at.y, { power: 1, shake: 6, light: .3, bits: 50 }); sound('hit'); buzz([40, 30, 70]); });
   const safely = (fn) => (ev) => { try { fn(ev.detail || {}, ev); } catch (e) { console.error(e); } };
   document.addEventListener('wrap:card', safely(onCard));
 

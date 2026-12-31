@@ -11,7 +11,7 @@
   // content.json can have its own `secs`.
   const SECS = {
     quiz: [10, 6], map: [10, 6], number: [4, 18, 6], poll: [10, 6], write: [12, 6],
-    start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, bow: 6, draw: [30, 10],
+    start: 4, stat: 6, people: 6, chart: 8, tags: 8, farewell: 8, bow: 6, draw: [30, 10], champ: 20,
   };
   const FIXED = new Set(['draw']); // never squeezed
   const TARGET = 480; // seconds the whole show may take
