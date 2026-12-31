@@ -17,32 +17,27 @@ async function sha256(text) {
 }
 
 class ShowClock {
-  // opts: { content, room, media, words, votes(), results(), trial, keyHash, saved, save(v), reset() }
+  // opts: { content, room, media, results(), trial, keyHash, saved, save(v), reset() }
   // saved: a start time set from /admin; it wins over the one in content.json.
   constructor(opts) {
     Object.assign(this, opts);
     this.planned = Date.parse(this.content.live?.startAt) || 0;
     this.timer = null;
-    this.room.on('sync', (conn, asked) => conn.emit('sync', { ...this.info(), asked: typeof asked === 'number' ? asked : undefined }));
+    this.room.on('sync', (conn, sent) => conn.emit('sync', { ...this.info(), sent: typeof sent === 'number' ? sent : undefined }));
     this.room.onOpen(() => this.changed());
     this.room.onClose(() => this.changed());
   }
 
   get startAt() { return this.saved || this.planned; }
   info() {
-    // From the start on, the phrases to vote for are fixed.
-    if (this.startAt && Date.now() >= this.startAt) this.words.close();
-    return {
-      now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items,
-      phrases: this.words.choices(), sent: this.words.sent.size, ideas: this.words.finalists ? [] : this.words.ideas(), run: this.run,
-    };
+    return { now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items };
   }
   running() {
     const line = T.build(this.content.cards, this.media.items, this.content.live?.secs);
     return T.at(line, this.startAt, Date.now()).k === 'live';
   }
   tell() { this.room.broadcast('sync', this.info()); }
-  totals() { return { ...this.results(), here: this.room.size, sent: this.words.sent.size, ideas: this.words.finalists ? [] : this.words.ideas() }; }
+  totals() { return { ...this.results(), here: this.room.size }; }
 
   // Call after an answer is stored. Many answers become one message.
   changed() {
@@ -59,14 +54,6 @@ class ShowClock {
     return !!this.keyHash && typeof key === 'string' && key.length >= 16 && (await sha256(key)) === this.keyHash;
   }
 
-  // One phone's phrase of the year. Returns [status, json].
-  async phrase(body) {
-    this.info(); // closes the list if the show has begun
-    const r = await this.words.send(body?.id, body?.text);
-    if (!r.error) this.changed();
-    return [r.error ? 400 : 200, r];
-  }
-
   // The /api/wrap/show and /api/wrap/media calls that change something.
   // Returns [status, json].
   async admin(method, path, key, query, bytes) {
@@ -75,28 +62,14 @@ class ShowClock {
       let b = null;
       try { b = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* handled below */ }
       let v;
-      const word = b?.action === 'hide' || b?.action === 'unhide';
       if (b?.action === 'now') {
         v = Date.now() + LEAD;
-        if (this.trial) { // every trial run starts from zero votes, with the phrases sent so far
-          await this.reset();
-          await this.words.reopen();
-          this.run = v;
-        }
+        if (this.trial) await this.reset(); // every trial run starts from zero votes
       } else if (b?.action === 'planned') v = null;
       else if (b?.action === 'at' && Number.isFinite(b.at) && Math.abs(b.at - Date.now()) < 30 * 864e5) v = b.at;
-      else if (word) await this.words.hide(b.key, b.action === 'hide');
       else if (b?.action !== 'check') return [400, { error: 'bad request' }];
-      if (v !== undefined) {
-        this.saved = v;
-        await this.save(v);
-        // Put off before anyone voted: phrases can be sent again.
-        if (this.startAt > Date.now() && !this.votes()) await this.words.reopen();
-        this.tell();
-        this.changed();
-      }
-      if (word) this.tell();
-      return [200, { ...this.info(), planned: this.planned, here: this.room.size, words: this.words.ranked() }];
+      if (v !== undefined) { this.saved = v; await this.save(v); this.tell(); this.changed(); }
+      return [200, { ...this.info(), planned: this.planned, here: this.room.size }];
     }
     // Adding or removing a photo moves everything after it, so not mid-show.
     if (this.running()) return [409, { error: 'running' }];

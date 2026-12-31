@@ -9,8 +9,10 @@ const content = require('../public/wrap/content.json');
 const shots = (n, secs = 5) => Array.from({ length: n }, (_, i) => ({ id: String(i), secs }));
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, ...new Array(3000).fill(7)]);
 
-test('the show lasts about five minutes with any number of photos', () => {
-  for (const n of [0, 1, 6, 12, 24]) {
+test('the show lasts about four minutes, and about five once there are nine photos', () => {
+  const bare = T.build(content.cards, [], 300);
+  assert.ok(bare.total >= 220000 && bare.total <= 310000, `no photos: ${bare.total / 1000}s`);
+  for (const n of [9, 12, 24]) {
     const line = T.build(content.cards, shots(n, 7), 300);
     assert.ok(line.total >= 260000 && line.total <= 310000, `${n} photos: ${line.total / 1000}s`);
     line.steps.forEach((s, i) => { assert.equal(s.from, i ? line.steps[i - 1].to : 0); assert.ok(s.to - s.from >= 3000); });
@@ -77,20 +79,5 @@ test('photos: add, read, remove, and locked while the show runs', async () => {
     await call('POST', '/show', '{"action":"planned"}');
     assert.equal((await call('DELETE', '/media/' + item.id)).status, 200);
     assert.equal((await fetch(base + '/media/' + item.id)).status, 404);
-  });
-});
-
-test('the clock answer keeps the time a phone asked apart from the number of phrases', async () => {
-  const WebSocket = require('ws');
-  await withServer({}, async (call, base) => {
-    const ws = new WebSocket(base.replace('http', 'ws') + '/ws');
-    await new Promise((r) => ws.once('open', r));
-    const info = await new Promise((r) => {
-      ws.on('message', (raw) => { const m = JSON.parse(raw); if (m.e === 'sync') r(m.a[0]); });
-      ws.send(JSON.stringify({ e: 'sync', a: [1798700000000] }));
-    });
-    ws.close();
-    assert.equal(info.asked, 1798700000000);
-    assert.equal(info.sent, 0);
   });
 });

@@ -46,11 +46,6 @@
     <label class="go" for="file">写真・動画を選んで追加</label>
     <div class="stack" id="list"></div>
   </section>
-  <section>
-    <h2>流行語</h2>
-    <p class="note" id="wstate"></p>
-    <div class="stack" id="words"></div>
-  </section>
 </main>
 <script>
 (function () {
@@ -74,7 +69,6 @@
     $('when').textContent = info.startAt ? hm(info.startAt) : '未定';
     if (info.startAt && document.activeElement !== $('at')) $('at').value = local(info.startAt);
     clock();
-    words();
     $('list').replaceChildren(...info.media.map((x) => {
       const row = document.createElement('div'); row.className = 'item';
       const pic = document.createElement(x.type === 'video/mp4' ? 'video' : 'img');
@@ -83,17 +77,6 @@
       const b = document.createElement('button'); b.textContent = '消す';
       twice(b, async () => { try { await api('DELETE', 'media/' + x.id); await show({ action: 'check' }, '消しました。'); } catch (e) { say(e.message); } });
       row.append(pic, t, b); return row;
-    }));
-  }
-  function words() {
-    const list = info.words || []; const fixed = !!info.phrases;
-    $('wstate').textContent = fixed ? '候補は決まりました。消した言葉は、投票にも結果にも出ません。' : `${info.sent}人が送っています。始まったときに多い順で8つが候補になり、4つに足りないときは用意した言葉で補います。`;
-    $('words').replaceChildren(...list.map((w) => {
-      const row = document.createElement('div'); row.className = 'item';
-      const t = document.createElement('span'); t.textContent = `${w.text.ja || w.text}（${w.n}人）`; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
-      const b = document.createElement('button'); b.textContent = w.hidden ? '戻す' : '消す';
-      b.addEventListener('click', () => show({ action: w.hidden ? 'unhide' : 'hide', key: w.key }, w.hidden ? '戻しました。' : '消しました。'));
-      row.append(t, b); return row;
     }));
   }
   function clock() {
@@ -146,7 +129,7 @@
     say(bad.length ? bad.join(' / ') : '追加しました。');
   });
   setInterval(clock, 1000);
-  setInterval(() => { if (!document.hidden) api('POST', 'show', '{"action":"check"}').then((x) => { const same = JSON.stringify(x.media) === JSON.stringify(info?.media) && x.startAt === info?.startAt; info = x; words(); skew = x.now - Date.now(); same ? clock() : draw(); }).catch(() => {}); }, 10000);
+  setInterval(() => { if (!document.hidden) api('POST', 'show', '{"action":"check"}').then((x) => { const same = JSON.stringify(x.media) === JSON.stringify(info?.media) && x.startAt === info?.startAt; info = x; skew = x.now - Date.now(); same ? clock() : draw(); }).catch(() => {}); }, 10000);
   show({ action: 'check' });
 })();
 </script>

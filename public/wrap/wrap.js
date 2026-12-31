@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const { el, t } = window.HV;
-  const COLORS = ['#e8322a', '#14783f', '#6a3df0', '#b87900', '#d01f6d', '#0b63d6', '#5b6270', '#0f7c86'];
+  const COLORS = ['#e8322a', '#14783f', '#6a3df0', '#b87900', '#d01f6d'];
   const TAGS = ['#e8322a', '#14783f', '#6a3df0', '#a86e00'];
   const UI = {
     start: { ja: 'はじめる', en: 'Start' },
@@ -88,8 +88,8 @@
   const V1 = ['cover', 'bld', 'stat', 'borrow', 'tags', 'hour', 'silence', 'silence', 'bug', 'num', 'dawn', 'word', 'farewell', 'farewell', 'bow', 'results'];
   const V2 = ['cover', 'bld', 'stat', 'borrow', 'tags', 'hour', 'silence', 'bug', 'num', 'dawn', 'word', 'farewell', 'bow', 'results'];
   function savedPos() {
-    const saved = store.get('card');
-    const key = (saved === 'word' ? 'phrase' : saved) ?? V2[store.get('at')] ?? V1[store.get('pos')];
+    const saved = store.get('card') ?? V2[store.get('at')] ?? V1[store.get('pos')];
+    const key = saved === 'word' ? 'farewell' : saved; // the vote that used to be here
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
@@ -100,7 +100,7 @@
   const sock = window.WRAP_LIVE;
   let mode = 'self'; // 'self', 'wait' or 'live'
   let now = { k: 'none' }; // where the show is
-  let line = null, media = [], phrases = null, shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
+  let line = null, media = [], shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
   const asking = () => mode === 'live' && now.phase === 'ask';
   const showing = () => mode === 'live' && now.phase === 'show';
 
@@ -111,24 +111,19 @@
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
     } else if (bestTrip === Infinity) offset = info.now - Date.now();
     trial = info.trial;
-    const list = info.phrases || null;
-    const newList = JSON.stringify(list) !== JSON.stringify(phrases);
-    phrases = list;
-    window.WRAP_WORDS.count(info.sent, info.ideas);
     if (JSON.stringify(info.media) !== JSON.stringify(media)) { media = info.media || []; preload(); line = null; }
     if (!line && cards) line = T.build(cards, media, content.live.secs);
     const sameStart = startAt === info.startAt;
     startAt = info.startAt;
     // Every trial run starts clean, so the questions can be answered again.
-    if (trial && info.run && store.get('run') !== info.run) {
-      store.set('run', info.run);
+    if (trial && startAt && store.get('run') !== startAt) {
+      store.set('run', startAt);
       for (const k of Object.keys(answers)) delete answers[k];
       seen.clear();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? {} : null);
     }
     tick();
     if (!sameStart && mode === 'wait') render('live'); // the time on the cover
-    if (newList && cards && ['cover', 'phrase', 'results'].includes(cards[pos].id || cards[pos].type)) render('live');
   }
 
   // Photos are fetched ahead, a little apart from the other phones, and played
@@ -148,14 +143,7 @@
     }
     loading = false;
   }
-  const noPhrases = () => !phrases || !phrases.some(Boolean);
-  const hidden = (c) => (c.type === 'photos' && !media.length) || (c.type === 'vote' && mode !== 'live' && noPhrases());
-  // The phrases are fixed at the start; ask for them well before the vote.
-  let asked = null;
-  function askPhrases() {
-    if (asked || phrases) return;
-    asked = setTimeout(() => { asked = null; if (!phrases) sync().then(() => { if (mode === 'live') askPhrases(); }); }, 1500 + Math.random() * 4000);
-  }
+  const hidden = (c) => c.type === 'photos' && !media.length;
 
   let awake = null;
   async function keepAwake(on) {
@@ -172,7 +160,6 @@
     now = T.at(line, startAt, Date.now() + offset);
     if (now.k === 'live') {
       mode = 'live';
-      askPhrases();
       const moved = pos !== now.i || shot !== (now.m || 0) || wasMode !== 'live';
       if (moved || was.phase !== now.phase) {
         pos = now.i;
@@ -283,10 +270,7 @@
     const free = open && mine === undefined;
     const counts = open ? null : tally(c.id);
     const total = counts ? sum(counts) : 0;
-    const choices = c.type === 'vote' ? phrases || [] : c.choices;
-    let letter = 0;
-    const list = el('div', { class: 'opts' + (choices.length > 5 ? ' many' : '') }, choices.map((ch, i) => {
-      if (ch === null) return null; // removed in /admin
+    const list = el('div', { class: 'opts' }, c.choices.map((ch, i) => {
       const cls = open ? (free ? '' : i === mine ? 'yes' : 'no') : c.answer === undefined ? (i === mine ? 'yes' : '') : (i === c.answer ? 'yes' : 'no');
       const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && u('you')].filter(Boolean).join(' / ');
       const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
@@ -294,7 +278,7 @@
         answer(c.id, i);
       } },
       counts && el('i', { class: 'fill', style: `--p:${pct(counts[i], total)}%` }),
-      el('b', { style: `background:${COLORS[i]}` }, 'ABCDEFGH'[letter++]),
+      el('b', { style: `background:${COLORS[i]}` }, 'ABCDE'[i]),
       el('span', null, L(ch), tag && el('small', { class: 'tag' }, tag)),
       counts && el('span', { class: 'pct', style: 'flex:none' }, pct(counts[i], total) + '%'));
       return b;
@@ -332,8 +316,7 @@
             ? u('at', { d: `${d.getMonth() + 1}/${d.getDate()}`, t: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }) : u('cover')), 2),
           rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
             el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
-          wait ? el('p', { class: 'kicker', id: 'here' }, hereText()) : n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4),
-          wait && !phrases && window.WRAP_WORDS.box(id, lang, L(card('phrase').title))),
+          wait ? el('p', { class: 'kicker', id: 'here' }, hereText()) : n >= 3 && rise(el('p', { class: 'kicker' }, u('joined', { n })), 4)),
         el('div', { class: 'stack' },
           trialBtn(),
           wait ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
@@ -416,12 +399,6 @@
         a && el('p', { class: 'note', style: 'font-weight:700;font-size:17px;opacity:1' }, w === mine ? u('numWinYou') : w ? u('numWin', { w }) : u('numNone')),
         a && mode !== 'live' && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
     },
-    vote(c) {
-      const r = choiceList(c);
-      return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), r.list, status(c),
-        !r.open && r.counts && el('p', { class: 'count' }, u('answered', { n: r.total })),
-        !r.open && note(c.explain), !r.open && offlineNote()), !r.open && nextBtn()];
-    },
     photos(c) {
       const x = media[Math.min(shot, media.length - 1)];
       const src = files.get(x.id) || '/api/wrap/media/' + x.id;
@@ -452,11 +429,6 @@
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
-
-      const word = card('phrase');
-      const wc = tally('phrase');
-      if (!noPhrases()) body.append(section(word.title, phrases.map((x, i) => x && [L(x), wc[i], i === answers.phrase]).filter(Boolean).sort((a, b) => b[1] - a[1])
-        .map(([n, v, me], i) => row(n, pct(v, sum(wc)), pct(v, sum(wc)) + '%', me, i ? '#3b2a72' : '#6a3df0'))));
 
       const w = winner();
       body.append(el('section', null, el('h3', null, u('game')), el('div', { class: 'score' }, w ?? '－'),
@@ -526,7 +498,6 @@
   const hereText = () => (here > 1 ? u('waiting', { n: here }) : '');
   function onTotals(t) {
     here = t.here || 0;
-    window.WRAP_WORDS.count(t.sent, t.ideas);
     totals = t;
     online = true;
     const n = document.getElementById('here');
@@ -537,7 +508,7 @@
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
-    sock.on('sync', (info) => clockFrom(info, info.asked));
+    sock.on('sync', (info) => clockFrom(info, info.sent));
     sock.on('totals', (t) => { if (cards) onTotals(t); });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
