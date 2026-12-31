@@ -742,12 +742,13 @@
   document.getElementById('sky').append(air);
   // When the air is full, other people's are only heard: nobody's stamp stops half way.
   const MANY = 110, ROOM = 26;
-  let shot = 0;
+  let shot = 0, newest = null;
   addEventListener('wrap:stamp', safely(({ node, color, mine }) => {
     heat += mine ? 1.2 : 1;
     sound('shout', mine);
     if (!mine && air.childElementCount >= ROOM) { node.remove(); if (!still) fan(SPICE_OF[color] ?? -1, false); return; }
     while (air.childElementCount >= MANY) air.firstChild.remove();
+    if (mine) { newest?.classList.remove('own'); newest = node; node.classList.add('own'); } // only your newest one goes over the words
     air.append(node);
     if (still) return;
     const w = node.offsetWidth || 80, h = node.offsetHeight || 80, kind = SPICE_OF[color] ?? -1;

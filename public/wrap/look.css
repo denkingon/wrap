@@ -368,7 +368,11 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 #sky .fly { will-change: transform; }
 .on:not(.still) #air .fly { translate: none; left: 0; bottom: 0; }
 #sky .fly span { font-weight: 800; background: rgba(0, 0, 0, .72); }
-.on.asking #sky { z-index: 0; opacity: 1; } /* behind the question and its choices */
+/* Everyone's stamps pass behind the words, which stay readable however many fly.
+   Your own newest one goes over them, except while you choose. */
+.on #sky { z-index: auto; opacity: 1; }
+.on #sky .fly { z-index: 0; }
+.on:not(.asking) #sky .fly.own { z-index: 4; }
 
 /* ---------- words that fill the screen for a moment ---------- */
 .cut { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; rotate: -7deg; animation: cutout .22s ease-in .88s both; }
@@ -395,7 +399,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 @keyframes said { from { opacity: 0; transform: translateY(12px) scale(.7); transform-origin: left bottom; } }
 @keyframes tape { to { background-position-x: 50.9px; } }
 @keyframes rush { 0% { transform: scaleY(0); } 45% { transform: scaleY(.55); } 60% { transform: scaleY(.5); } 100% { transform: scaleY(1); } }
-@keyframes lost { to { opacity: .68; transform: scale(.95); } }
+@keyframes lost { to { opacity: .8; transform: scale(.95); } }
 @keyframes won { 0% { transform: scale(1); } 30% { transform: scale(1.16) rotate(-3deg); } 100% { transform: scale(1.04); box-shadow: 0 0 0 5px #ffe100, 0 0 0 10px #1d1000, 0 0 44px 12px rgba(255, 225, 0, .6); } }
 @keyframes won2 { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-5deg); } 100% { transform: scale(1); } }
 @keyframes slap { from { opacity: 0; transform: scale(2.6); } 50% { opacity: 1; transform: scale(.92); } 100% { transform: scale(1); } }
@@ -498,3 +502,17 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on.asking[data-card=map] #sky { opacity: .35; }
 .kept { word-break: keep-all; overflow-wrap: anywhere; }
 #app:not([data-mode]) #back { visibility: hidden; } /* nothing is loaded yet */
+
+/* ---------- words, and what flies behind them ---------- */
+/* Stamps and light sticks pass behind the words (see "stamps"). Those with
+   nothing solid under them carry an edge in a dark shade of their card. */
+.on .card { --e: #0d0a12; }
+.on .red { --e: #7a0a04; } .on .purple { --e: #26086e; } .on .blue { --e: #06277f; } .on .navy { --e: #050f2c; } .on .night { --e: #05071a; }
+.on .green { --e: #00401f; } .on .pink { --e: #7a0038; } .on .yellow { --e: #ffe9a6; }
+.on .card:not(.t-bow) :is(.body > h2, .body > p:not(.says), .body.reveal > div > p, .lines > h2, .crown strong, .crown p, .when, .lead, .axis, .herdbox > .num, .t-cover .left, .t-cover .stack p) {
+  text-shadow: .07em 0 var(--e), -.07em 0 var(--e), 0 .07em var(--e), 0 -.07em var(--e), .05em .05em var(--e), -.05em .05em var(--e), .05em -.05em var(--e), -.05em -.05em var(--e), 0 0 .3em var(--e);
+}
+.on .writes button:not([aria-pressed=true]), .on .p-show.t-quiz .opt { background: var(--e); }
+.on .yellow.t-quiz.p-show .opt { background: #5c2a00; }
+.on .map-places button:not([aria-pressed=true]) { background: #26232d; }
+.on[data-card=map] #sky { opacity: .45; } /* the map is made of dots */
