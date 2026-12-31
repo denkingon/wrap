@@ -22,26 +22,21 @@ SAY = {  # what they shout, as a path through the vowels
     'yei': [(0, 'i'), (.12, 'e'), (.5, 'e'), (.78, 'i'), (1, 'i')],
     'kyaa': [(0, 'i'), (.04, 'i'), (.15, 'a'), (1, 'a')],
     'fuu': [(0, 'u'), (1, 'u')],
-    'yoisho': [(0, 'i'), (.09, 'o'), (.2, 'o'), (.31, 'i'), (.43, 'i'), (.55, 'i'), (.63, 'o'), (1, 'o')],
 }
-SH = (.42, .55) # of 'yoisho': the sh, breath without a voice
 GIRLS = .74 # their share of every crowd
-HERS = {'waa': (420, 640), 'uwaa': (400, 600), 'yeah': (430, 640), 'yei': (440, 660), 'kyaa': (720, 1120), 'fuu': (620, 930), 'yoisho': (360, 520)} # how high they shout, in Hz
-HIS = {'waa': (240, 370), 'uwaa': (220, 340), 'yeah': (240, 360), 'oo': (210, 310), 'fuu': (380, 520), 'yoisho': (170, 270)}
+HERS = {'waa': (420, 640), 'uwaa': (400, 600), 'yeah': (430, 640), 'yei': (440, 660), 'kyaa': (720, 1120), 'fuu': (620, 930)} # how high they shout, in Hz
+HIS = {'waa': (240, 370), 'uwaa': (220, 340), 'yeah': (240, 360), 'oo': (210, 310), 'fuu': (380, 520)}
 def voice(kind, dur, girl, loud=1.):
     n = int(dur * SR); m = int(dur * 220) + 2
     size = rng.uniform(1.17, 1.33) if girl else rng.uniform(1.0, 1.1)
     base = rng.uniform(*(HERS if girl else HIS)[kind])
     up = rng.uniform(3, 7)
     if kind == 'kyaa': line = [(0, -up), (.09, 0), (rng.uniform(.3, .5), rng.uniform(.8, 2.4)), (.75, rng.uniform(-1, .6)), (1, -rng.uniform(4, 9))]
-    elif kind == 'yoisho': q = min(1, .9 / dur); line = [(0, -5), (.12 * q, -2.6), (.3 * q, 0), (.42 * q, 1.2), (.58 * q, rng.uniform(1.8, 2.8)), (.84, rng.uniform(1.2, 2.2)), (1, -rng.uniform(3, 6))]
     else: line = [(0, -up), (rng.uniform(.1, .22), rng.uniform(0, 1.6)), (rng.uniform(.5, .7), rng.uniform(-.6, .8)), (1, -rng.uniform(2, 6))]
     st = lerp(line, m)
     st = st + smooth(m, 6, dur, .28) + .32 * np.sin(2 * np.pi * rng.uniform(5, 7.4 if girl else 6.4) * np.linspace(0, dur, m) + rng.uniform(0, 6)) * lerp([(0, 0), (.3, 1), (1, 1)], m)
     f0 = base * 2 ** (st / 12)
     path = SAY[kind]
-    if kind == 'yoisho': # held longer: only the last vowel gets longer
-        q = min(1, .9 / dur); path = [(t * q, v) for t, v in path[:-1]] + [(1, 'o')]
     F = [lerp([(t, V[v][i] * size) for t, v in path], m) for i in range(5)] + [np.full(m, 5400. * size), np.full(m, 6500. * size)]
     BW = [110, 130, 190, 260, 340, 420, 500]
     phase = 2 * np.pi * np.cumsum(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, m), f0)) / SR
@@ -62,10 +57,6 @@ def voice(kind, dur, girl, loud=1.):
     air = sosfilt(butter(2, [1800, 9000] if girl else [900, 5200], 'band', fs=SR, output='sos'), rng.normal(0, 1, n))
     out += (air / air.std() * (rng.uniform(.1, .2) if girl else .1)).astype(np.float32)
     env = np.interp(xn, [0, rng.uniform(.04, .1), rng.uniform(.4, .65), .82, 1], [0, 1, .88, .5, 0]) ** 1.3
-    if kind == 'yoisho':
-        a, b = SH[0] * q, SH[1] * q; hiss = sosfilt(butter(4, [2300 * size ** .5, 7600], 'band', fs=SR, output='sos'), rng.normal(0, 1, n))
-        env = np.interp(xn, [0, .05 * q, .2 * q, .3 * q, a - .02, a + .02, b - .01, b + .03, .7, .86, 1], [0, .9, .85, .8, .7, 0, 0, 1, 1, .72, 0])
-        out = out * env + hiss / hiss.std() * np.interp(xn, [a - .02, a + .03, b - .02, b + .03], [0, .5, .55, 0]); env = 1
     out *= env * (1 + np.interp(xn, x, smooth(m, 11, dur, .09)))
     if kind == 'kyaa': # the k: a short breath before it
         q = int(.05 * SR); k = sosfilt(butter(2, [2600, 7500], 'band', fs=SR, output='sos'), rng.normal(0, 1, q)) * np.interp(np.linspace(0, 1, q), [0, .15, 1], [0, 1, 0]); out = np.concatenate([(k / k.std() * .3).astype(np.float32), out])
@@ -121,12 +112,6 @@ def few(list, dur, tail=.5, wet=.24): # one or two, close by: [(what, girl, how 
     b = np.zeros((2, int((dur + tail) * SR)), np.float32)
     for kind, girl, secs, at in list: put(b, voice(kind, secs, girl), at, rng.uniform(-.5, .5))
     return finish(b, tail, wet)
-def chant(kind, n, dur, spread, tail=.9, wet=.32): # many, all at once
-    b = np.zeros((2, int((dur * 1.1 + .15 + tail) * SR)), np.float32)
-    for _ in range(n):
-        near = rng.random() ** 2
-        put(b, voice(kind, dur * rng.uniform(.95, 1.05), rng.random() < .62, .35 + near), .05 + np.clip(rng.normal(0, spread), -.05, .1), rng.uniform(-1, 1))
-    return finish(b, tail, wet)
 def crowd(n, dur, spread, whistles=0, claps=0, tail=1.4, wet=.45):
     b = np.zeros((2, int((dur + tail) * SR)), np.float32)
     for i in range(n):
@@ -162,10 +147,6 @@ SOUNDS = {
     'waa2': lambda: master(crowd(64, 2.2, .18, whistles=3, claps=9, tail=1.2, wet=.4), .88, .9),
     'waa3': lambda: master(crowd(175, 3.1, .25, whistles=7, claps=22, tail=1.6, wet=.43), .9, 1.1),
     'roar': lambda: master(roar(), .86, 1.05),
-    'yoi1': lambda: master(few([('yoisho', True, .92, 0), ('yoisho', True, .88, .02)], 1.), .8, .45),
-    'yoi2': lambda: master(few([('yoisho', True, .9, 0), ('yoisho', False, .94, .015)], 1.), .8, .45),
-    'yoi3': lambda: master(few([('yoisho', True, .82, 0)], .9), .76, .45),
-    'yoisho': lambda: master(chant('yoisho', 46, 1.25, .03), .9, .8),
 }
 def make(k):
     global rng, CLAP
