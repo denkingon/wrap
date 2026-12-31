@@ -351,6 +351,13 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .on .t-bow .bowing { animation: bowing 2s ease-in-out infinite; animation-delay: calc(var(--b, 0ms) - 2s); }
 .on .t-bow h2 { position: relative; width: max-content; max-width: 100%; padding: 18px 20px 20px; border-radius: 22px; background: #fff; color: #d3150a; font-size: clamp(22px, 7.2vw, 34px); text-align: center; box-shadow: 0 10px 0 rgba(0, 0, 0, .25); animation: sticker .5s var(--pop) both; animation-delay: calc(650ms - var(--s)); }
 
+/* ---------- the end ---------- */
+/* Black, and one word. Stamps still pass behind it. */
+.over #stage, .over header, .over #until, .over #fence { visibility: hidden; }
+#theend { --e: #0d0a12; position: absolute; z-index: 1; inset: 0 0 var(--dock); display: grid; place-items: center; pointer-events: none; animation: gone .3s ease-in 3.2s both; }
+#theend b { font: 400 min(calc(90vw / var(--n)), 74vw, 330px, 50vh)/1.1 var(--head); color: #fff; white-space: nowrap; animation: smack .3s var(--slam) .35s both;
+  text-shadow: .03em 0 var(--e), -.03em 0 var(--e), 0 .03em var(--e), 0 -.03em var(--e), .02em .02em var(--e), -.02em .02em var(--e), .02em -.02em var(--e), -.02em -.02em var(--e), 0 0 .2em var(--e); }
+
 /* ---------- your match, at the top of the results ---------- */
 .on .t-results .res .pairbox { padding: 20px 16px; border: 0; background: linear-gradient(135deg, #ff3b2f, #f0146c 55%, #7b4dff); box-shadow: inset 0 0 0 4px #fff, 0 10px 0 rgba(0, 0, 0, .28); }
 .pairbox h2 { font-size: clamp(28px, 9vw, 42px); line-height: 1.15; text-align: center; text-shadow: 0 .07em 0 rgba(0, 0, 0, .3); }
@@ -517,7 +524,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   :root:lang(en) #gate h2 { font-size: 20px; } :root:lang(en) #gate .total { font-size: 21px; } :root:lang(en) #gate .total small { font-size: 13px; }
   #onair { font-size: 13px; } #onair > b { padding: 0 6px; font-size: 12px; } #onair .n { padding: 0 7px 0 6px; } #lang { padding: 0 9px; } #sound { width: 34px; } .tools { gap: 6px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #theend { animation: none; } *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
 
 /* ---------- the map ---------- */
 .on .map-places button { border-radius: 20px; background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .5); transition: transform .12s; }

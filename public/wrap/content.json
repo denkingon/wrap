@@ -106,6 +106,6 @@
     { "type": "bow", "theme": "red", "emoji": "🙇",
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
     { "type": "finale", "theme": "black" },
-    { "type": "results", "theme": "black" }
+    { "type": "results", "theme": "black", "end": { "ja": "終", "en": "The End" } }
   ]
 }

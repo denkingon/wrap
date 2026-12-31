@@ -250,6 +250,7 @@
     hold: () => { rest(3000, 0.06); hit('whoosh', 0.9, { rate: 0.6, keep: true }); hit('reel', 0.9, { rate: 0.5 }); },
     whoosh: () => hit('whoosh', 0.35, { rate: rnd(0.9, 1.15) }),
     shutter: () => hit('shutter', 0.9),
+    end: () => { hit('taiko', 1, { rate: 0.75, keep: true }); hit('hit', 0.8, { rate: 0.62, keep: true }); },
     calm: () => hit('calm', 0.6),
     tick: (k = 5) => hit('heart', 0.65 + (5 - k) * 0.09, { rate: 1 + (5 - k) * 0.055, keep: true }),
     lock: () => hit('lock', 0.95, { keep: true }),
@@ -342,7 +343,7 @@
     if (mode === 'wait') return ['wait', 0.4];
     if (phase === 'title') return ['main', 0.3, 500]; // under the big words
     if (type === 'farewell') return ['calm', 0.7];
-    if (type === 'results') return ['final', 0.45];
+    if (type === 'results') return ['calm', 0.5]; // over: quiet until midnight
     if (type === 'bow' || type === 'finale') return ['final', 0.75];
     if (type === 'draw' && phase === 'ask') return ['wait', 0.55];
     if ((type === 'quiz' || type === 'number') && phase === 'ask') return ['think', 0.55];
@@ -367,6 +368,7 @@
     // A drumroll in silence, then the answer.
     if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) rest(2000 - d.since, 0.12);
     else if (d.held) rest(2650, 0.06);
+    else if (d.since < -200) rest(-d.since, 0.06); // the end stands there first (fx.js)
     else tick();
   }
 
