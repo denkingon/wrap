@@ -317,7 +317,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 #sky .fly { will-change: transform; }
 .on:not(.still) #air .fly { translate: none; left: 0; bottom: 0; }
 #sky .fly span { font-weight: 800; background: rgba(0, 0, 0, .72); }
-.asking #sky { opacity: .75; }
+.on.asking #sky { z-index: 0; opacity: 1; } /* behind the question and its choices */
 
 /* ---------- words that fill the screen for a moment ---------- */
 .cut { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; rotate: -7deg; animation: cutout .22s ease-in .88s both; }
@@ -435,3 +435,5 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .measured, .measured * { animation: none !important; }
 .on.asking .map { --w: min(100%, (100dvh - 294px) * .87); }
 @media (max-height: 600px) { .on [data-digits="3"] .num { font-size: min(36vw, 20.5dvh); } .t-people .body { gap: 8px; } .on.asking .map { --w: min(100%, (100dvh - 300px) * .87); } }
+.ny #sky { z-index: 2; }
+.on.asking[data-card=map] #sky { opacity: .35; }

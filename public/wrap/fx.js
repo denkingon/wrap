@@ -667,16 +667,19 @@
   // anyone tapping fast. Each one flies inside the screen and ends in a puff.
   const air = el('div', { id: 'air' });
   document.getElementById('sky').append(air);
-  const MANY = 110;
+  // When the air is full, other people's are only heard: nobody's stamp stops half way.
+  const MANY = 110, ROOM = 26;
+  let shot = 0;
   addEventListener('wrap:stamp', safely(({ node, color, mine }) => {
-    while (air.childElementCount >= MANY) air.firstChild.remove();
-    air.append(node);
     heat += mine ? 1.2 : 1;
     sound('shout', mine);
+    if (!mine && air.childElementCount >= ROOM) { node.remove(); if (!still) fan(SPICE_OF[color] ?? -1, false); return; }
+    while (air.childElementCount >= MANY) air.firstChild.remove();
+    air.append(node);
     if (still) return;
     const w = node.offsetWidth || 80, h = node.offsetHeight || 80, kind = SPICE_OF[color] ?? -1;
     const from = fan(kind, mine);
-    const x = clamp(from - w / 2 + rnd(-8, 8), 6, Math.max(8, box.w - w - 6)), top = rnd(.12, .62) * box.h, drift = clamp(rnd(-40, 40), 6 - x, box.w - w - 6 - x), r = rnd(-16, 16), big = mine ? 1.18 : 1, ms = rnd(1500, 2100);
+    const x = clamp(from - w / 2 + rnd(-8, 8), 6, Math.max(8, box.w - w - 6)), top = rnd(.12, .62) * box.h, drift = clamp(rnd(-40, 40), 6 - x, box.w - w - 6 - x), r = rnd(-16, 16), big = mine ? 1.18 : .82, ms = rnd(1500, 2100);
     node.style.left = '0';
     node.style.animation = 'none';
     const at = (y, k, rot, dx = 0) => `translate(${(x + dx).toFixed(1)}px, ${(-y).toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${k})`;
@@ -691,7 +694,7 @@
     ], { duration: ms, fill: 'both' });
     const cx = (x + w / 2) / box.w;
     pinch(cx, .97, kind, mine ? 1.1 : .6);
-    setTimeout(() => { if (!node.isConnected && year) return; if (mine) pinch((x + drift + w / 2) / box.w, (top + h / 2 - h) / box.h, kind, 1); if (year) firework((x + drift + w / 2) / box.w, clamp(top / box.h * .7, .08, .5), kind < 0 ? SPICE : [SPICE[kind], '#fff'], mine ? 1.3 : .8); }, ms * .97);
+    setTimeout(() => { if (!node.isConnected && year) return; if (mine) pinch((x + drift + w / 2) / box.w, (top + h / 2 - h) / box.h, kind, 1); if (year && (mine || now() - shot > 260)) { shot = now(); firework((x + drift + w / 2) / box.w, clamp(top / box.h * .7, .08, .5), kind < 0 ? SPICE : [SPICE[kind], '#fff'], mine ? 1.3 : .8); } }, ms * .97);
     if (mine) { buzz(12); sound('stamp'); }
   }));
 
@@ -747,7 +750,7 @@
     const t = now();
     if (t - toldAt > 90 && (level !== told)) { toldAt = t; told = level; try { window.WRAP_SOUND?.crowd?.(level); } catch { /* silent */ } }
     if (still) return;
-    if (level > .84 && t - peaked > 3200) { // the whole place goes up
+    if (level > .84 && t - peaked > 3200 && app.dataset.card !== 'farewell') { // the whole place goes up
       peaked = t;
       const on = app.classList.contains('asking') ? behind : front;
       chips(36, -.02, .82, { power: 1.3, on }); chips(36, 1.02, .82, { power: 1.3, on });
@@ -764,7 +767,7 @@
         g.globalAlpha = a; g.fillStyle = beam; g.beginPath(); g.moveTo(X - 7, ground); g.lineTo(X + 7, ground); g.lineTo(tx + 62, ty); g.lineTo(tx - 62, ty); g.fill();
       }
     }
-    const tones = dark(), asking = app.classList.contains('asking'), S = clamp(box.h * .2, 104, 150) * (asking ? .8 : .92 + level * .28), sway = ((t - zero) / 1000) * 3.1416;
+    const tones = dark(), asking = app.classList.contains('asking'), S = clamp(box.h * .2, 104, 150) * (app.dataset.card === 'farewell' ? .55 : asking ? .8 : .92 + level * .28), sway = ((t - zero) / 1000) * 3.1416;
     let k = 0;
     for (const f of fans) {
       f.t += dt;
