@@ -655,7 +655,7 @@
     document.dispatchEvent(new CustomEvent('wrap:card', { detail: {
       node, how, mode, phase, type: c.type, id: c.id, mine: answers[c.id], hit: score(),
       right: c.type === 'quiz' && phase === 'show' ? answers[c.id] === c.answer : undefined,
-      t, since: live ? t - now.from : null, left: live ? now.to - t : null,
+      t, since: live ? t - now.from : null, left: live ? now.to - t : mode === 'wait' ? startAt - Date.now() - offset : null,
     } }));
   }
   // Everything around the card.

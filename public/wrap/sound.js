@@ -78,7 +78,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend().catch(() => {});
-    else if (on) { if (song) { const w = want; stopMusic(0.05); want = w; } ctx.resume().then(resume).catch(() => {}); } // back in step with the show
+    else if (on) { if (song) { const w = want; stopMusic(0.05); want = w; } if (starts) waiting(); ctx.resume().then(resume).catch(() => {}); } // back in step with the show
   });
   const ready = () => on && ctx?.state === 'running' && !!files.fx;
 
@@ -164,7 +164,8 @@
     tick: (k = 5) => hit('heart', 0.65 + (5 - k) * 0.09, { rate: 1 + (5 - k) * 0.055, keep: true }),
     lock: () => hit('lock', 0.95, { keep: true }),
     count: (n = 10) => { stopMusic(0.15); hit('count', 0.95, { rate: step((10 - n) * 0.5), keep: true }); if (n === 4) hit('rise', 0.6, { keep: true }); if (n <= 3) hit('roll', 0.35 + (3 - n) * 0.15, { rate: 1.03 }); },
-    newyear: () => { hit('bell', 1, { keep: true }); hit('drop', 1, { keep: true }); hit('waa3', 1.1, { at: 0.1, to: 'crowd', keep: true }); hit('waa3', 0.8, { at: 2.6, rate: 1.06, to: 'crowd', keep: true }); play('final', 1); },
+    newyear: () => { hit('bell', 1, { keep: true }); hit('drop', 1, { keep: true }); hit('waa3', 1.1, { at: 0.1, to: 'crowd', keep: true }); hit('waa3', 0.8, { at: 2.6, rate: 1.06, to: 'crowd', keep: true }); play('final', 1); later(64000, ['calm', 0.5], 64000); },
+    after: () => { play('wait', 0.35, 20000, 0.4); later(32000); }, // the greeting is closed
     firework: () => hit('firework', rnd(0.3, 0.55), { rate: rnd(0.8, 1.3), pan: rnd(-0.6, 0.6) }),
     stamp: () => hit('stamp', 0.55, { rate: rnd(0.9, 1.35) }),
     shout: (mine) => shout(mine),
@@ -215,7 +216,24 @@
     const late = ctx.outputLatency || ctx.baseLatency || 0.02;
     const into = ((((perf() - zero) / 1000 + late + 0.01) % LOOP) + LOOP) % LOOP;
     n.start(t + 0.01, start + into);
-    song = { name, n, g };
+    song = { name, n, g, at: perf() };
+  }
+  // Nobody wants the same sixteen seconds for hours: after `ms` of it, on to the
+  // next piece, or silence.
+  function later(ms, next, nextMs) {
+    clearTimeout(calmer);
+    const been = song ? perf() - song.at : 0;
+    if (been < ms) { calmer = setTimeout(() => later(ms, next, nextMs), song ? ms - been : 2000); return; }
+    if (next) { play(next[0], next[1], 20000, 0.5); later(nextMs); return; }
+    stopMusic(5);
+    if (starts) calmer = setTimeout(waiting, Math.max(1000, starts - Date.now() - NEAR));
+  }
+  // Before the show: two rounds, and then all through the last three minutes.
+  const NEAR = 180000;
+  let starts = 0;
+  function waiting() {
+    play('wait', 0.4, 20000, 0.3);
+    if (starts - Date.now() > NEAR + 40000) later(34000);
   }
 
   // What plays on which card: [loop, loudness, how open the sound is in Hz].
@@ -239,9 +257,11 @@
     clearTimeout(calmer);
     const p = pick(d);
     const go = () => (p ? play(...p) : stopMusic(0.4));
+    starts = d.mode === 'wait' && d.left > 0 ? Date.now() + d.left : 0;
+    if (starts) return waiting();
     // A drumroll in silence, then the answer.
     if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) { stopMusic(0.12); timer = setTimeout(go, 2000 - d.since); } else if (d.held) { stopMusic(0.06); timer = setTimeout(go, 2650); } else go();
-    if (d.type === 'results') calmer = setTimeout(() => { if (want?.name === 'final') play('wait', 0.35, 20000, 0.4); }, 32000 - (d.since || 0));
+    if (d.type === 'results') later(32000, ['wait', 0.35], 64000); else if (d.mode !== 'live') later(48000);
   }
 
   const api = window.WRAP_SOUND = {
