@@ -268,20 +268,25 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .on .t-bow .bowing { animation: bowing 2s ease-in-out infinite; animation-delay: calc(var(--b, 0ms) - 2s); }
 .on .t-bow h2 { position: relative; width: max-content; max-width: 100%; padding: 18px 20px 20px; border-radius: 22px; background: #fff; color: #d3150a; font-size: clamp(22px, 7.2vw, 34px); text-align: center; box-shadow: 0 10px 0 rgba(0, 0, 0, .25); animation: sticker .5s var(--pop) both; animation-delay: calc(650ms - var(--s)); }
 
-/* ---------- your pair ---------- */
-.two { gap: 0; height: 120px; align-items: center; }
-.two i { width: 96px; height: 96px; background: #ff3b2f; border: 6px solid #fff; animation: collide 1s cubic-bezier(.6, 0, .9, .4) infinite alternate; }
-.two i + i { background: #ffb800; }
-.finding h2 { animation: beat 1s ease-out infinite; }
-.person b { font-weight: 400; }
+/* ---------- your match, at the top of the results ---------- */
+.on .t-results .res .pairbox { padding: 20px 16px; border: 0; background: linear-gradient(135deg, #ff3b2f, #f0146c 55%, #7b4dff); box-shadow: inset 0 0 0 4px #fff, 0 10px 0 rgba(0, 0, 0, .28); }
+.pairbox h2 { font-size: clamp(28px, 9vw, 42px); line-height: 1.15; text-align: center; text-shadow: 0 .07em 0 rgba(0, 0, 0, .3); }
+.two { gap: 0; height: 112px; padding: 0; align-items: center; }
+.two i { width: 88px; height: 88px; background: #ffb800; border: 6px solid #fff; animation: collide 1s cubic-bezier(.6, 0, .9, .4) infinite alternate; }
+.two i + i { background: #00b85c; }
+.two + h2 { animation: beat 1s ease-out infinite; }
+.person b { border-color: #fff; font-weight: 400; }
 .person strong { font: 400 25px/1.2 var(--head); }
-.meet .person strong { font-size: 32px; }
-.on .meet .person b { width: 96px; height: 96px; font-size: 52px; border-width: 6px; animation: sticker .55s var(--pop) both; }
-.both span { background: #ffe100; font-weight: 800; }
-.pairbox .soon { font-weight: 400; }
-.log { background: rgba(0, 0, 0, .34); }
-.log .mine { background: #ffe100; }
-.hello button { background: #fff; color: #1d1000; font-weight: 800; }
+.log p { font-weight: 800; }
+.log .mine, .pairbox .line-in button { background: #ffe100; }
+
+/* ---------- the busiest hour ---------- */
+.on .t-chart h2 { animation: punch .45s var(--pop) both; animation-delay: calc(120ms - var(--s)); }
+.on .t-chart .chart { height: min(30vh, 220px); gap: 3px; align-items: flex-end; }
+.on .t-chart .chart i { background: rgba(255, 255, 255, .82); border-radius: 4px 4px 0 0; animation: shoot .34s cubic-bezier(.2, 1.7, .4, 1) both; animation-delay: calc(350ms + var(--i) * 48ms - var(--s)); }
+.on .t-chart .chart i.hi { background: #ffe100; animation: shoot .34s cubic-bezier(.2, 1.7, .4, 1) both, peak 1s ease-out 6 both; animation-delay: calc(1560ms - var(--s)), calc(1900ms - var(--s)); animation-composition: replace, add; transform-origin: bottom; }
+.on .t-chart .num { color: #ffe100; font-weight: 400; font-size: clamp(50px, 17.4vw, 78px); line-height: 1.1; white-space: nowrap; -webkit-text-stroke: .11em #1b0554; paint-order: stroke fill; animation: smack .36s var(--slam) both; animation-delay: calc(1600ms - var(--s)); }
+.on .t-chart .say { font-weight: 800; animation: punch .4s var(--pop) both; animation-delay: calc(2500ms - var(--s)); }
 
 /* ---------- results ---------- */
 .res { gap: 16px; }
@@ -348,6 +353,8 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 @keyframes photo { from { opacity: 0; transform: scale(1.45) rotate(7deg); } to { transform: scale(1) rotate(-1.4deg); } }
 @keyframes ink { from { opacity: 0; text-shadow: 0 0 40px rgba(255, 210, 130, 1); } }
 @keyframes bowing { 0%, 100% { transform: none; } 45%, 62% { transform: translateY(9px) scaleY(.66); } }
+@keyframes shoot { from { transform: scaleY(0); } }
+@keyframes peak { 0% { transform: scale(1.5, 1.08); } to { transform: none; } }
 @keyframes collide { from { transform: translateX(calc(var(--m, 1) * -44px)); } to { transform: translateX(calc(var(--m, 1) * 2px)) scale(.94, 1.06); } }
 @keyframes smack { from { opacity: 0; transform: scale(3.2) rotate(12deg); } 60% { opacity: 1; transform: scale(.9); } 100% { transform: scale(1); } }
 @keyframes droop { from { opacity: 0; transform: translateY(-40vh); } 60% { opacity: 1; transform: translateY(12px) rotate(4deg); } 100% { transform: rotate(calc((var(--i) - 1) * 5deg)) translateY(calc(var(--i) * 5px)); } }

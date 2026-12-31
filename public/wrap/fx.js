@@ -81,6 +81,8 @@
   }
   new ResizeObserver(measure).observe(app);
   measure();
+  const row = document.getElementById('stamps');
+  const dockTop = () => { const r = row?.getBoundingClientRect(); return r?.height ? r.top - box.top : box.h; }; // where the row of stamps begins
   const where = (node) => { const r = node.getBoundingClientRect(); return { x: (r.left + r.width / 2 - box.left) / box.w, y: (r.top + r.height / 2 - box.top) / box.h, r }; };
 
   // ---------- powder ----------
@@ -272,6 +274,7 @@
     kick = energy;
     if (energy > .25 && n % 4 === 0 && P) { gust(undefined, .7 + energy * .5); if (energy > .7) gust(); }
     scene?.beat?.(n);
+    wave(n);
   }
   function frame(t) {
     requestAnimationFrame(frame);
@@ -497,16 +500,18 @@
       boom(.5, .5, { power: 1.8, shake: 14, light: .8, bits: 90 });
       sound('hit');
     },
-    pair() {
-      energy = .4;
-      sound('blast');
-      burst(.5, .45, { power: .9 });
-      let found = window.WRAP_PAIR?.has?.();
-      scene = { beat() {
-        const has = window.WRAP_PAIR?.has?.();
-        if (has && !found) { found = true; boom(.5, .35, { power: 1.9, shake: 13, light: .9, bits: 110 }); sound('win'); }
-        if (!has) { P?.throw(.42, .42, .03, 0, 1.4, 1.1, 0, 2); P?.throw(.58, .42, .03, 3, 1.4, -1.1, 0, 2); }
-      } };
+    // The bars shoot up one after another, then the hour slams in.
+    chart(d, s) {
+      energy = .85;
+      if (s < 300) { burst(...ORIGINS[turn % 6], { power: 1.1 }); flash('#fff', .5); sound('whoosh'); }
+      const bars = [...d.node.querySelectorAll('.chart i')], n = bars.length, top = bars.findIndex((b) => b.classList.contains('hi'));
+      for (let i = 0; i < n; i += 2) later(350 + i * 48 - s, () => sound('stop', (i / 2) % 8));
+      later(1600 - s, () => {
+        const at = bars[top] ? where(bars[top]) : { x: .8, y: .5, r: { top: box.h / 2 } }, y = (at.r.top - box.top) / box.h;
+        boom(at.x, y, { power: 1.6, shake: 14, light: .8, bits: 80, colors: ['#ffc400', '#fff', '#ff3ea5', '#16c7ff'] });
+        rays(at.x, y, 'rgba(255,255,255,.16)');
+        sound('hit');
+      });
     },
     results() { energy = .3; boom(.5, .2, { power: 1.4, shake: 6, light: .4, bits: 110 }); sound('win'); },
     finale() { energy = 0; running = false; },
@@ -561,17 +566,23 @@
       const [x, y] = ORIGINS[turn++ % ORIGINS.length];
       if (theme !== name || !cur) paint(name, x, y, s > 1500 ? 0 : 420);
       app.dataset.card = d.type;
-      if (d.mode !== 'wait' && !['start', 'stat', 'people', 'bow', 'pair', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { boom(x, y, { power: 1.35, shake: 9, light: .5 }); sound('whoosh'); }
+      if (d.mode !== 'wait' && !['start', 'stat', 'people', 'bow', 'chart', 'finale', 'photos', 'farewell', 'results'].includes(d.type) && s < 1200) { boom(x, y, { power: 1.35, shake: 9, light: .5 }); sound('whoosh'); }
       if (d.type === 'farewell') burst(x, y, { power: .7, n: 12 });
       if (d.type === 'stat' || d.type === 'people') { burst(x, y, { power: 1 }); flash('#fff', .5); }
     }
     pit.on = d.type === 'cover';
     if (d.type !== 'photos' && d.type !== 'finale') quiet(node, d.type === 'start' ? 5000 : 650, d.type === 'cover' ? .5 : .88);
     const key2 = d.phase === 'show' ? { quiz: 'quizshow', map: 'reveal', poll: 'reveal', write: 'reveal', draw: 'reveal' }[d.type] || d.type : ASKS.has(d.type) ? 'ask' : d.type;
-    if (s < 1800 || ['farewell', 'finale', 'pair'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
+    if (s < 1800 || ['farewell', 'finale'].includes(d.type) || key2 === 'ask') scenes[key2]?.(d, s);
     else energy = .4;
     window.WRAP_SOUND?.scene?.({ type: d.type, id: d.id, phase: d.phase, mode: d.mode, left: d.left, since: s, right: d.right, zero });
   }
+  // Two people who did not know it a second ago.
+  document.addEventListener('wrap:match', () => {
+    const b = window.WRAP_PAIR?.box, r = b?.isConnected ? where(b).r : null, y = r ? clamp((r.top + 60 - box.top) / box.h, .15, .8) : .3;
+    boom(.5, y, { power: 1.8, shake: 12, light: .85, bits: 110 });
+    sound('win');
+  });
   const safely = (fn) => (ev) => { try { fn(ev.detail || {}, ev); } catch (e) { console.error(e); } };
   document.addEventListener('wrap:card', safely(onCard));
 
@@ -639,9 +650,12 @@
   addEventListener('wrap:stamp', safely(({ node, color, mine }) => {
     while (air.childElementCount >= MANY) air.firstChild.remove();
     air.append(node);
+    heat += mine ? 1.2 : 1;
+    sound('shout', mine);
     if (still) return;
     const w = node.offsetWidth || 80, h = node.offsetHeight || 80, kind = SPICE_OF[color] ?? -1;
-    const x = rnd(6, Math.max(8, box.w - w - 6)), top = rnd(.12, .62) * box.h, drift = clamp(rnd(-40, 40), 6 - x, box.w - w - 6 - x), r = rnd(-16, 16), big = mine ? 1.18 : 1, ms = rnd(1500, 2100);
+    const from = fan(kind, mine);
+    const x = clamp(from - w / 2 + rnd(-8, 8), 6, Math.max(8, box.w - w - 6)), top = rnd(.12, .62) * box.h, drift = clamp(rnd(-40, 40), 6 - x, box.w - w - 6 - x), r = rnd(-16, 16), big = mine ? 1.18 : 1, ms = rnd(1500, 2100);
     node.style.left = '0';
     node.style.animation = 'none';
     const at = (y, k, rot, dx = 0) => `translate(${(x + dx).toFixed(1)}px, ${(-y).toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${k})`;
@@ -660,6 +674,105 @@
     if (mine) { buzz(12); sound('stamp'); }
   }));
   const SPICE_OF = { '#ff4a3d': 0, '#1fae5f': 1, '#7a5cff': 2, '#ffb800': 3 };
+
+  // ---------- the audience ----------
+  // Every stamp comes from someone in the crowd, holding a light in their
+  // building's colour. The more people stamp, the more of them there are, the
+  // higher they stand and the louder it gets. They stay behind the words.
+  let heat = 0, level = 0, told = 0, toldAt = 0, peaked = 0;
+  const fans = [], ROWS = [[8, 0, 1], [9, .3, .88], [11, .56, .76]]; // people across, how far up, size
+  const HAIR = 5;
+  const dark = () => (theme === 'yellow' ? ['#c25a00', '#cf6a08', '#da7a14'] : ['#0d0a12', '#1b1524', '#2a2137']);
+  function fan(kind, mine) {
+    const free = [];
+    for (let r = 0; r < 3 && !free.length; r++) for (let i = 0; i < ROWS[r][0]; i++) if (!fans.some((f) => f.r === r && f.i === i)) free.push([r, i]);
+    if (!free.length) { // full house: someone who is already there goes again
+      const f = pick(fans.filter((x) => x.kind === kind)) || pick(fans);
+      f.t = 0; f.hv = 420; if (kind >= 0) f.kind = kind;
+      return f.x;
+    }
+    const middle = (a) => Math.abs((a[1] + .5) / ROWS[a[0]][0] - .5), [r, i] = mine ? free.sort((a, b) => middle(a) - middle(b))[0] : pick(free);
+    const f = { r, i, kind, mine, x: ((i + .5 + rnd(-.22, .22) + (r === 1 ? .1 : 0)) / ROWS[r][0]) * box.w, t: 0, life: rnd(2.2, 3.4), up: 0, v: 0, h: 0, hv: 0, look: Math.floor(rnd(0, HAIR)), w: rnd(-.3, .3), tall: rnd(.92, 1.08) };
+    fans.push(f);
+    fans.sort((a, b) => b.r - a.r);
+    return f.x;
+  }
+  // Seen from behind: head, shoulders, back. 100 units tall up to the top of the head.
+  const person = (color, look, size, edge) => sprite(`fan ${color} ${look} ${edge}`, size, (g, s) => {
+    const k = s / 160; g.scale(k, k); g.translate(80, 160);
+    const draw = () => {
+      g.beginPath(); g.moveTo(-34, 6); g.bezierCurveTo(-36, -40, -40, -58, -14, -64); g.lineTo(-9, -76); g.lineTo(9, -76); g.lineTo(14, -64); g.bezierCurveTo(40, -58, 36, -40, 34, 6); g.closePath(); g.moveTo(22, -88);
+      g.arc(0, -90, look === 3 ? 25 : 21, 0, 7);
+      if (look === 1) { g.moveTo(10, -116); g.arc(0, -117, 10, 0, 7); }
+      if (look === 4) { g.moveTo(-20, -88); g.lineTo(-25, -52); g.lineTo(25, -52); g.lineTo(20, -88); }
+    };
+    if (edge) { g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#fff'; draw(); g.stroke(); }
+    g.fillStyle = color; draw(); g.fill();
+    if (look === 2) { g.fillStyle = '#fff'; g.fillRect(-21, -97, 42, 7); g.beginPath(); g.moveTo(0, -94); g.lineTo(15, -78); g.lineTo(7, -74); g.lineTo(0, -88); g.lineTo(-7, -74); g.lineTo(-15, -78); g.fill(); }
+  });
+  const LIGHT = [...SPICE, '#e9ecf5'];
+  const stick = (kind) => sprite('stick' + kind, 120, (g, s) => {
+    const c = LIGHT[kind < 0 ? 4 : kind], glow = g.createRadialGradient(0, 0, 0, 0, 0, 50);
+    g.translate(s / 2, s / 2);
+    g.save(); g.scale(.62, 1.12); glow.addColorStop(0, c); glow.addColorStop(.35, c + '88'); glow.addColorStop(1, c + '00'); g.fillStyle = glow; g.fillRect(-60, -60, 120, 120); g.restore();
+    g.lineCap = 'round'; g.strokeStyle = c; g.lineWidth = 15; g.beginPath(); g.moveTo(0, 22); g.lineTo(0, -26); g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 7; g.stroke();
+  });
+  let ground = 0, groundAt = 0;
+  function audience(dt, g) {
+    heat *= Math.exp(-dt / 1.35);
+    const goal = Math.min(1, Math.log2(1 + heat) / Math.log2(27));
+    level += (goal - level) * Math.min(1, dt / (goal > level ? .09 : .5));
+    if (heat < .05 && level < .015) level = 0;
+    const t = now();
+    if (t - toldAt > 90 && (level !== told)) { toldAt = t; told = level; try { window.WRAP_SOUND?.crowd?.(level); } catch { /* silent */ } }
+    if (still) return;
+    if (level > .84 && t - peaked > 3200) { // the whole place goes up
+      peaked = t;
+      const on = app.classList.contains('asking') ? behind : front;
+      chips(60, -.02, .82, { power: 1.35, on }); chips(60, 1.02, .82, { power: 1.35, on });
+      ring(.5, .9, { size: 1.5, width: 40 }); quake(9, 360); buzz([30, 30, 60]);
+      for (let i = 0; i < 9; i++) P?.throw((i + .5) / 9, 1.02, .07, i % 4, 1.8, rnd(-.3, .3), -rnd(2, 3.4), 3);
+    }
+    if (!fans.length) return;
+    if (t - groundAt > 500) { groundAt = t; ground = dockTop(); }
+    // Beams of light over their heads.
+    if (level > .5) {
+      const a = Math.min(1, (level - .5) * 2.6) * .34;
+      for (let i = 0; i < 4; i++) {
+        const X = box.w * (i + .5) / 4, q = Math.sin(t / 900 + i * 1.9) * .5, L = box.h * .95, tx = X + Math.sin(q) * L, ty = ground - Math.cos(q) * L, beam = g.createLinearGradient(X, ground, tx, ty);
+        beam.addColorStop(0, '#fff'); beam.addColorStop(1, 'rgba(255,255,255,0)');
+        g.globalAlpha = a; g.fillStyle = beam; g.beginPath(); g.moveTo(X - 7, ground); g.lineTo(X + 7, ground); g.lineTo(tx + 62, ty); g.lineTo(tx - 62, ty); g.fill();
+      }
+    }
+    const tones = dark(), asking = app.classList.contains('asking'), S = clamp(box.h * .2, 104, 150) * (asking ? .8 : .92 + level * .28), sway = ((t - zero) / 1000) * 3.1416;
+    let k = 0;
+    for (const f of fans) {
+      f.t += dt;
+      const goal = f.t < f.life ? 1 : 0;
+      f.v += ((goal - f.up) * 300 - f.v * 19) * dt; f.up += f.v * dt;
+      f.hv -= 2300 * dt; f.h += f.hv * dt; if (f.h < 0) { f.h = 0; f.hv = 0; }
+      if (!goal && f.up < .03) continue;
+      fans[k++] = f;
+      const [, high, size] = ROWS[f.r], s = S * size * f.tall * (f.mine ? 1.08 : 1), y = ground + 4 - high * S * .62 * Math.min(1, .55 + level) + (1 - f.up) * s * 1.35 - f.h, u = s / 160, swing = Math.sin(sway + f.x * .004) * .36 + f.w * .4;
+      const color = f.mine && f.kind >= 0 ? DEEP[f.kind] : tones[f.r];
+      const hx = f.x + swing * 44 * u, hy = y - 150 * u, sx = f.x + 24 * u, ox = f.x - 27 * u + swing * 20 * u, oy = y - (112 + 26 * Math.sin(sway * 2 + f.i)) * u;
+      g.globalAlpha = 1; g.lineCap = 'round'; g.lineJoin = 'round';
+      const arms = () => { g.beginPath(); g.moveTo(sx, y - 54 * u); g.quadraticCurveTo(f.x + 48 * u, y - 96 * u, hx + 20 * u, hy); g.moveTo(f.x - 24 * u, y - 54 * u); g.quadraticCurveTo(f.x - 52 * u, y - 84 * u, ox, oy); g.stroke(); };
+      if (f.mine) { g.strokeStyle = '#fff'; g.lineWidth = 23 * u; arms(); }
+      const p = person(color, f.look, 160, f.mine ? 1 : 0);
+      g.drawImage(p, f.x - s / 2, y - s, s, s);
+      g.strokeStyle = color; g.lineWidth = 14 * u; arms();
+      g.save(); g.translate(hx + 20 * u, hy); g.rotate(swing * 1.5 + .12); const l = 128 * u; g.drawImage(stick(f.kind), -l / 2, -l * .78, l, l); g.restore();
+    }
+    fans.length = k;
+  }
+  // They jump on the beat, and the powder goes up with them.
+  function wave(n) {
+    if (!fans.length) return;
+    for (const f of fans) if (f.t < f.life && f.h === 0) f.hv = 170 + level * 330 + rnd(0, 60);
+    if (level > .3) for (let i = 0; i < 1 + level * 5; i++) { const f = pick(fans); P?.throw(f.x / box.w, ground / box.h, rnd(.03, .06), f.kind < 0 ? n % 4 : f.kind, .8 + level, rnd(-.3, .3), -(.7 + level * 2.2) * rnd(.7, 1.2), 2.6); }
+  }
 
   // ---------- live, and how many are watching ----------
   const count = document.getElementById('watching');
@@ -686,7 +799,7 @@
   const pit = (() => {
     const balls = new Map();
     const live = window.WRAP_LIVE;
-    let floor = 0, unit = 1, W = 0, dirty = true;
+    let floor = 0, unit = 1, W = 0, dirty = true, looked = 0, bottom = 0;
     const LETTER = ['P', 'B', 'R', 'T', 'H'], FILL = [...SPICE, '#8a8f98'];
     function put(p, b, name) {
       const old = balls.get(p);
@@ -749,7 +862,8 @@
       },
       frame(dt, g) {
         if (still || !api.on || ['gated', 'ny', 'ten'].some((c) => app.classList.contains(c)) || !balls.size) return;
-        const f = box.h - (parseFloat(getComputedStyle(app).getPropertyValue('--dockpx')) || 62) - 4;
+        if (now() - looked > 400) { looked = now(); bottom = dockTop() - 4; }
+        const f = bottom;
         if (dirty || f !== floor || W !== box.w) { floor = f; W = box.w; layout(); }
         for (let i = 0; i < 2; i++) step(dt / 2);
         for (const b of balls.values()) {
@@ -761,6 +875,7 @@
       get floor() { return floor; },
     };
     behind.items.push((dt, g) => { api.frame(dt, g); });
+    behind.items.push((dt, g) => { audience(dt, g); });
     return api;
   })();
 
@@ -852,5 +967,5 @@
     }
   }).observe(app, { childList: true });
 
-  window.WRAP_FX = { boom, burst, pinch, chips, rain, firework, flash, quake, cut, get powder() { return P; } };
+  window.WRAP_FX = { get level() { return level; }, boom, burst, pinch, chips, rain, firework, flash, quake, cut, get powder() { return P; } };
 })();
