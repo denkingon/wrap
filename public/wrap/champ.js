@@ -11,7 +11,7 @@
     from: { ja: '{b}の人', en: 'Someone in {b}' },
     other: { ja: 'ほかの棟の人', en: 'Someone from elsewhere' },
     none: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
-    ask: { ja: '優勝おめでとうございます！\n今の気持ちを聞きたいです。', en: 'Congratulations!\nHow do you feel right now?' },
+    ask: { ja: '優勝\u200bおめでとう\u200bございます！\n今の気持ちを\u200b聞きたいです。', en: 'Congratulations!\nHow do you feel right now?' },
   };
   let opts = null, c = null, won = null, timer = null, ticking = null, left = () => 0, said = null, since = 0;
   const num = el('div', { class: 'num' });

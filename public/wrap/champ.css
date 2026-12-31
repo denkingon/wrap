@@ -20,7 +20,7 @@
 .reporter svg { flex: none; width: 104px; height: 104px; margin: -4px 0 -4px -6px; border-radius: 24px; background: #ffe1a8; }
 .reporter p { position: relative; flex: 1; padding: 12px 14px; border-radius: 18px; background: #fff; color: #111; font-size: 18px; font-weight: 900; line-height: 1.4; }
 .reporter p::before { content: ""; position: absolute; left: -17px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right-color: #fff; }
-.reporter span { white-space: pre-line; }
+.reporter span { white-space: pre-line; word-break: keep-all; }
 .reporter b { display: inline-block; min-width: 1.9em; margin-left: .4em; border-radius: 1em; background: #ff2a1c; color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
 .reporter b:empty { display: none; }
 .me .crown .kicker { color: #ffe100; font-size: 20px; }
