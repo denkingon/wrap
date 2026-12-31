@@ -653,6 +653,7 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .teams .spice { width: 100%; height: 100%; }
 .teams b { min-width: .7em; font: 400 calc(var(--d) * .7)/1 var(--head); text-align: center; font-variant-numeric: tabular-nums; }
 .sofar { flex: none; display: flex; flex-direction: column; gap: 7px; }
+.sofar .count { min-height: 1.5em; font-size: min(14px, 4vw); line-height: 1.5; white-space: nowrap; } /* always one line, so the choices never move */
 .t-start .teams { flex-wrap: wrap; position: absolute; left: 0; right: 0; bottom: 14%; justify-content: center; gap: 12px 8px; padding: 0 8px; }
 .t-start .teams > span { --d: clamp(26px, 8.4vw, 40px); padding: 0 9px 0 4px; box-shadow: 0 0 0 3px #fff, 0 5px 0 3px rgba(0, 0, 0, .35); }
 .t-start .teams .own { scale: 1.14; margin: 0 5px; box-shadow: 0 0 0 4px #ffe100, 0 5px 0 4px rgba(0, 0, 0, .35); }
