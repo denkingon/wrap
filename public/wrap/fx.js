@@ -528,6 +528,16 @@
       scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
       embers(16);
     },
+    // Every message that is taken back is heard, and what people wrote back lands.
+    unsent(d, s) {
+      energy = .1;
+      d.node.querySelectorAll('.unsent [data-at]').forEach((n, i) => later(n.dataset.at - s, () => {
+        if (n.className === 'gone') return sound('stop', i % 12);
+        quake(4, 180);
+        sound('hit');
+        buzz(20);
+      }));
+    },
     bow() {
       energy = .3;
       boom(.5, .5, { power: 1.2, shake: 8, light: .35, bits: 50 });

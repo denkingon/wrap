@@ -553,6 +553,10 @@
     farewell(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && icon(x.icon)), i)))), nextBtn()];
     },
+    unsent(c) {
+      const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
+      return [window.WRAP_UNSENT.box(c, L, since, still.matches), nextBtn()];
+    },
     bow(c) {
       return [el('div', { class: 'body' }, el('div', { class: 'emoji' }, el('div', { class: 'bowing' }, c.emoji)), rise(h2(c.title), 6)),
         mode !== 'live' && btn(u('toResults'), () => go(1))];
