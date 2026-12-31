@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "v": 2701010105, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
+  "live": { "v": 2701010110, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -85,8 +85,8 @@
       "says": [ { "ja": "かなり知能戦でした。", "en": "It was quite a battle of wits." } ] },
     { "type": "farewell", "theme": "navy", "kicker": { "ja": "退寮した人が、残した言葉", "en": "Said by those who moved out" },
       "lines": [ { "ja": "退寮します\nあざした", "en": "I’m moving out. Thanks." }, { "ja": "人生最高の１年半でした！！", "en": "Best year and a half of my life!!" }, { "ja": "ざこぶろーたちありがとう", "en": "Thank you, zako bros" }, { "ja": "またどこかで!!", "en": "See you somewhere!!" } ] },
-    { "type": "farewell", "theme": "night", "kicker": { "ja": "退寮した人に、送られた言葉", "en": "Said to those who moved out" },
-      "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" } ] },
+    { "type": "farewell", "theme": "night", "secs": 10, "photo": "onsen", "kicker": { "ja": "退寮した人に、送られた言葉", "en": "Said to those who moved out" },
+      "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" }, { "ja": "足湯は託された。", "en": "The foot bath is in our hands.", "icon": "onsen" } ] },
     { "type": "write", "id": "wish", "theme": "green", "secs": [26, 10],
       "title": { "ja": "来年は、イータで何したい？", "en": "What should all of H Village do next year?" },
       "lead": { "ja": "イータ全員で", "en": "All of us:" },
