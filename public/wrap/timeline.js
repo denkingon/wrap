@@ -27,7 +27,8 @@
         const x = (media || []).find((y) => y.finale);
         if (x) parts.push({ i, phase: 'show', secs: x.secs, fixed: true }); // to the end, never squeezed
       } else if (SECS[c.type]) { // cover, building and results are outside the show
-        const secs = c.secs || SECS[c.type];
+        let secs = c.secs || SECS[c.type];
+        if (c.photo && (media || []).some((x) => x.place === c.photo && x.type === 'image/webp')) secs += 2; // a strip of photos behind the words
         const [show, ask, title] = [secs].flat().reverse();
         const fixed = FIXED.has(c.type);
         if (title) parts.push({ i, phase: 'title', secs: title, fixed });
