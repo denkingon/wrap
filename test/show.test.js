@@ -63,6 +63,9 @@ test('nobody can change the show without the key', async () => {
     assert.equal(r.status, 200);
     assert.ok(Math.abs(r.json.startAt - r.json.now - 10000) < 200);
     assert.equal((await (await fetch(base)).json()).people, 1, 'votes survive a start outside a trial');
+    const r2 = await call('POST', '/show', '{"action":"planned"}', key);
+    assert.equal(r2.json.run, undefined);
+    assert.equal((await (await fetch(base)).json()).people, 1, 'and going back to the plan');
   });
 });
 
@@ -79,5 +82,20 @@ test('photos: add, read, remove, and locked while the show runs', async () => {
     await call('POST', '/show', '{"action":"planned"}');
     assert.equal((await call('DELETE', '/media/' + item.id)).status, 200);
     assert.equal((await fetch(base + '/media/' + item.id)).status, 404);
+  });
+});
+
+test('a trial can go back to the waiting screen and begin again from zero', async () => {
+  await withServer({ trial: true }, async (call, base) => {
+    const vote = () => fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'device-0000-0000-0001', answers: { hour: 1 } }) });
+    await vote();
+    const back = (await call('POST', '/show', '{"action":"planned"}')).json;
+    assert.equal(back.startAt, back.planned);
+    assert.ok(back.run);
+    assert.equal((await (await fetch(base)).json()).people, 0);
+    await vote();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.notEqual((await call('POST', '/show', '{"action":"now"}')).json.run, back.run);
+    assert.equal((await (await fetch(base)).json()).people, 0);
   });
 });
