@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 300 },
+  "live": { "startAt": "2026-12-31T23:45:00+09:00", "secs": 480 },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -13,6 +13,11 @@
     { "type": "building", "id": "bld", "theme": "black",
       "title": { "ja": "どこの棟？", "en": "Which building?" },
       "note": { "ja": "棟ごとの正解率をくらべます。名前は聞きません。", "en": "We compare scores by building. No names asked." } },
+    { "type": "poll", "id": "where", "theme": "black",
+      "title": { "ja": "今どこにいる？", "en": "Where are you right now?" },
+      "choices": [
+        { "ja": "部屋", "en": "My room" }, { "ja": "コモンズ", "en": "The commons" }, { "ja": "実家", "en": "Family home" },
+        { "ja": "海外", "en": "Abroad" }, { "ja": "ほかの場所", "en": "Somewhere else" } ] },
     { "type": "stat", "theme": "red", "kicker": { "ja": "今年、私たちは", "en": "This year, we sent" },
       "value": 1722, "unit": { "ja": "回", "en": "messages" },
       "title": { "ja": "自由広場でしゃべった。", "en": "in the Free Plaza chat." },
@@ -27,13 +32,13 @@
         { "ja": "水槽", "en": "A fish tank" }, { "ja": "こたつ", "en": "A kotatsu" } ],
       "answer": 3,
       "explain": { "ja": "ネギは5/19、水槽は5/27、プールは7/17に\n探されていました。", "en": "The leek (May 19), tank (May 27) and pool (Jul 17) were all real requests." } },
-    { "type": "tags", "theme": "navy", "kicker": { "ja": "ほかに探されていた物", "en": "Other things people asked for" },
-      "tags": [
+    { "type": "write", "id": "lend", "theme": "navy", "kicker": { "ja": "ほかに探されていた物", "en": "Other things people asked for" },
+      "title": { "ja": "あなたは何を借りたいですか？", "en": "What would you like to borrow?" },
+      "ideas": [
         { "ja": "メジャー", "en": "Tape measure" }, { "ja": "ボンド", "en": "Glue" }, { "ja": "朱肉", "en": "Ink pad" },
         { "ja": "ジェンガ", "en": "Jenga" }, { "ja": "電動ドリル", "en": "Power drill" }, { "ja": "つまようじ", "en": "Toothpicks" },
         { "ja": "関数電卓", "en": "Scientific calculator" }, { "ja": "裁縫道具", "en": "Sewing kit" }, { "ja": "黒いサングラス2つ", "en": "Two black sunglasses" },
-        { "ja": "赤い絵の具", "en": "Red paint" }, { "ja": "強い懐中電灯", "en": "A strong torch" }, { "ja": "麻紐", "en": "Hemp string" } ],
-      "title": { "ja": "寮が、\nひとつの倉庫だった。", "en": "The dorm was one big storage room." } },
+        { "ja": "赤い絵の具", "en": "Red paint" }, { "ja": "強い懐中電灯", "en": "A strong torch" }, { "ja": "麻紐", "en": "Hemp string" } ] },
     { "type": "quiz", "id": "hour", "theme": "purple",
       "title": { "ja": "自由広場が\nいちばんにぎやかなのは？", "en": "When is the chat busiest?" },
       "choices": [
@@ -68,9 +73,13 @@
     { "type": "photos", "theme": "black", "kicker": { "ja": "みんなの一枚", "en": "From all of you" } },
     { "type": "farewell", "theme": "night", "kicker": { "ja": "旅立つ人に、送られた言葉", "en": "Said to those who moved out" },
       "lines": [ { "ja": "大好きだ。", "en": "Love you." }, { "ja": "愛してる。", "en": "Love you, really." }, { "ja": "出会えて良かった", "en": "Glad we met" }, { "ja": "足湯は託された。", "en": "The foot bath is in our hands." } ] },
+    { "type": "write", "id": "wish", "theme": "green",
+      "title": { "ja": "来年は、何したい？", "en": "What do you want to do next year?" },
+      "ideas": [ { "ja": "鍋", "en": "Hot pot" }, { "ja": "サッカー観戦", "en": "Watch football" } ] },
     { "type": "bow", "theme": "red", "kicker": { "ja": "今年いちばん使われた絵文字", "en": "Our most used emoji of the year" },
       "emoji": "🙇", "value": 65, "unit": { "ja": "回", "en": "times" },
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
+    { "type": "pair", "theme": "purple" },
     { "type": "results", "theme": "black" }
   ]
 }

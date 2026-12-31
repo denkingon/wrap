@@ -7,6 +7,8 @@ import hubMod from '../src/hub.js';
 import wrapMod from '../src/wrap.js';
 import roomMod from '../src/room.js';
 import crowdMod from '../src/crowd.js';
+import writesMod from '../src/writes.js';
+import pairsMod from '../src/pairs.js';
 import clockMod from '../src/show-clock.js';
 import mediaMod from '../src/media.js';
 import show from '../content/show.json';
@@ -16,7 +18,9 @@ const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
-const { Crowd } = crowdMod;
+const { Crowd, publicId } = crowdMod;
+const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
+const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
 const { ShowClock } = clockMod;
 const { Media, ranged, MAX_BYTES } = mediaMod;
 
@@ -71,8 +75,15 @@ export class ShowRoom extends DurableObject {
     addStamps(this.room);
     this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
     this.media = new Media(ctx.storage);
+    this.writes = new Writes({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
+    this.pairs = new Pairs({
+      room: this.room, crowd: this.crowd, store: ctx.storage, wrote: (p) => this.writes.of(p),
+      open: () => this.clock.reached('pair'), startAt: () => this.clock.startAt,
+      answers: () => new Map([...this.wrap.people].map(([id, a]) => [publicId(id), this.wrap.shared(a)])),
+      later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
+    });
     this.clock = new ShowClock({
-      content: wrapContent, room: this.room, crowd: this.crowd, media: this.media, results: () => this.wrap.results(),
+      content: wrapContent, room: this.room, desks: { crowd: this.crowd, writes: this.writes, pairs: this.pairs }, media: this.media, results: () => this.wrap.results(),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
       saveRun: (r) => ctx.storage.put(RUN_KEY, r),
@@ -80,6 +91,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
+        await Promise.all([this.writes.clear(), this.pairs.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -93,9 +105,15 @@ export class ShowRoom extends DurableObject {
       this.crowd.load(await ctx.storage.get(CROWD_KEY));
       this.clock.run = await ctx.storage.get(RUN_KEY);
       await this.media.load();
+      const rows = async (prefix) => [...await ctx.storage.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
+      this.writes.load(await rows(WRITE_PREFIX), await ctx.storage.get(WRITES_HIDDEN));
+      this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
   }
+
+  // Set when the pairs are made: deletes them and their chats a day later.
+  async alarm() { await this.pairs.tidy(); }
 
   // Only the Wrap's sockets arrive here; the live show's use their own listeners.
   webSocketMessage(ws, data) { this.room.message(ws, data); }

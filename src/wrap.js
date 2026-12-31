@@ -8,7 +8,7 @@ const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 function questionsOf(content) {
   const qs = {};
   for (const c of content.cards) {
-    if (!c.id) continue;
+    if (!c.id || c.type === 'write') continue; // what people write is in src/writes.js
     if (c.type === 'building') qs[c.id] = { min: 0, max: content.buildings.length - 1 };
     else if (c.type === 'number') qs[c.id] = { min: 1, max: c.max };
     else qs[c.id] = { min: 0, max: c.choices.length - 1, answer: c.type === 'quiz' ? c.answer : undefined };
@@ -51,10 +51,19 @@ class Wrap {
     return { ok: true, changed, answers: mine };
   }
 
+  // The answers that say something about a person, for finding pairs.
+  shared(answers) {
+    const { [this.buildingQ]: _, ...rest } = answers;
+    return rest;
+  }
+
   results() {
     const q = {};
     for (const [id, s] of Object.entries(this.qs)) q[id] = new Array(s.max - s.min + 1).fill(0);
     const buildings = this.content.buildings.map((b) => ({ id: b.id, people: 0, answered: 0, correct: 0 }));
+    // Polls also by building: by[question][choice][building]
+    const by = {};
+    for (const c of this.content.cards) if (c.type === 'poll') by[c.id] = c.choices.map(() => buildings.map(() => 0));
     for (const a of this.people.values()) {
       const b = buildings[a[this.buildingQ]];
       if (b) b.people++;
@@ -62,10 +71,11 @@ class Wrap {
         const s = this.qs[id];
         if (!s) continue;
         q[id][v - s.min]++;
+        if (b && by[id]) by[id][v][a[this.buildingQ]]++;
         if (b && s.answer !== undefined) { b.answered++; if (v === s.answer) b.correct++; }
       }
     }
-    return { people: this.people.size, q, buildings };
+    return { people: this.people.size, q, by, buildings };
   }
 }
 
