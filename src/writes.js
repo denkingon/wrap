@@ -44,7 +44,7 @@ class Question {
 class Writes {
   constructor({ room, store, cards, words, every = 800, maxPeople = 3000 }) {
     Object.assign(this, { room, store, words, every, maxPeople });
-    this.qs = new Map(cards.filter((c) => c.type === 'write' || (c.choices || c.places)?.some((x) => x.write)).map((c) => [c.id, new Question(c.ideas)]));
+    this.qs = new Map(cards.flatMap((c) => (c.also ? [c, c.also] : [c])).filter((c) => c.type === 'write' || (c.choices || c.places)?.some((x) => x.write)).map((c) => [c.id, new Question(c.ideas)]));
     this.news = new Set(); // questions to send out
     this.timer = null;
     room.on('write', (conn, id, texts) => this.set(conn, id, texts));

@@ -42,7 +42,7 @@ test('a nickname and a written answer with a blocked word are left out', async (
   crowd.stop(); writes.stop();
   const content = require('../public/wrap/content.json');
   const { rude } = require('../src/rude');
-  for (const c of content.cards) for (const x of c.ideas || []) assert.equal(rude(x.ja), false, x.ja);
+  for (const c of content.cards.flatMap((x) => (x.also ? [x, x.also] : [x]))) for (const x of c.ideas || []) assert.equal(rude(x.ja), false, x.ja);
 });
 
 test('the stamp maker refuses a blocked word', () => {
