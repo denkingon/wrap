@@ -40,6 +40,8 @@
     shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     remain: { ja: 'のこり', en: 'Time' },
+    togo: { ja: 'あと', en: 'Starts in' },
+    units: { ja: ['時間', '分', '秒'], en: ['h', 'm', 's'] },
     late: { ja: '時間切れ！', en: 'Time’s up!' },
     locked: { ja: '答え合わせを待っています。', en: 'Waiting for the answer.' },
     lockedVote: { ja: 'みんなの回答を待っています。', en: 'Waiting for everyone.' },
@@ -245,8 +247,10 @@
     if (final.textContent !== last) final.replaceChildren(last && el('b', null, last));
     const n = document.getElementById('left');
     if (!n) return;
-    const two = (x) => String(x).padStart(2, '0');
-    n.textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : s >= 60 ? `${Math.floor(s / 60)}:${two(s % 60)}` : s;
+    // あと 5時間16分12秒
+    const parts = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60], from = parts.findIndex(Boolean);
+    n.dataset.parts = 3 - Math.max(0, from);
+    n.replaceChildren(el('small', null, u('togo')), ...parts.map((x, i) => i >= from && el('span', null, el('b', null, x), L(UI.units)[i])).filter(Boolean));
   }
 
   async function sync() {
