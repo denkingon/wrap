@@ -15,7 +15,7 @@
   const perf = () => performance.now();
 
   // Where each sound is in the file: [start, length] in seconds (sound/build.py).
-  const FX = /*fx*/{ pop: [0.454, 0.11], stamp: [0.654, 0.16], ball: [0.904, 0.2], lock: [1.194, 0.7336], join: [2.0176, 0.7798], shutter: [2.8874, 0.1753], whoosh: [3.1527, 0.5439], taiko: [3.7866, 0.7061], hit: [4.5827, 1.7723], blast: [6.4449, 1.999], drop: [8.5339, 2.2729], count: [10.8968, 1.2739], heart: [12.2608, 0.41], clack: [12.7608, 0.3], reel: [13.1508, 0.018], roll: [13.2588, 1.2638], rise: [14.6125, 3.9997], win: [18.7022, 2.1326], lose: [20.9248, 2.3991], choose0: [23.4139, 0.983], choose1: [24.4869, 0.9893], choose2: [25.5663, 0.9443], choose3: [26.6006, 0.9732], choose4: [27.6637, 0.9454], enter: [28.6992, 1.4899], bell: [30.2791, 6.9], firework: [37.2691, 1.9362], calm: [39.2953, 2.3209], shout1: [41.7062, 0.8004], shout2: [42.5966, 0.866], shout3: [43.5526, 0.8802], shout4: [44.5228, 0.8524], shout5: [45.4651, 0.824], shout6: [46.3791, 0.8336], shout7: [47.3027, 0.8204], waa1: [48.2132, 1.9588], waa2: [50.262, 2.8274], waa3: [53.1794, 3.9471], yoi1: [57.2165, 1.1775], yoi2: [58.484, 1.1939], yoi3: [59.7679, 1.0704], yoisho: [60.9283, 1.8841], roar: [63.1024, 8] }/*fx*/;
+  const FX = /*fx*/{ pop: [0.454, 0.11], stamp: [0.654, 0.16], ball: [0.904, 0.2], lock: [1.194, 0.7336], join: [2.0176, 0.7798], shutter: [2.8874, 0.1753], whoosh: [3.1527, 0.5439], taiko: [3.7866, 0.7061], hit: [4.5827, 1.7723], blast: [6.4449, 1.999], drop: [8.5339, 2.2729], count: [10.8968, 1.2739], heart: [12.2608, 0.41], clack: [12.7608, 0.3], reel: [13.1508, 0.018], roll: [13.2588, 1.2638], rise: [14.6125, 3.9997], win: [18.7022, 2.1326], lose: [20.9248, 2.3991], choose0: [23.4139, 0.983], choose1: [24.4869, 0.9893], choose2: [25.5663, 0.9443], choose3: [26.6006, 0.9732], choose4: [27.6637, 0.9454], enter: [28.6992, 1.4899], bell: [30.2791, 6.9], firework: [37.2691, 1.9362], calm: [39.2953, 2.3209], shout1: [41.7062, 0.8004], shout2: [42.5966, 0.866], shout3: [43.5526, 0.8802], shout4: [44.5228, 0.8524], shout5: [45.4651, 0.824], shout6: [46.3791, 0.8336], shout7: [47.3027, 0.8204], waa1: [48.2132, 1.9588], waa2: [50.262, 2.8274], waa3: [53.1794, 3.9471], roar: [57.4165, 8] }/*fx*/;
   const LOOPS = /*loops*/{ wait: [0.70397, 16], main: [17.304, 16], think: [33.904, 16], calm: [50.504, 16], final: [67.104, 16] }/*loops*/;
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
@@ -31,7 +31,7 @@
   try { again = sessionStorage.getItem(PLAYED) === '1'; } catch { /* private mode */ }
 
   async function load(name) {
-    const data = await (await fetch(`/wrap/${name}.mp3?${{ fx: 3, music: 2 }[name]}`)).arrayBuffer(); // a higher number after changing the file
+    const data = await (await fetch(`/wrap/${name}.mp3?2`)).arrayBuffer();
     const buffer = await new Promise((ok, no) => { const p = new OfflineAudioContext(2, 1, 44100).decodeAudioData(data, ok, no); p?.catch?.(no); });
     const x = buffer.getChannelData(0), end = Math.min(x.length, buffer.sampleRate * 0.4);
     let i = 0;
@@ -195,7 +195,6 @@
   let roar = null, level = 0, lastShout = 0, said = 0;
   const arms = [['waa1', 0.4, 0.75], ['waa2', 0.62, 0.95], ['waa3', 0.84, 1.1]].map(([name, from, gain]) => ({ name, from, gain, armed: true, last: -1e9 }));
   function crowd(x) {
-    if (heaving) x = Math.min(x, 0.25); // or nobody hears what they call
     const up = x > level;
     level = x;
     if (!ready()) return;
@@ -223,15 +222,9 @@
     level = x;
     mix(0.2);
   }
-  let heaving = false; // everyone calls the same thing: longer, so fewer at a time
   function shout(mine) {
-    if (perf() - lastShout < (mine ? 60 : heaving ? 200 : 85)) return;
+    if (perf() - lastShout < (mine ? 60 : 85)) return;
     lastShout = perf();
-    if (heaving) {
-      said = (said + 1 + Math.floor(Math.random() * 2)) % 3;
-      hit('yoi' + (said + 1), mine ? 0.75 : rnd(0.28, 0.45), { rate: rnd(0.95, 1.12), pan: mine ? 0 : rnd(-0.8, 0.8), to: 'crowd' });
-      return;
-    }
     // Five of the seven are girls' voices. Never the same one twice in a row.
     let i = said;
     while (i === said) i = Math.random() < 0.8 ? 1 + Math.floor(Math.random() * 5) : 6 + Math.floor(Math.random() * 2);
@@ -266,9 +259,6 @@
     firework: () => hit('firework', rnd(0.3, 0.55), { rate: rnd(0.8, 1.3), pan: rnd(-0.6, 0.6) }),
     stamp: () => hit('stamp', 0.55, { rate: rnd(0.9, 1.35) }),
     shout: (mine) => shout(mine),
-    // The room lifts something together (yoisho.js): the call, and a drum where it goes up.
-    heaving: (x) => { heaving = x; },
-    heave: (i = 0) => { hit('yoisho', 1.1, { rate: 1 + i * 0.03, to: 'crowd', keep: true }); hit('taiko', 0.7, { rate: 0.9, keep: true }); hit('hit', 0.55 + i * 0.2, { at: 0.48, rate: 1 + i * 0.12, keep: true }); },
     join: () => hit('join', 0.4),
     drop1: () => hit('ball', 0.4, { rate: rnd(0.8, 1.4) }),
     pop: () => hit('pop', 0.5, { rate: rnd(0.9, 1.2) }),
