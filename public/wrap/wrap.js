@@ -254,7 +254,7 @@
     const has = Object.keys(answers).length > 0;
     try {
       const res = await fetch('/api/wrap', has
-        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, answers, run }) }
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, answers, run, v: content.live.v }) }
         : undefined);
       if (!res.ok) throw new Error(res.status);
       totals = await res.json();

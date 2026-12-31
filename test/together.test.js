@@ -30,7 +30,7 @@ async function withServer(fn, cards = content.cards, live = {}) {
   srv.pairs.gather = 60;
   const base = `http://localhost:${await srv.listen()}`;
   const admin = async (path, body) => (await fetch(`${base}/api/wrap/${path}`, { method: 'POST', body: JSON.stringify(body) })).json();
-  const vote = (i, answers) => fetch(base + '/api/wrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: idOf(i), answers }) });
+  const vote = (i, answers) => fetch(base + '/api/wrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: idOf(i), answers, v: 1 }) });
   try { await fn({ srv, base, admin, vote }); } finally { await srv.close(); }
 }
 
