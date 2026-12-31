@@ -425,22 +425,25 @@
       node.prepend(el('div', { class: 'crowdof', 'aria-hidden': 'true' }, Array.from({ length: 54 }, (_, i) => el('i', { style: `--x:${i % 6};--y:${Math.floor(i / 6)};--o:${Math.round(Math.hypot((i % 6) - 2.5, Math.floor(i / 6) - 3.5) * 100) / 100}` }, e))));
     },
     // The results open with a card of your own, for people to photograph: your
-    // building's colour and letter, name, drawing, score and number.
+    // name in your building's colour, your drawing and what you want to do next
+    // year. No score: nobody cares for it.
     results(node) {
       const all = [...node.querySelectorAll('.res > section')], own = all.find((x) => x.querySelector('.go.line')), me = window.WRAP_CROWD?.me;
       all.slice(all.indexOf(own) + 1).forEach((x, i) => { x.classList.add('r' + i); });
       if (!own || !(me?.b >= 0)) return;
-      let num;
-      try { num = JSON.parse(localStorage.getItem('hvwrap26:answers')).num; } catch { /* private mode */ }
-      const mine = window.WRAP_DRAW?.list().find((x) => x.mine), name = me.name || content?.buildings[me.b][document.documentElement.lang === 'en' ? 'en' : 'ja'] || '';
+      const lang = document.documentElement.lang === 'en' ? 'en' : 'ja', wide = (text) => Array.from(text).reduce((w, c) => w + (c < '\u0300' ? .62 : 1), 0);
+      const name = me.name || content?.buildings[me.b][lang] || '', drawn = window.WRAP_DRAW?.list().find((x) => x.mine);
+      const wish = content?.cards.find((c) => c.type === 'write' && c.lead), lead = wish?.lead[lang] || '';
+      const wants = wish ? window.WRAP_WRITE.list(wish.id).filter((x) => x.mine).sort((a, b) => a.n - b.n).slice(0, 2).map((x) => x.text.slice(x.text.startsWith(lead) ? lead.length : 0).trim()) : []; // what few others said comes first
       own.classList.add('mycard');
-      own.prepend(el('div', { class: 'ticket' + (mine ? '' : ' bare'), style: `--c:${['#f02a1e', '#00914a', '#6f3dff', '#e07f00', '#4b5160'][me.b]};--n:${Math.max(3.6, Array.from(name).reduce((w, c) => w + (c < '\u0300' ? .64 : 1), 0)).toFixed(1)}` },
+      own.querySelector('h3')?.remove();
+      own.querySelector('.score')?.remove();
+      own.prepend(el('div', { class: 'ticket' + (drawn ? '' : ' bare'), style: `--c:${['#f02a1e', '#00914a', '#6f3dff', '#e07f00', '#4b5160'][me.b]};--n:${Math.max(3.4, wide(name)).toFixed(1)}` },
         el('i', { class: 'letter', 'aria-hidden': 'true' }, 'PBRTH'[me.b]),
         el('b', { class: 'brand' }, 'H Village Wrap 2026'),
         el('strong', null, name),
-        mine ? el('div', { class: 'drawn' }, window.WRAP_STROKES.svg(mine.s, true)) : null,
-        el('div', { class: 'facts' }, own.querySelector('h3'), own.querySelector('.score')),
-        num ? el('div', { class: 'mynum' + (champion ? ' won' : '') }, String(num)) : null));
+        drawn ? el('div', { class: 'drawn' + (champion ? ' won' : '') }, window.WRAP_STROKES.svg(drawn.s, true)) : null,
+        wants.length ? el('div', { class: 'wants' }, el('p', null, lead), wants.map((x) => el('span', null, x))) : null));
     },
     photos(node) {
       const img = node.querySelector('.shot img');
