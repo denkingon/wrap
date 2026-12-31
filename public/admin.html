@@ -90,7 +90,7 @@
     $('wstate').textContent = fixed ? '候補は決まりました。消した言葉は、投票にも結果にも出ません。' : `${info.sent}人が送っています。始まったときに多い順で8つが候補になり、4つに足りないときは用意した言葉で補います。`;
     $('words').replaceChildren(...list.map((w) => {
       const row = document.createElement('div'); row.className = 'item';
-      const t = document.createElement('span'); t.textContent = `${w.text}（${w.n}人）`; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+      const t = document.createElement('span'); t.textContent = `${w.text.ja || w.text}（${w.n}人）`; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
       const b = document.createElement('button'); b.textContent = w.hidden ? '戻す' : '消す';
       b.addEventListener('click', () => show({ action: w.hidden ? 'unhide' : 'hide', key: w.key }, w.hidden ? '戻しました。' : '消しました。'));
       row.append(t, b); return row;

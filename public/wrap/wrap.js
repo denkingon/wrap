@@ -114,7 +114,7 @@
     const list = info.phrases || null;
     const newList = JSON.stringify(list) !== JSON.stringify(phrases);
     phrases = list;
-    window.WRAP_WORDS.count(info.sent);
+    window.WRAP_WORDS.count(info.sent, info.ideas);
     if (JSON.stringify(info.media) !== JSON.stringify(media)) { media = info.media || []; preload(); line = null; }
     if (!line && cards) line = T.build(cards, media, content.live.secs);
     const sameStart = startAt === info.startAt;
@@ -526,7 +526,7 @@
   const hereText = () => (here > 1 ? u('waiting', { n: here }) : '');
   function onTotals(t) {
     here = t.here || 0;
-    window.WRAP_WORDS.count(t.sent);
+    window.WRAP_WORDS.count(t.sent, t.ideas);
     totals = t;
     online = true;
     const n = document.getElementById('here');

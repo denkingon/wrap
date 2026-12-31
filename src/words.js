@@ -55,7 +55,9 @@ class Words {
   }
 
   // Every different word: most people first, then the one sent earliest.
+  // A stock phrase keeps its own spelling, which has an English version too.
   ranked() {
+    const stock = new Map(this.fill.map((x) => [keyOf(x.ja), x]));
     const by = new Map();
     for (const { text, at } of [...this.sent.values()].sort((a, b) => a.at - b.at)) {
       const key = keyOf(text);
@@ -63,7 +65,7 @@ class Words {
       if (g) { g.n++; g.forms.set(text, (g.forms.get(text) || 0) + 1); } else by.set(key, { key, n: 1, at, forms: new Map([[text, 1]]) });
     }
     return [...by.values()].sort((a, b) => b.n - a.n || a.at - b.at)
-      .map((g) => ({ key: g.key, n: g.n, text: [...g.forms].sort((a, b) => b[1] - a[1])[0][0], hidden: this.hidden.has(g.key) }));
+      .map((g) => ({ key: g.key, n: g.n, text: stock.get(g.key) || [...g.forms].sort((a, b) => b[1] - a[1])[0][0], hidden: this.hidden.has(g.key) }));
   }
 
   async close() {
@@ -92,6 +94,17 @@ class Words {
     await Promise.all([...this.sent.keys()].map((id) => this.store.delete(PREFIX + id)));
     this.sent.clear();
     await this.reopen();
+  }
+
+  // Words to tap instead of writing one: what two or more people sent, then the
+  // stock phrases. A word from a single person is not shown to anyone yet.
+  ideas() {
+    const list = this.ranked().filter((w) => !w.hidden && w.n > 1).slice(0, 5).map((w) => ({ key: w.key, text: w.text }));
+    for (const text of this.fill) {
+      const key = keyOf(text.ja);
+      if (!this.hidden.has(key) && !list.some((x) => x.key === key)) list.push({ key, text });
+    }
+    return list.map((x) => x.text);
   }
 
   // What the phones get. null in the list = removed.

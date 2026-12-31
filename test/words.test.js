@@ -34,7 +34,7 @@ test('stock phrases fill in only when there are too few', async () => {
   const w = new Words(mem(), FILL);
   await w.send(id(1), 'BRO'); await w.send(id(2), 'x');
   await w.close();
-  assert.deepEqual(w.choices(), ['BRO', 'x', FILL[0], FILL[2], FILL[3]]);
+  assert.deepEqual(w.choices(), [FILL[1], 'x', FILL[0], FILL[2], FILL[3]]);
   const v = new Words(mem(), FILL);
   for (const [i, t] of ['a', 'b', 'c', 'd'].entries()) await v.send(id(i), t);
   await v.close();
@@ -76,4 +76,12 @@ test('over HTTP: send, start, vote, remove, put off', async () => {
     assert.deepEqual((await post('', { id: id(1), answers: { phrase: 2 } })).json.mine, { phrase: 2 });
     assert.equal((await post('/show', { action: 'at', at: Date.now() + 60000 })).json.phrases.length, 5, 'fixed once there are votes');
   } finally { await srv.close(); }
+});
+
+test('words to tap: only what two or more people sent, then the stock phrases', async () => {
+  const w = new Words(mem(), FILL);
+  await w.send(id(1), '足湯'); await w.send(id(2), '足湯'); await w.send(id(3), 'ひとりだけ'); await w.send(id(4), 'BRO'); await w.send(id(5), 'bro');
+  assert.deepEqual(w.ideas(), ['足湯', FILL[1], FILL[0], FILL[2], FILL[3], FILL[4]]);
+  await w.hide(keyOf('えぐい'), true);
+  assert.ok(!w.ideas().includes(FILL[3]));
 });
