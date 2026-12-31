@@ -142,9 +142,12 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 #app.typing { --dock: 0px; }
 #stage { position: absolute; inset: 0 0 var(--dock); overflow: hidden; }
 #stage .card { padding-bottom: 12px; }
-#stamps { position: absolute; z-index: 5; inset: auto 0 0; height: var(--dock); padding: 0 10px env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: space-around; transition: opacity .2s; }
+#stamps { position: absolute; z-index: 5; inset: auto 0 0; height: var(--dock); padding: 0 0 env(safe-area-inset-bottom); display: flex; align-items: center; transition: opacity .2s; }
+#stamps[hidden] { display: none; }
+#stamps .line { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+#stamps .line::-webkit-scrollbar { display: none; }
 #stamps.off { opacity: .35; }
-#stamps button { min-width: 48px; height: 56px; padding: 0; display: grid; place-items: center; }
+#stamps button { flex: none; min-width: 48px; height: 56px; padding: 0; display: grid; place-items: center; }
 #stamps button:active { transform: scale(.85); }
 #stamps .stamp { --s: 44px; }
 #sky .fly { position: absolute; left: var(--x); bottom: 0; display: grid; justify-items: center; gap: 4px; animation: fly 2.5s cubic-bezier(.2, .6, .4, 1) both; }
@@ -218,7 +221,7 @@ header.dark #watching::before { background: #14783f; }
 [data-mode=wait] .stripes { opacity: .45; }
 .chip.new { animation: dot .35s var(--ease) both; }
 @media (max-height: 640px) { .asking .icons svg { width: 50px; } .asking .opt { min-height: 44px; padding: 5px 12px; } .asking .opts { gap: 7px; } .asking .body { gap: 9px; padding-bottom: 6px; } .asking .card { padding-top: calc(118px + env(safe-area-inset-top)); } #clock { margin-top: 0; height: 46px; } }
-@media (max-width: 370px) { #stamps { padding-left: 4px; padding-right: 4px; } #stamps button { min-width: 42px; } #stamps .stamp { --s: 38px; } #stamps .word { --s: 33px; } }
+@media (max-width: 370px) { #stamps button { min-width: 42px; } #stamps .stamp { --s: 38px; } #stamps .word { --s: 33px; } }
 @media (max-width: 350px) { .blds .opt { font-size: 14px; padding: 8px; gap: 6px; } .blds .opt b { width: 22px; height: 22px; } #lang { padding: 0 10px; margin-left: 4px; } }
 
 /* The waiting screen. */
@@ -330,3 +333,37 @@ header.dark #watching::before { background: #14783f; }
 .t-finale > .loud { margin: auto auto 12px; }
 .t-finale > .go:not(.loud):nth-child(3) { margin-top: auto; }
 .t-finale > .go[hidden] { display: none; }
+
+/* Stamps people make, and the sheet to make them. */
+#stamps .plus { width: 44px; min-width: 44px; height: 44px; margin: 0 10px 0 6px; border-radius: 50%; background: #fff; color: #111; font: 900 24px/1 var(--head); box-shadow: 0 0 0 2px rgba(17, 17, 17, .25); }
+#stamps .plus[hidden] { display: none; }
+.stamp.made { font-family: system-ui, sans-serif; font-weight: 900; line-height: 1.04; white-space: pre; align-content: center; }
+.stamp.sign { border-radius: calc(var(--s) * .16); font-size: calc(var(--s) * .76 / var(--n)); }
+.stamp.round { font-size: calc(var(--s) * .62 / var(--n)); }
+.stamp.pill, #sky .stamp.pill { width: auto; min-width: calc(var(--s) * .8); height: calc(var(--s) * .72); padding: 0 calc(var(--s) * .24); border-radius: calc(var(--s) * .4); font-size: calc(var(--s) * .34); }
+.stamp.made span, #sky .stamp.made span { all: unset; display: block; }
+#maker { position: absolute; z-index: 6; inset: auto 0 var(--dock); max-height: min(74%, 560px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 18px; border-radius: 24px 24px 0 0; background: #fff; color: #111; box-shadow: 0 -6px 30px rgba(0, 0, 0, .35); animation: rise .25s var(--ease) both; }
+#maker > * { flex: none; }
+#maker h3 { font-size: 18px; font-weight: 900; }
+#maker .top { display: flex; align-items: center; justify-content: space-between; }
+#maker .x { min-height: 40px; padding: 0 14px; border-radius: 20px; background: #ececec; color: #111; font-weight: 700; font-size: 14px; }
+#maker input { font: inherit; font-size: 20px; font-weight: 800; width: 100%; height: 54px; padding: 0 16px; border: 2px solid #111; border-radius: 16px; background: #fff; color: #111; }
+#maker .shapes { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 8px; }
+#maker .shapes button { height: 84px; min-width: 0; padding: 0 4px; overflow: hidden; display: grid; place-items: center; border-radius: 16px; background: #ececec; }
+#maker .stamp { --s: 60px; }
+#maker .shapes .pill { --s: 38px; }
+#maker [aria-pressed=true] { box-shadow: 0 0 0 3px #111; }
+#maker .colors { display: flex; justify-content: space-between; }
+#maker .colors button { width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 2px solid rgba(17, 17, 17, .2); }
+#maker .colors [aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #111; }
+#maker .go { background: #111; color: #fff; }
+#maker .wallof { display: flex; flex-direction: column; gap: 8px; }
+#maker .tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+#maker .tiles button { min-height: 60px; }
+#maker .mine { display: grid; justify-items: center; }
+#maker .tiles .drop { min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 700; color: #111; text-decoration: underline; }
+.typing #maker .wallof { display: none; }
+.typing #maker { max-height: 100%; gap: 8px; padding: 12px 20px; }
+.typing #maker .shapes button { height: 66px; }
+.typing #maker .stamp { --s: 48px; } .typing #maker .shapes .pill { --s: 38px; }
+@media (max-width: 350px) { #maker { padding-left: 14px; padding-right: 14px; } #maker .colors button { width: 30px; height: 30px; } }

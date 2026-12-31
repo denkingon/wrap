@@ -448,9 +448,9 @@
           el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
       }
       if (mine === undefined && !showing()) {
-        const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', onclick: () => {
+        const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', onclick: (ev) => {
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
-          answer(c.id, i + 1);
+          answer(c.id, i + 1, ev.currentTarget);
         } }, i + 1)));
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
       }
@@ -635,7 +635,7 @@
   // While someone types, the page is only as tall as what the keyboard leaves.
   const view = window.visualViewport;
   function typing() {
-    const on = document.activeElement?.tagName === 'INPUT' && stage.contains(document.activeElement);
+    const on = document.activeElement?.tagName === 'INPUT' && (stage.contains(document.activeElement) || !!document.activeElement.closest('#maker'));
     app.classList.toggle('typing', on);
     app.style.height = on && view ? view.height + 'px' : '';
     app.style.transform = on && view && view.offsetTop ? `translateY(${view.offsetTop}px)` : '';

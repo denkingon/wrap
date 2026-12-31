@@ -60,6 +60,12 @@
     <div class="stack" id="people"></div>
   </section>
   <section>
+    <h2>みんなが作ったスタンプ</h2>
+    <p class="note">消すと全員の画面から消え、同じ文字ではもう作れなくなります。</p>
+    <button class="go ghost" id="madeoff">スタンプ作りを止める</button>
+    <div class="stack" id="made"></div>
+  </section>
+  <section>
     <h2>みんなが書いた言葉</h2>
     <p class="note">消すと、全員の画面と結果から消えます。</p>
     <div class="stack" id="writes"></div>
@@ -163,6 +169,25 @@
       })]));
     } catch (e) { if (done) say(e.message); }
   }
+  let made = null;
+  async function stamps(o, done) {
+    try {
+      const was = JSON.stringify(made);
+      made = await api('POST', 'made', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(made) === was) return;
+      $('madeoff').textContent = made.off ? 'スタンプ作りを再開する' : 'スタンプ作りを止める';
+      $('made').replaceChildren(...made.list.map((s) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const who = crowd?.people.find((x) => x[0] === s.p)?.[2];
+        const t = document.createElement('span'); t.textContent = s.text + (who ? `（${who}）` : ''); if (s.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = s.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => stamps({ action: s.hidden ? 'show' : 'hide', id: s.id }, s.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('madeoff').addEventListener('click', () => stamps({ action: made?.off ? 'on' : 'off' }, made?.off ? 'スタンプ作りを再開しました。' : 'スタンプ作りを止めました。作ったスタンプも出なくなります。'));
   async function pairs(o, done) {
     try {
       chat = await api('POST', 'pairs', JSON.stringify(o));
@@ -172,7 +197,7 @@
     } catch (e) { if (done) say(e.message); }
   }
   $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'チャットを再開しました。' : 'チャットを止めました。'));
-  const both = () => { words({ action: 'list' }); pairs({ action: 'list' }); };
+  const both = () => { stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
   setTimeout(both, 300);
   setInterval(() => { if (!document.hidden) both(); }, 5000);
 
