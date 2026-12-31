@@ -1,15 +1,16 @@
 // The sound: a crowd that gets louder the more people stamp, the effects and the
 // music. All of it was made for this page (scripts in sound/).
 // Browsers stay silent until someone has touched the page. An iPhone on silent
-// stays silent too, unless its owner switches the sound on with the button.
+// stays silent too, unless its owner asks for the sound: with the button on the
+// waiting screen, or by switching the sound off and on.
 (function () {
   'use strict';
   const AC = window.AudioContext || window.webkitAudioContext;
   const tools = document.querySelector('.tools');
   if (!AC || !window.OfflineAudioContext || !tools) return;
   const { el } = window.HV;
-  const KEY = 'hvwrap26:sound';
-  const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  const KEY = 'hvwrap26:sound', LOUD = 'hvwrap26:loud';
+  const read = (k = KEY) => { try { return localStorage.getItem(k); } catch { return null; } };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const perf = () => performance.now();
 
@@ -18,7 +19,7 @@
   const LOOPS = /*loops*/{ wait: [0.70397, 16], main: [17.304, 16], think: [33.904, 16], calm: [50.504, 16], final: [67.104, 16] }/*loops*/;
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
-  let on = read() !== '0', asked = false, hushed = false;
+  let on = read() !== '0', asked = read(LOUD) === '1', hushed = false;
   let ctx = null, out = null, buses = null;
   const files = { fx: null, music: null }; // { buffer, shift }
 
@@ -54,13 +55,30 @@
     on = x;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
     show();
-    if (on) wake();
+    if (on) wake(); else offer();
     if (out) out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.04);
     const video = window.WRAP_FINALE?.video;
     if (video && !video.paused) video.muted = !on;
   }
 
-  function wake() { asked = true; prepare(); unlock(); api.play('pop'); }
+  // Whether an iPhone is on silent cannot be seen from here, so every iPhone gets
+  // the button (its words are in look.css). It goes away once it has been tapped.
+  const louder = el('button', { id: 'louder', type: 'button', 'aria-label': 'マナーモードでも鳴らす / Play sound on silent', onclick: louden });
+  function offer() {
+    if (asked || !on || !navigator.audioSession || !navigator.maxTouchPoints) louder.remove();
+    else window.WRAP_CROWD?.box.append(louder);
+  }
+  // Somebody asked for the sound: from now on it also plays on silent.
+  function wake() {
+    asked = true;
+    try { localStorage.setItem(LOUD, '1'); } catch { /* private mode */ }
+    offer(); prepare(); unlock(); api.play('pop');
+  }
+  function louden() {
+    wake();
+    // Anew, so that the phone takes the sound as wanted. Then the music, to hear that it worked.
+    ctx.suspend().then(() => ctx.resume()).then(() => { api.play('pop'); if (song) song.at = perf(); if (starts) waiting(); }).catch(() => {});
+  }
 
   // Has to be called from a touch.
   function unlock() {
@@ -282,5 +300,6 @@
     hush(x) { hushed = x; mix(0.12); },
     get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, want, voices, level }; },
   };
+  offer();
   if (document.readyState === 'complete') prepare(); else addEventListener('load', () => setTimeout(prepare, 600));
 })();
