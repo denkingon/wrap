@@ -345,6 +345,32 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .score { font-weight: 400; font-size: 92px; color: #ffe100; }
 .score small { color: #fff; }
 .row { padding: 12px 14px; border-radius: 13px; background: rgba(255, 255, 255, .14); font-weight: 800; }
+/* Your own card (fx.js), for people to photograph. --n is how long the name is. */
+.on .t-results .res .mycard { gap: 14px; padding: 0; background: none; box-shadow: none; }
+.ticket { position: relative; isolation: isolate; height: clamp(198px, 100vh - 426px, 250px); height: clamp(198px, 100dvh - 426px, 250px); padding: 15px 16px; border: 5px solid #fff; border-radius: 26px; overflow: hidden; background: var(--c) repeating-conic-gradient(from 4deg at 77% 34%, rgba(255, 255, 255, .15) 0 10deg, transparent 0 20deg); color: #fff; box-shadow: 0 9px 0 rgba(0, 0, 0, .45); animation: sticker .5s var(--slam) both; animation-delay: calc(150ms - var(--s)); }
+.ticket::after { content: ""; position: absolute; inset: auto 0 0; height: 12px; border-top: 4px solid #fff; background: linear-gradient(90deg, #ff3b2f 25%, #00b85c 0 50%, #7b4dff 0 75%, #ffb800 0); }
+.ticket .letter { position: absolute; z-index: -1; right: 20%; bottom: -30px; font: 400 230px/1 var(--head); color: rgba(255, 255, 255, .17); }
+.ticket.bare .letter { z-index: 0; right: 16px; top: 12px; bottom: auto; font-size: 118px; color: #fff; text-shadow: 0 .05em 0 rgba(0, 0, 0, .28); } /* nothing drawn */
+.ticket .brand { display: block; font: 400 min(14px, 3.6vw)/1 var(--head); }
+.ticket strong { display: block; margin-top: 11px; font-size: min(48px, calc((100vw - 76px) * .54 / var(--n))); font-weight: 900; line-height: 1.15; white-space: nowrap; text-shadow: 0 3px 0 rgba(0, 0, 0, .28); }
+.ticket .drawn { position: absolute; right: 9px; top: 10px; width: 38%; max-width: 134px; animation: hopping 1.9s ease-in-out infinite; transform-origin: 50% 90%; filter: drop-shadow(0 5px 0 rgba(0, 0, 0, .28)); }
+.ticket .drawn svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
+.ticket .facts { position: absolute; left: 16px; bottom: 24px; }
+.ticket .facts h3 { font-size: 14px; }
+.ticket .score { margin-top: 3px; font-size: 84px; line-height: .95; -webkit-text-stroke: .1em rgba(0, 0, 0, .4); paint-order: stroke fill; }
+.ticket .score small { font-size: 30px; }
+.ticket .mynum { position: absolute; right: 16px; bottom: 26px; min-width: 60px; height: 60px; padding: 0 11px; border-radius: 18px; display: grid; place-items: center; background: #ffe100; color: #1d1000; font: 400 34px/1 var(--head); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .16), 0 5px 0 rgba(0, 0, 0, .28); transform: rotate(6deg); }
+.ticket .won::before { content: "👑"; position: absolute; left: -23px; top: -21px; font-size: 38px; transform: rotate(-24deg); }
+@keyframes hopping { 0%, 52%, 100% { transform: rotate(-5deg); } 14% { transform: translateY(-9px) rotate(1deg); } 27% { transform: rotate(-3deg) scale(1.03, .96); } 40% { transform: translateY(-5px) rotate(-7deg); } }
+.still .ticket, .still .ticket .drawn { animation: none; }
+/* Everyone's results, each in the colour its card had. */
+.on .t-results .res .r0 { padding: 8px 2px 0; background: none; box-shadow: none; }
+.on .t-results .res .r1 { background: #008f4c; box-shadow: none; } .on .t-results .res .r2 { background: #0a2a75; box-shadow: none; }
+.on .t-results .res .r3 { background: #f0146c; box-shadow: none; } .on .t-results .res .r4 { background: #0b52ff; box-shadow: none; }
+.on .res .row { background: rgba(0, 0, 0, .3); }
+.on .res .row .fill { background: rgba(255, 255, 255, .26); }
+.on .res section > .stack > .row:first-child:not(:only-child) { color: #1d1000; }
+.on .res section > .stack > .row:first-child:not(:only-child) .fill { background: #ffe100; }
 
 /* ---------- midnight ---------- */
 .on #newyear { background: none; }

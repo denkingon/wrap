@@ -342,6 +342,8 @@
   let content = null;
   fetch('/wrap/content.json').then((r) => r.json()).then((c) => { content = c; }).catch(() => {});
   const about = (d) => content?.cards.find((c) => c.type === d.type && c.id === d.id);
+  let champion = false; // you won the number game
+  window.WRAP_LIVE?.on('champ', (x) => { champion = !!x?.n && x.p === window.WRAP_CROWD?.me?.p; });
 
   let cur = null, scene = null, timers = [];
   const later = (ms, fn) => { if (ms > -350) timers.push(setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms))); };
@@ -421,6 +423,24 @@
     bow(node) {
       const e = node.querySelector('.emoji')?.textContent || '🙇';
       node.prepend(el('div', { class: 'crowdof', 'aria-hidden': 'true' }, Array.from({ length: 54 }, (_, i) => el('i', { style: `--x:${i % 6};--y:${Math.floor(i / 6)};--o:${Math.round(Math.hypot((i % 6) - 2.5, Math.floor(i / 6) - 3.5) * 100) / 100}` }, e))));
+    },
+    // The results open with a card of your own, for people to photograph: your
+    // building's colour and letter, name, drawing, score and number.
+    results(node) {
+      const all = [...node.querySelectorAll('.res > section')], own = all.find((x) => x.querySelector('.go.line')), me = window.WRAP_CROWD?.me;
+      all.slice(all.indexOf(own) + 1).forEach((x, i) => { x.classList.add('r' + i); });
+      if (!own || !(me?.b >= 0)) return;
+      let num;
+      try { num = JSON.parse(localStorage.getItem('hvwrap26:answers')).num; } catch { /* private mode */ }
+      const mine = window.WRAP_DRAW?.list().find((x) => x.mine), name = me.name || content?.buildings[me.b][document.documentElement.lang === 'en' ? 'en' : 'ja'] || '';
+      own.classList.add('mycard');
+      own.prepend(el('div', { class: 'ticket' + (mine ? '' : ' bare'), style: `--c:${['#f02a1e', '#00914a', '#6f3dff', '#e07f00', '#4b5160'][me.b]};--n:${Math.max(3.6, Array.from(name).reduce((w, c) => w + (c < '\u0300' ? .64 : 1), 0)).toFixed(1)}` },
+        el('i', { class: 'letter', 'aria-hidden': 'true' }, 'PBRTH'[me.b]),
+        el('b', { class: 'brand' }, 'H Village Wrap 2026'),
+        el('strong', null, name),
+        mine ? el('div', { class: 'drawn' }, window.WRAP_STROKES.svg(mine.s, true)) : null,
+        el('div', { class: 'facts' }, own.querySelector('h3'), own.querySelector('.score')),
+        num ? el('div', { class: 'mynum' + (champion ? ' won' : '') }, String(num)) : null));
     },
     photos(node) {
       const img = node.querySelector('.shot img');
