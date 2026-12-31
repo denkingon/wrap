@@ -9,7 +9,7 @@
 .cheer .spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* What everyone has done together. */
 .cheer .sum { left: 0; right: 0; top: 47.5%; display: flex; justify-content: center; align-items: baseline; gap: 4px; white-space: nowrap; font: 400 min(23px, 5.9vw)/1 var(--head); -webkit-text-stroke: 6px #1d1000; paint-order: stroke fill; }
-.cheer .sum b { margin: 0 4px; font-weight: 400; font-size: min(62px, 15.6vw, 10.4vh); -webkit-text-stroke-width: 10px; color: #ffe100; font-variant-numeric: tabular-nums; }
+.cheer .sum b { margin: 0 8px; font-weight: 400; font-size: min(56px, 14vw, 9.6vh); -webkit-text-stroke-width: 10px; color: #ffe100; font-variant-numeric: tabular-nums; }
 :lang(en) .cheer .sum { font-size: min(18px, 4.6vw); } :lang(en) .cheer .sum b { font-size: min(48px, 12vw); }
 .cheer.title .sum, .cheer.show .sum { visibility: hidden; }
 .cheer.show.all .sum { visibility: visible; animation: cheerup .4s cubic-bezier(.2, 1.7, .35, 1); }
