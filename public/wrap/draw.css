@@ -4,7 +4,8 @@
 .t-draw .open { gap: 12px; }
 .padbox { position: relative; display: flex; justify-content: center; }
 .pad { width: min(100%, 100vh - 370px); width: min(100%, 100dvh - 370px); min-width: 190px; aspect-ratio: 1; border-radius: 22px; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
-/* Beside the last line of the title. The part you can touch is bigger than it looks. */
+.here { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 20px; color: #9a9a9a; font-weight: 800; font-size: 19px; text-align: center; text-shadow: none; pointer-events: none; }
+/* Beside the first line of the title. The part you can touch is bigger than it looks. */
 .undo { position: absolute; right: 0; bottom: calc(100% + 44px); min-height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(255, 255, 255, .2); font-weight: 800; font-size: 14px; }
 .undo::after { content: ''; position: absolute; inset: -5px -10px; }
 .undo:disabled { opacity: .4; }
