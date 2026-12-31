@@ -72,7 +72,7 @@
       "explain": { "ja": "ワールドカップ初戦、日本 2-2 オランダ。\n朝4:45からコモンズに集合していました。", "en": "World Cup opener, Japan 2-2 Netherlands. The commons opened at 4:45 AM." } },
     { "type": "photos", "theme": "black" },
     { "type": "slam", "theme": "red",
-      "title": { "ja": "今から\n勝負が\n始まります。", "en": "The game\nstarts\nnow." } },
+      "title": { "ja": "他の人と\n数字が\n被った人は\n全員失格です。", "en": "Same number\nas someone\nelse? You’re\nall out." } },
     { "type": "number", "id": "num", "max": 30, "theme": "pink",
       "kicker": { "ja": "みんなで勝負", "en": "Everyone vs everyone" },
       "title": { "ja": "だれともかぶらない、\nいちばん小さい数字を選べ。", "en": "Pick the smallest number nobody else picks." },
