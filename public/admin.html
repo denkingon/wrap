@@ -70,6 +70,11 @@
     <div class="stack" id="made"></div>
   </section>
   <section>
+    <h2>虫のクイズのチャット</h2>
+    <p class="note">消すと、同じ言葉が全員の画面から消え、もう送れなくなります。</p>
+    <div class="stack" id="shouts"></div>
+  </section>
+  <section>
     <h2>みんなが描いたヒツジ</h2>
     <p class="note">消すと、全員の画面から消えます。0時前の柵の場面にも出ません。</p>
     <div class="draws" id="draws"></div>
@@ -222,7 +227,23 @@
       }));
     } catch (e) { if (done) say(e.message); }
   }
-  const both = () => { draws({ action: 'list' }); stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
+  let shouted = '';
+  async function shouts(o, done) {
+    try {
+      const all = await api('POST', 'shouts', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(all) === shouted) return;
+      shouted = JSON.stringify(all);
+      $('shouts').replaceChildren(...all.flatMap((q) => q.list.map((w) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const t = document.createElement('span'); t.textContent = w.n > 1 ? `${w.text}（${w.n}回）` : w.text; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = w.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => shouts({ action: w.hidden ? 'show' : 'hide', id: q.id, key: w.key }, w.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      })));
+    } catch (e) { if (done) say(e.message); }
+  }
+  const both = () => { shouts({ action: 'list' }); draws({ action: 'list' }); stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
   setTimeout(both, 300);
   setInterval(() => { if (!document.hidden) both(); }, 5000);
 

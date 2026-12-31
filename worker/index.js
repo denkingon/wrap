@@ -10,6 +10,7 @@ import crowdMod from '../src/crowd.js';
 import madeMod from '../src/made.js';
 import writesMod from '../src/writes.js';
 import drawsMod from '../src/draws.js';
+import shoutsMod from '../src/shouts.js';
 import pairsMod from '../src/pairs.js';
 import clockMod from '../src/show-clock.js';
 import mediaMod from '../src/media.js';
@@ -24,6 +25,7 @@ const { Crowd } = crowdMod;
 const { Made, PREFIX: MADE_PREFIX, OFF: MADE_OFF } = madeMod;
 const { Writes, PREFIX: WRITE_PREFIX, HIDDEN: WRITES_HIDDEN } = writesMod;
 const { Draws, PREFIX: DRAW_PREFIX, HIDDEN: DRAWS_HIDDEN } = drawsMod;
+const { Shouts, PREFIX: SHOUTS_PREFIX } = shoutsMod;
 const { Pairs, KEY: PAIRS_KEY, CHAT: CHAT_PREFIX } = pairsMod;
 const { ShowClock } = clockMod;
 const { Media, ranged, MAX_BYTES } = mediaMod;
@@ -82,12 +84,13 @@ export class ShowRoom extends DurableObject {
     this.media = new Media(ctx.storage);
     this.writes = new Writes({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
     this.draws = new Draws({ room: this.room, store: ctx.storage });
+    this.shouts = new Shouts({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
     this.pairs = new Pairs({
       room: this.room, crowd: this.crowd, store: ctx.storage, open: () => this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });
     this.clock = new ShowClock({
-      content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, draws: this.draws, pairs: this.pairs }, media: this.media, results: () => this.wrap.results(),
+      content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, draws: this.draws, shouts: this.shouts, pairs: this.pairs }, media: this.media, results: () => this.wrap.results(),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
       saveRun: (r) => ctx.storage.put(RUN_KEY, r),
@@ -95,7 +98,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
-        await Promise.all([this.writes.clear(), this.draws.clear(), this.pairs.clear()]);
+        await Promise.all([this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.pairs.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -113,6 +116,7 @@ export class ShowRoom extends DurableObject {
       this.made.load(await rows(MADE_PREFIX), await ctx.storage.get(MADE_OFF));
       this.writes.load(await rows(WRITE_PREFIX), await ctx.storage.get(WRITES_HIDDEN));
       this.draws.load(await rows(DRAW_PREFIX), await ctx.storage.get(DRAWS_HIDDEN));
+      this.shouts.load(await rows(SHOUTS_PREFIX));
       this.pairs.load(await ctx.storage.get(PAIRS_KEY), await rows(CHAT_PREFIX));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
