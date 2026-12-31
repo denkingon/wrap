@@ -116,7 +116,7 @@
   const $ = (id) => document.getElementById(id);
   const key = decodeURIComponent(location.hash.slice(1));
   const say = (t) => { $('msg').textContent = t; };
-  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'not a song': 'wrap_song_full.m4a を選んでください（3MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '90秒以内の動画にしてください。' };
+  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'not a song': 'この曲は入れられません。3MBまでの .m4a を選んでください。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '90秒以内の動画にしてください。' };
   let info = null, skew = 0;
   async function api(method, path, body) {
     let r, j;
@@ -329,7 +329,11 @@
     if (!f) return;
     say('送っています…');
     let done = '全体の曲を入れました。';
-    try { await api('POST', 'media?place=song', f); } catch (e) { done = e.message; }
+    try {
+      if (f.size > 3 * 1024 * 1024) throw new Error(`曲が大きすぎます（${(f.size / 1048576).toFixed(1)}MB）。3MBまでの .m4a を選んでください。`);
+      if (!/\.(m4a|mp4)$/i.test(f.name)) throw new Error('この形式の曲は使えません。.m4a を選んでください。');
+      await api('POST', 'media?place=song', f);
+    } catch (e) { done = e.message; }
     $('songfile').value = '';
     await show({ action: 'check' });
     say(done);
