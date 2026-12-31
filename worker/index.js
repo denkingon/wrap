@@ -8,7 +8,6 @@ import wrapMod from '../src/wrap.js';
 import roomMod from '../src/room.js';
 import crowdMod from '../src/crowd.js';
 import clockMod from '../src/show-clock.js';
-import wordsMod from '../src/words.js';
 import mediaMod from '../src/media.js';
 import show from '../content/show.json';
 import wrapContent from '../public/wrap/content.json';
@@ -19,7 +18,6 @@ const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
 const { Crowd } = crowdMod;
 const { ShowClock } = clockMod;
-const { Words, PREFIX: WORD_PREFIX } = wordsMod;
 const { Media, ranged, MAX_BYTES } = mediaMod;
 
 const SNAPSHOT_KEY = 'snapshot';
@@ -66,17 +64,14 @@ export class ShowRoom extends DurableObject {
       onChange: () => this.scheduleSave(),
     });
     this.ticker = null;
-    const vote = wrapContent.cards.find((c) => c.type === 'vote');
-    this.words = new Words(ctx.storage, vote.fill);
-    this.wrap = new Wrap(wrapContent, { canVote: (i) => this.words.canVote(i) });
+    this.wrap = new Wrap(wrapContent);
     // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
     this.room = new Room(() => ctx.getWebSockets());
     addStamps(this.room);
     this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
     this.media = new Media(ctx.storage);
     this.clock = new ShowClock({
-      content: wrapContent, room: this.room, crowd: this.crowd, media: this.media, words: this.words,
-      votes: () => this.wrap.results().q[vote.id].some(Boolean), results: () => this.wrap.results(),
+      content: wrapContent, room: this.room, crowd: this.crowd, media: this.media, results: () => this.wrap.results(),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
       save: (v) => (v ? ctx.storage.put(START_KEY, v) : ctx.storage.delete(START_KEY)),
@@ -95,7 +90,6 @@ export class ShowRoom extends DurableObject {
       this.clock.saved = (await ctx.storage.get(START_KEY)) || null;
       this.crowd.load(await ctx.storage.get(CROWD_KEY));
       await this.media.load();
-      await this.words.load([...await ctx.storage.list({ prefix: WORD_PREFIX })].map(([k, v]) => [k.slice(WORD_PREFIX.length), v]));
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
   }
@@ -168,12 +162,6 @@ export class ShowRoom extends DurableObject {
       }
       if (Number(request.headers.get('Content-Length')) > MAX_BYTES) return Response.json({ error: 'too big' }, { status: 413 });
       const bytes = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
-      if (request.method === 'POST' && url.pathname === '/api/wrap/word') {
-        let body = null;
-        if (bytes && bytes.length <= 4096) { try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* refused below */ } }
-        const [status, json] = await this.clock.phrase(body);
-        return Response.json(json, { status, headers: { 'Cache-Control': 'no-store' } });
-      }
       const [status, json] = await this.clock.admin(request.method, url.pathname, request.headers.get('x-key'), url.searchParams, bytes);
       return Response.json(json, { status, headers: { 'Cache-Control': 'no-store' } });
     }

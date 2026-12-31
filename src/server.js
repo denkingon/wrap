@@ -14,7 +14,6 @@ const { Wrap } = require('./wrap');
 const { Room, addStamps } = require('./room');
 const { Crowd } = require('./crowd');
 const { ShowClock } = require('./show-clock');
-const { Words } = require('./words');
 const { Media, ranged, MAX_BYTES } = require('./media');
 const wrapContent = require('../public/wrap/content.json');
 
@@ -60,24 +59,17 @@ function createServer(opts = {}) {
   }
 
   // Votes are kept in memory here; the Cloudflare version stores them.
-  const wrap = new Wrap(wrapContent, { canVote: (i) => words.canVote(i) });
+  const wrap = new Wrap(wrapContent);
   const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const room = new Room(() => wrapWss.clients);
   addStamps(room);
   const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {} });
   const kept = new Map();
-  const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
-  const media = new Media(store);
-  const vote = wrapContent.cards.find((c) => c.type === 'vote');
-  const words = new Words(store, vote.fill);
+  const media = new Media({ get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } });
   const clock = new ShowClock({
-    content: opts.wrapContent || wrapContent, room, crowd, media, words, votes: () => wrap.results().q[vote.id].some(Boolean), results: () => wrap.results(),
+    content: opts.wrapContent || wrapContent, room, crowd, media, results: () => wrap.results(),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
     saved: null, save: async () => {}, reset: async () => wrap.people.clear(),
-  });
-  app.post('/api/wrap/word', express.json({ limit: '4kb' }), async (req, res) => {
-    const [status, json] = await clock.phrase(req.body);
-    res.status(status).json(json);
   });
   app.get('/api/wrap/media/:id', async (req, res) => {
     const f = await media.read(req.params.id);

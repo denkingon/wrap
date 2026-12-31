@@ -128,6 +128,7 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 @keyframes bow { 0%, 100% { transform: none; } 45%, 60% { transform: translateY(14px) scaleY(.82); } }
 @media (max-height: 640px) {
   .card { padding-top: calc(62px + env(safe-area-inset-top)); }
+  [data-mode=wait] .stripes { height: 21%; }
   .body { gap: 13px; } .opt { min-height: 50px; padding: 7px 12px; } .opts { gap: 8px; } .chart { height: 84px; }
   .icons.one svg { width: 66px; } .icons.one.big svg { width: 82px; }
 }
@@ -200,7 +201,7 @@ header.dark #watching::before { background: #14783f; }
 .nick input { font: inherit; font-size: 18px; font-weight: 700; width: 100%; height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; color: #111; }
 .nick input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .go:disabled { opacity: .4; }
-#crowd { display: flex; flex-wrap: wrap; gap: 7px; max-height: 68px; overflow: hidden; }
+#crowd { display: flex; flex-wrap: wrap; gap: 7px; overflow: hidden; }
 .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; max-width: 100%; padding: 3px 11px 3px 9px; border-radius: 15px; background: rgba(255, 255, 255, .16); font-size: 14px; font-weight: 700; }
 .chip::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
 #crowd [hidden] { display: none; }
@@ -216,32 +217,9 @@ header.dark #watching::before { background: #14783f; }
 @media (max-width: 370px) { #stamps { padding-left: 4px; padding-right: 4px; } #stamps button { min-width: 42px; } #stamps .stamp { --s: 38px; } #stamps .word { --s: 33px; } }
 @media (max-width: 350px) { .blds .opt { font-size: 14px; padding: 8px; gap: 6px; } .blds .opt b { width: 22px; height: 22px; } #lang { padding: 0 10px; margin-left: 4px; } }
 
-/* The phrase of the year: sent while waiting, voted on during the show. */
-.phrase { display: flex; flex-direction: column; gap: 8px; }
-.phrase .ask { font-weight: 800; font-size: 18px; }
-.phrase .hint { font-size: 14px; line-height: 1.5; opacity: .88; }
-.phrase form, .phrase .sent { display: flex; gap: 8px; align-items: center; }
-.phrase [hidden] { display: none !important; }
-.phrase input { flex: 1; min-width: 0; height: 52px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; color: #111; font: 700 17px var(--body); }
-.phrase input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
-.phrase button { flex: none; min-height: 52px; padding: 0 20px; border-radius: 16px; background: #ffd23f; color: #111; font-weight: 800; font-size: 17px; }
-.phrase .sent { justify-content: space-between; padding: 8px 8px 8px 16px; border-radius: 16px; background: #222; }
-.phrase .sent small { display: block; font-size: 13px; opacity: .85; }
-.phrase .sent strong { font-size: 20px; overflow-wrap: anywhere; }
-.phrase .sent button { min-height: 44px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 15px; }
-.phrase .say { min-height: 1.4em; font-size: 14px; font-weight: 700; }
-.phrase .say.bad { color: #ffb4ae; }
-.many { gap: 7px; }
-.many .opt { min-height: 48px; padding: 6px 12px; border-radius: 14px; }
-.many .opt b { width: 30px; height: 30px; font-size: 15px; }
-.many .opt .tag { display: inline; margin-left: 8px; }
+
+/* The waiting screen. */
 [data-mode=wait] .t-cover .body { padding-top: 0; }
 [data-mode=wait] .left { font-size: clamp(48px, 15vw, 68px); }
 [data-mode=wait] .stripes { height: 13%; }
-@media (max-height: 720px) { [data-mode=wait] h1 { font-size: 40px; } [data-mode=wait] .left { font-size: 46px; } [data-mode=wait] .phrase .hint { display: none; } [data-mode=wait] .body { gap: 13px; } }
-@media (max-height: 640px) { .many { gap: 5px; } .many .opt { min-height: 40px; padding: 4px 10px; } }
-.phrase .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.phrase .chips button { min-height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; color: #111; font-size: 16px; }
-.phrase .chips button:active { transform: scale(.95); }
-@media (max-height: 640px) { .phrase .chips { gap: 6px; } .phrase .chips button { min-height: 40px; padding: 0 12px; font-size: 15px; } }
-@media (max-height: 640px) { [data-mode=wait] h1 { font-size: 28px; } [data-mode=wait] h1 span { display: inline; } [data-mode=wait] h1 span + span::before { content: " "; } [data-mode=wait] .t-cover .body { gap: 9px; } }
+@media (max-height: 720px) { [data-mode=wait] h1 { font-size: 40px; } [data-mode=wait] .left { font-size: 52px; } }

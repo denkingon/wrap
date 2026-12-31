@@ -25,7 +25,7 @@
   const mine = el('button', { class: 'chip mine', onclick: () => gate(true) });
   const more = el('span', { class: 'chip more', hidden: true });
   box.append(mine, more);
-  // As many as fit in two lines; the rest become a number.
+  // As many as fit in five lines (three on a short phone); the rest become a number.
   let fitting = false;
   function fit() {
     if (fitting) return;
@@ -36,7 +36,7 @@
       const all = [...box.children].filter((n) => n !== more && n !== mine);
       for (const n of all) n.hidden = false;
       more.hidden = true;
-      const limit = mine.offsetTop + mine.offsetHeight * 2.5;
+      const limit = mine.offsetTop + mine.offsetHeight * (innerHeight > 640 ? 6.3 : 3.9);
       const low = (n) => n.offsetTop + n.offsetHeight > limit;
       let show = all.findIndex(low);
       if (show < 0) return;
