@@ -77,7 +77,8 @@
   function face(kind) {
     const s = kindOf(kind);
     if (s.shape) return draw(s);
-    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, s.letter || s.emoji || s.word.map((x) => el('b', null, x)));
+    const spice = s.letter && window.WRAP_SPICE?.svg(kind);
+    const n = el('i', { class: 'stamp' + (s.emoji ? ' emo' : s.word ? ' word' : '') }, spice || s.letter || s.emoji || s.word.map((x) => el('b', null, x)));
     if (s.color) n.style.setProperty('--c', s.color);
     return n;
   }

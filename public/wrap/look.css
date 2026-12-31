@@ -104,6 +104,8 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 #gate .opt { flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; height: calc(var(--base) + var(--n, 0) * var(--grow) + var(--hop, 0px)); min-width: 0; padding: 12px 2px 10px; border: 0; border-radius: 20px 20px 0 0; background: var(--c); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; box-shadow: inset 0 5px 0 rgba(255, 255, 255, .3); transition: height .5s var(--pop), transform .28s var(--pop), filter .2s; transform-origin: bottom; overflow: hidden; animation: stand .6s var(--pop) backwards; animation-delay: calc(120ms + var(--i, 0) * 90ms); }
 #gate .opt > b { display: none; }
 #gate .opt::before { content: attr(data-letter); font: 400 64px/1 var(--head); letter-spacing: 0; }
+#gate .opt .spice { flex: none; width: 64px; height: 64px; margin: -4px 0 0; pointer-events: none; }
+#gate .opt:has(.spice)::before { display: none; }
 #gate .opt::after { content: attr(data-n); margin-top: auto; font: 400 20px/1 var(--head); letter-spacing: 0; }
 #gate .opt span { flex: none; }
 #gate .opt:nth-child(4) { color: #1d1000; }
@@ -117,6 +119,7 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .picking .t-cover .note { visibility: hidden; }
 #gate.picked h2 { display: none; }
 #gate.picked .opt:not(:last-child)::before { font-size: 46px; }
+#gate.picked .opt .spice { width: 44px; height: 44px; }
 #gate.picked .opt:not(:last-child)::after { display: none; }
 #gate.picked .opt:last-child { height: 40px; margin: 8px 8px 0; padding: 0; border-radius: 14px; }
 #gate.picked .nick { display: flex; gap: 6px; padding: 14px 16px 0; animation: rise .3s var(--slam) backwards; }
@@ -223,6 +226,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .t-quiz .locked.big .opt > span:not(.pct) { font-size: 36px; }
 .peers { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-wrap: wrap; place-content: center; gap: 3px; overflow: hidden; }
 .peers i { flex: none; width: var(--d); height: var(--d); display: grid; place-items: center; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 1px rgba(0, 0, 0, .4); color: #fff; font: 400 calc(var(--d) * .5)/1 var(--head); font-style: normal; animation: peer .42s var(--pop) both; animation-delay: var(--l); }
+.t-quiz .opt .peers .spice { position: static; display: block; width: calc(var(--d) * .84); height: calc(var(--d) * .84); margin: 0; }
+.t-quiz .opt .peers.tiny .spice { display: none; }
 .peers.tiny i { box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px rgba(0, 0, 0, .4); font-size: 0; }
 @keyframes peer { from { opacity: 0; transform: scale(0); } 55% { opacity: 1; transform: scale(1.5); } }
 .t-quiz .talk { animation: none; }
@@ -409,6 +414,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .ticket::after { content: ""; position: absolute; inset: auto 0 0; height: 12px; border-top: 4px solid #fff; background: linear-gradient(90deg, #ff3b2f 25%, #00b85c 0 50%, #7b4dff 0 75%, #ffb800 0); }
 .ticket .letter { position: absolute; z-index: -1; left: -10px; bottom: -34px; font: 400 230px/1 var(--head); color: rgba(255, 255, 255, .16); }
 .ticket.bare .letter { left: auto; right: 16px; top: 16px; bottom: auto; font-size: 128px; color: #fff; text-shadow: 0 .05em 0 rgba(0, 0, 0, .28); } /* nothing drawn */
+.ticket .letter .spice { display: block; width: 210px; height: 210px; margin: 0 0 20px 0; opacity: .34; }
+.ticket.bare .letter .spice { width: 128px; height: 128px; margin: 0; opacity: 1; filter: drop-shadow(0 5px 0 rgba(0, 0, 0, .28)); }
 .ticket .brand { display: block; font: 400 min(14px, 3.6vw)/1 var(--head); }
 .ticket strong { display: block; margin-top: 11px; font-size: min(50px, calc((100vw - 76px) * .44 / var(--n))); font-weight: 900; line-height: 1.15; white-space: nowrap; text-shadow: 0 3px 0 rgba(0, 0, 0, .28); }
 .ticket .drawn { position: absolute; right: 8px; top: 8px; height: 74%; aspect-ratio: 1; animation: hopping 1.9s ease-in-out infinite; transform-origin: 50% 90%; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .28)); }
@@ -454,6 +461,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 #stamps .plus { width: 44px; min-width: 44px; height: 44px; margin: 0 5px 0 3px; background: #ffe100; }
 .stamp b { font-weight: inherit; } .stamp.word { grid-auto-flow: column; justify-content: center; } /* one line in the air */
 .stamp { font-weight: 400; }
+.stamp .spice { display: block; width: 88%; height: 88%; }
 #air { position: absolute; inset: 0; }
 #sky .fly { will-change: transform; }
 .on:not(.still) #air .fly { translate: none; left: 0; bottom: 0; }

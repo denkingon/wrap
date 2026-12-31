@@ -407,7 +407,7 @@
       x.classList.toggle('tiny', d < 13);
       const had = [0, 0, 0, 0, 0];
       for (const n of [...x.children]) { const b = Number(n.dataset.b); if (++had[b] > all[i].filter((y) => y === b).length) { n.remove(); had[b]--; } }
-      content.buildings.forEach((b, k) => { for (let j = had[k]; j < all[i].filter((y) => y === k).length; j++) { const n = el('i', { 'data-b': k, style: `--c:${b.color}` }, 'PBRTH'[k]); fresh.push([x, n]); } });
+      content.buildings.forEach((b, k) => { for (let j = had[k]; j < all[i].filter((y) => y === k).length; j++) { const n = el('i', { 'data-b': k, style: `--c:${b.color}` }, window.WRAP_SPICE?.svg(k) || 'PBRTH'[k]); fresh.push([x, n]); } });
     });
     if (!fresh.length) return;
     fresh.sort(() => Math.random() - .5);
