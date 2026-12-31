@@ -1,6 +1,6 @@
 // A card of type "dig": everyone taps and digs one hole in the courtyard. It
-// goes down through the year, a month a bar of the music, to the night of the
-// first foot bath, and there the hot spring comes up. How deep the hole is
+// goes back from December, a month a bar of the music, to the night in July when
+// a hot spring was promised, and there it comes up. How deep the hole is
 // follows the shared clock, so that every phone shows the same place and nobody
 // can hold it up. The taps throw the earth about and are counted for everyone.
 // Server side: src/dig.js. Drawings: dig-art.js. Words: content.json.
@@ -12,14 +12,13 @@
   const LAYER = 300, ROCK = 210; // px
   const SEND = 500; // ms between two messages
   const MOST = 14; // taps in one message, as in src/dig.js
-  const UP = 250, OUT = 1750, BATH = 4600; // ms into the last part: the water comes, is out, is a bath
+  const UP = 250, OUT = 1750, BATH = 4100; // ms into the last part: the water comes, is out, is a bath
   const COLORS = ['#ff4a3d', '#1fae5f', '#7a5cff', '#ffb800', '#8a8f98'];
   const INK = '#1d1000', YELLOW = '#ffe100';
   // The ground of each month: earth, the hole in it, what lies about (small), how large the find is.
   const GROUND = {
     12: ['#d4e8ff', '#6f98cc', '❄️🎁🍨⛄', 150], 11: ['#ffc933', '#b87412', '🎮👠🍫🍂', 140], 10: ['#6d2fe0', '#3a1290', '🎃🚗👻💧', 186],
-    9: ['#ff5b2e', '#a82a0a', '🌽🎺🍖🔥', 168], 8: ['#0f74e0', '#083c86', '👻🍉🌻🐟', 236], 7: ['#19c9d6', '#0b7f95', '🏮🐈🗻🍧', 176],
-    6: ['#1faa4c', '#0b5e2a', '🏓🍙☔🐸', 140], 5: ['#b9e23c', '#6f9612', '🍓🐐🎇🌿', 196], 4: ['#ff9ec6', '#cc4a82', '🌸🍡🌅🥾', 200],
+    9: ['#ff5b2e', '#a82a0a', '🌽🎺🍖🔥', 168], 8: ['#0f74e0', '#083c86', '👻🍉🌻🐟', 236],
   };
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const out = (x) => 1 - (1 - clamp(x)) ** 3;
@@ -296,6 +295,7 @@
   let done = -1, rising = false;
   function digging(t, dt) {
     const D = depth(t), F = H * .6 + (1 - out(t / 700)) * H * .13, end = months.length * BAR;
+    const cut = t - end - 900, roomy = F > 345; // the words in the rock, once the last find is gone; the month above them, if it fits
     const wobble = still ? 0 : jolt;
     const cam = D - F + (still ? 0 : kick), i = at(D);
     g.save();
@@ -335,17 +335,17 @@
       g.globalAlpha = 1;
     }
     if (t > end) {
-      const s = t - end, q = s / (down - end), first = 900, w = c.rock.map(L), each = (down - end - first) / w.length; // once the last find is gone
-      const n = clamp(Math.floor((s - first) / each), 0, w.length - 1), u = pop((s - first - n * each) / 260);
-      if (s > first) line(w[n], W / 2 + (still ? 0 : rnd(-1, 1) * q * 4), Math.max(F - 150, 186), W - 40, 54 * (.6 + .4 * u) * (1 + q * .08), YELLOW);
+      const q = (t - end) / (down - end), w = c.rock.map(L), each = (down - end - 900) / w.length;
+      const n = clamp(Math.floor(cut / each), 0, w.length - 1), u = pop((cut - n * each) / 260);
+      if (cut > 0) line(w[n], W / 2 + (still ? 0 : rnd(-1, 1) * q * 4), roomy ? F - 102 : Math.max(F - 150, 186), W - (roomy ? 60 : 40), 54 * (.6 + .4 * u) * (1 + q * .08), YELLOW);
       jolt = Math.max(jolt, 2 + q * 7);
     }
     g.restore();
     // The month, always in the same place.
     // It changes with the find, not with the earth, so that the two always belong together.
-    if (t > 250 && t < end + 600) {
-      const which = Math.max(0, now), u = pop((now < 0 ? t - 250 : gone + (which ? 0 : BAR)) / 280), px = 58 * (.5 + .5 * u);
-      const name = monthName(months[which].m), z = px * clamp(W / 390, .85, 1.1);
+    if (t > 250 && (t < end + 600 || (cut > 0 && roomy))) {
+      const which = Math.max(0, now), u = pop((cut > 0 ? cut : now < 0 ? t - 250 : gone + (which ? 0 : BAR)) / 280), px = 58 * (.5 + .5 * u);
+      const name = monthName(cut > 0 ? c.rockMonth : months[which].m), z = px * clamp(W / 390, .85, 1.1);
       g.font = face(z);
       type(name, 14 + g.measureText(name).width / 2, Math.max(184, F - 168), z, YELLOW);
     }

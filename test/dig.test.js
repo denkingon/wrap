@@ -23,8 +23,9 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('everyone digs: a month is a bar of the music, and the rock takes the rest', () => {
   const c = content.cards[card], [, secs] = c.secs;
-  assert.deepStrictEqual(c.months.map((x) => x.m), [12, 11, 10, 9, 8, 7, 6, 5, 4]);
-  assert.ok(secs > c.months.length * 2);
+  assert.deepStrictEqual(c.months.map((x) => x.m), [12, 11, 10, 9, 8]);
+  assert.strictEqual(c.rockMonth, 7);
+  assert.strictEqual(secs, c.months.length * 2 + 4);
   assert.strictEqual(ask.to - ask.from, secs * 1000, 'never squeezed');
 });
 
