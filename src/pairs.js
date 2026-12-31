@@ -6,6 +6,7 @@
 //
 // Events:  pair  phone -> server  (asks); server -> phone  the state, see view()
 //          say   phone -> server  text;   server -> the match  said [p, text, time]
+//          Once a text is translated, the state comes again with { ja, en } after its time.
 //                or, to the writer only, unsaid: it had an obscene word and was not sent
 const { clean } = require('./text');
 const { rude } = require('./rude');
@@ -52,7 +53,7 @@ class Pairs {
     this.timer = null;
     const old = [...this.chats.keys()];
     this.reset();
-    await Promise.all([...old.map((k) => this.store.delete(CHAT + k)), this.save()]);
+    await Promise.all([...old.map((k) => this.store.delete(CHAT + k)), this.words?.clear('pair'), this.save()]);
   }
   // Called now and then: nothing is kept longer than promised.
   async tidy(now = Date.now()) { if (this.run && now >= this.run + KEEP) await this.clear(); }
@@ -97,10 +98,13 @@ class Pairs {
     const quiet = (x) => this.crowd.off || this.crowd.hidden.has(x.p);
     return {
       run: this.run, with: this.groups[k].filter((x) => x.p !== p).map((x) => ({ p: x.p, b: x.b, name: quiet(x) ? '' : x.name })),
-      off: this.off, msgs: this.off ? [] : this.chats.get(k) || [],
+      off: this.off, msgs: this.off ? [] : (this.chats.get(k) || []).map((m) => { const x = this.words?.get('pair', m[1]); return x ? [...m, x] : m; }),
     };
   }
   tell(ks) { for (const c of this.room.conns()) { const p = c.tag?.p; if (p && ks.has(this.of.get(p))) c.emit('pair', this.view(p)); } }
+
+  // These texts have a translation now (src/words.js).
+  translated(texts) { this.tell(new Set([...this.chats].filter(([, msgs]) => msgs.some((m) => texts.includes(m[1]))).map(([k]) => k))); }
 
   say(conn, text) {
     const p = conn.tag?.p;
@@ -114,6 +118,7 @@ class Pairs {
     this.chats.set(k, [...msgs, m]);
     this.store.put(CHAT + k, this.chats.get(k));
     for (const c of this.room.conns()) { const q = c.tag?.p; if (q && this.of.get(q) === k) c.emit('said', m); }
+    this.words?.want('pair', s);
   }
 
   stop() { clearTimeout(this.timer); this.timer = null; }

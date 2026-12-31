@@ -75,17 +75,20 @@ function createServer(opts = {}) {
   const made = new Made({ room, store });
   addStamps(room, undefined, made);
   // There is no translator here, unless a test brings one.
-  const words = new Words({ store, cards: (opts.wrapContent || wrapContent).cards, run: opts.translate, changed: (id) => writes.tell(id) });
+  const words = new Words({
+    store, cards: (opts.wrapContent || wrapContent).cards, run: opts.translate,
+    changed: (id, texts) => { if (id === 'pair') pairs.translated(texts); else { writes.translated(id); shouts.translated(id, texts); } },
+  });
   const writes = new Writes({ room, store, words, cards: (opts.wrapContent || wrapContent).cards });
   const draws = new Draws({ room, store });
-  const shouts = new Shouts({ room, store, cards: wrapContent.cards });
+  const shouts = new Shouts({ room, store, words, cards: wrapContent.cards });
   const pairs = new Pairs({
-    room, crowd, store, open: () => clock.over(), startAt: () => clock.startAt,
+    room, crowd, store, words, open: () => clock.over(), startAt: () => clock.startAt,
   });
   const clock = new ShowClock({
     content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => wrap.results(),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
-    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([writes.clear(), draws.clear(), shouts.clear(), pairs.clear()]); },
+    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), pairs.clear()]); },
   });
   app.get('/api/wrap/media/:id', async (req, res) => {
     const f = await media.read(req.params.id);
@@ -165,7 +168,7 @@ function createServer(opts = {}) {
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, room, crowd, made, writes, draws, shouts, pairs, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, crowd, made, words, writes, draws, shouts, pairs, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {

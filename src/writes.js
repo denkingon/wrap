@@ -88,10 +88,11 @@ class Writes {
     }, this.every);
     this.timer.unref?.();
   }
+  translated(id) { if (this.qs.has(id)) this.tell(id); }
   stop() { clearTimeout(this.timer); this.timer = null; }
 
   async clear() {
-    const gone = [this.words?.clear()];
+    const gone = [];
     for (const [id, q] of this.qs) {
       for (const p of q.people.keys()) gone.push(this.store.delete(PREFIX + id + ':' + p));
       q.people.clear();

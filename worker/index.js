@@ -96,12 +96,16 @@ export class ShowRoom extends DurableObject {
     addStamps(this.room, undefined, this.made);
     this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
     this.media = new Media(ctx.storage);
-    this.words = new Words({ store: ctx.storage, cards: wrapContent.cards, run: env.AI && ((messages, tries) => ask(env.AI, MODELS[tries - 1] || MODELS[0], messages)), changed: (id) => this.writes.tell(id) });
+    this.words = new Words({
+      store: ctx.storage, cards: wrapContent.cards,
+      run: env.AI && ((messages, tries) => ask(env.AI, MODELS[(tries - 1) % MODELS.length], messages)),
+      changed: (id, texts) => { if (id === 'pair') this.pairs.translated(texts); else { this.writes.translated(id); this.shouts.translated(id, texts); } },
+    });
     this.writes = new Writes({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
     this.draws = new Draws({ room: this.room, store: ctx.storage });
-    this.shouts = new Shouts({ room: this.room, store: ctx.storage, cards: wrapContent.cards });
+    this.shouts = new Shouts({ room: this.room, store: ctx.storage, words: this.words, cards: wrapContent.cards });
     this.pairs = new Pairs({
-      room: this.room, crowd: this.crowd, store: ctx.storage, open: () => this.clock.over(), startAt: () => this.clock.startAt,
+      room: this.room, crowd: this.crowd, store: ctx.storage, words: this.words, open: () => this.clock.over(), startAt: () => this.clock.startAt,
       later: (time) => ctx.storage.setAlarm(time + 1000), // see alarm()
     });
     this.clock = new ShowClock({
@@ -113,7 +117,7 @@ export class ShowRoom extends DurableObject {
       reset: async () => { // trial only
         await Promise.all([...this.wrap.people.keys()].map((id) => ctx.storage.delete(PERSON_PREFIX + id)));
         this.wrap.people.clear();
-        await Promise.all([this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.pairs.clear()]);
+        await Promise.all([this.words.clear(), this.writes.clear(), this.draws.clear(), this.shouts.clear(), this.pairs.clear()]);
       },
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -205,15 +209,12 @@ export class ShowRoom extends DurableObject {
 
     // TEMPORARY: compare the models on a trial deployment. Removed before the merge.
     if (url.pathname === '/api/wrap/compare' && this.env.WRAP_TRIAL === '1' && request.method === 'GET') {
-      const all = [...MODELS, '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
-      const model = all[Number(url.searchParams.get('m'))] || all[0];
-      const card = wrapContent.cards.find((c) => c.id === (url.searchParams.get('q') || 'wish'));
-      const texts = { wish: ['流しそうめん', '体育祭', 'なんもしない', '沖縄旅行', '鍋パ', 'Go skiing', 'karaoke all night', 'BBQ', '花火', '終電逃す', '한강 소풍', '朝までスマブラ'], borrow: ['炊飯器', '自転車の空気入れ', 'your notes', '充電器', '彼女', 'iron', 'スーツ', '台車'], spot: ['ソウルの実家', '夜行バスの中', "grandma's house", 'バイト先', 'スキー場', 'airport'] }[card.id];
-      const jobs = texts.flatMap((t) => wordsMod.needs(t).map((to) => [t, to]));
+      // The real way, without a phone: ?q=<card>&t=<text>|<text>
+      const q = url.searchParams.get('q') || 'wish', texts = (url.searchParams.get('t') || '').split('|').slice(0, 12).map((x) => x.slice(0, 100));
       const t0 = Date.now();
-      let reply, error;
-      try { reply = await ask(this.env.AI, model, wordsMod.messages(card, jobs), 25000); } catch (e) { error = String(e?.message || e); }
-      return Response.json({ model, ms: Date.now() - t0, error, list: wordsMod.parse(reply, jobs.length)?.map((x, i) => jobs[i][0] + ' > ' + x), reply: wordsMod.parse(reply, jobs.length) ? undefined : reply });
+      for (const t of texts) this.words.want(q, t);
+      while (this.words.queue.size && Date.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 50));
+      return Response.json({ ms: Date.now() - t0, used: this.words.used, list: texts.map((t) => ({ text: t, ...this.words.get(q, t) })) });
     }
 
     if (url.pathname.startsWith('/api/wrap/')) {

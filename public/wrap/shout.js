@@ -37,21 +37,22 @@
       input.placeholder = t(UI.ph, lang);
       input.setAttribute('aria-label', t(UI.ph, lang));
       go.textContent = t(UI.send, lang);
-      for (const n of rows.values()) n.lastChild.textContent = say(n.text);
+      for (const n of rows.values()) n.lastChild.textContent = say(n);
     }
     // The ones to tap are sent in Japanese and shown in either language.
-    const say = (text) => t(quick.find((x) => x.ja === text) || text, opts.lang());
+    // What people wrote comes a second time, with a translation.
+    const say = ({ text, other }) => { const q = quick.find((x) => x.ja === text); return q ? t(q, opts.lang()) : other?.[opts.lang()] || text; };
 
     return {
       box, relang,
       busy: () => document.activeElement === input,
       got(all) {
-        for (const [n, p, b, text] of all) {
+        for (const [n, p, b, text, other] of all) {
           if (text === null) { rows.get(n)?.remove(); rows.delete(n); continue; }
-          if (rows.has(n)) continue;
+          if (rows.has(n)) { const row = rows.get(n); if (other) { row.other = other; row.lastChild.textContent = say(row); } continue; }
           const name = p === crowd.me.p ? crowd.me.name : crowd.nameOf(p);
-          const row = el('p', { class: p === crowd.me.p ? 'mine' : null, style: `--c:${opts.buildings[b]?.color}` }, name && el('small', null, name), el('span', null, say(text)));
-          row.text = text;
+          const row = el('p', { class: p === crowd.me.p ? 'mine' : null, style: `--c:${opts.buildings[b]?.color}` }, name && el('small', null, name), el('span', null, say({ text, other })));
+          Object.assign(row, { text, other });
           rows.set(n, row);
           log.prepend(row); // the box is upside down, so it stays at the newest one
         }
