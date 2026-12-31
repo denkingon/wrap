@@ -50,7 +50,7 @@
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
     done: { ja: 'できた', en: 'Done' },
-    sound: { ja: '音を出す', en: 'Turn on sound' },
+    play: { ja: '動画を再生', en: 'Play the video' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
 
@@ -131,15 +131,18 @@
   const showing = () => mode === 'live' && now.phase === 'show';
 
   // A newer version is out (live.v in content.json): load it, not all phones at
-  // once and not while someone types or answers.
+  // once and not while someone types or answers. A phone that loads again stays
+  // silent until it is touched. So while music plays on the waiting screen, wait
+  // until its owner has been away and comes back, or until ten minutes before.
   let renewing = null;
+  const listening = () => mode === 'wait' && startAt - Date.now() - offset > 600000 && window.WRAP_SOUND?.playing;
+  const reload = () => { store.set('renewed', Date.now()); location.reload(); };
   function renew() {
     if (renewing) return;
     renewing = setTimeout(() => {
       renewing = null;
-      if (asking() || document.hidden || document.activeElement?.matches('input, textarea') || Date.now() - (store.get('renewed') || 0) < 60000) return renew();
-      store.set('renewed', Date.now());
-      location.reload();
+      if (listening() || asking() || document.hidden || document.activeElement?.matches('input, textarea') || Date.now() - (store.get('renewed') || 0) < 60000) return renew();
+      reload();
     }, 1000 + Math.random() * 7000);
   }
 
@@ -573,7 +576,7 @@
     },
     finale() {
       const from = mode === 'live' ? startAt + now.from - offset : Date.now();
-      const loud = btn(u('sound'), () => {}, 'solid small loud'); // any touch turns the sound on
+      const loud = btn(u('play'), () => {}, 'solid small loud'); // any touch starts it (finale.js)
       loud.hidden = true;
       if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id);
       setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
@@ -735,7 +738,10 @@
     sock.on('sync', (info) => clockFrom(info, info.sent));
     sock.on('totals', (t) => { if (cards) onTotals(t); });
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (renewing && mode === 'wait' && !document.activeElement?.matches('input, textarea') && Date.now() - (store.get('renewed') || 0) > 60000) reload(); else tick();
+  });
 
   function jump(to) {
     const dir = to >= pos ? 'fwd' : 'back';
