@@ -12,7 +12,9 @@ const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
 const { Wrap } = require('./wrap');
 const { Room, addStamps } = require('./room');
-const { Crowd } = require('./crowd');
+const { Crowd, publicId } = require('./crowd');
+const { Writes } = require('./writes');
+const { Pairs } = require('./pairs');
 const { ShowClock } = require('./show-clock');
 const { Media, ranged, MAX_BYTES } = require('./media');
 const wrapContent = require('../public/wrap/content.json');
@@ -65,11 +67,17 @@ function createServer(opts = {}) {
   addStamps(room);
   const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {} });
   const kept = new Map();
-  const media = new Media({ get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } });
+  const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
+  const media = new Media(store);
+  const writes = new Writes({ room, store, cards: wrapContent.cards });
+  const pairs = new Pairs({
+    room, crowd, store, wrote: (p) => writes.of(p), open: () => clock.reached('pair'), startAt: () => clock.startAt,
+    answers: () => new Map([...wrap.people].map(([id, a]) => [publicId(id), wrap.shared(a)])),
+  });
   const clock = new ShowClock({
-    content: opts.wrapContent || wrapContent, room, crowd, media, results: () => wrap.results(),
+    content: opts.wrapContent || wrapContent, room, desks: { crowd, writes, pairs }, media, results: () => wrap.results(),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
-    saved: null, save: async () => {}, reset: async () => wrap.people.clear(),
+    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([writes.clear(), pairs.clear()]); },
   });
   app.get('/api/wrap/media/:id', async (req, res) => {
     const f = await media.read(req.params.id);
@@ -77,7 +85,7 @@ function createServer(opts = {}) {
     const r = ranged(f.bytes, f.type, req.headers.range);
     res.status(r.status).set(r.headers).end(r.body && Buffer.from(r.body));
   });
-  app.all(['/api/wrap/show', '/api/wrap/crowd', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
+  app.all(['/api/wrap/show', '/api/wrap/crowd', '/api/wrap/writes', '/api/wrap/pairs', '/api/wrap/media', '/api/wrap/media/:id'], express.raw({ type: () => true, limit: MAX_BYTES }), async (req, res) => {
     const bytes = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : null;
     const [status, json] = await clock.admin(req.method, req.path, req.get('x-key'), new URLSearchParams(req.query), bytes);
     res.status(status).json(json);
@@ -140,11 +148,13 @@ function createServer(opts = {}) {
     hub.stop();
     clock.stop();
     crowd.stop();
+    writes.stop();
+    pairs.stop();
     for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, room, crowd, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, crowd, writes, pairs, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {

@@ -28,7 +28,7 @@
       el('i', { style: `--c:${s.colors[i % s.colors.length]};--x:${(Math.random() * 100).toFixed(1)}%;--w:${(2.6 + Math.random() * 2.6).toFixed(2)}s;--l:${(Math.random() * 2.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg` }));
     return [el('div', { class: 'confetti', 'aria-hidden': 'true' }, bits),
       el('div', { class: 'stripes', 'aria-hidden': 'true' }, [62, 100, 44, 82].map((h, i) => el('i', { style: `height:${h}%;background:${s.colors[i]};--i:${i}` }))),
-      el('div', { class: 'hello', role: 'status' }, el('strong', null, '2027'), el('h2', null, t(UI.happy, s.lang))),
+      el('div', { class: 'greet', role: 'status' }, el('strong', null, '2027'), el('h2', null, t(UI.happy, s.lang))),
       el('button', { class: 'shut', onclick: () => { closed = s.at; draw(); } }, t(UI.close, s.lang))];
   }
 

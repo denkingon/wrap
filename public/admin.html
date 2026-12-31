@@ -52,6 +52,16 @@
     <button class="go ghost" id="names">名前を全部かくす</button>
     <div class="stack" id="people"></div>
   </section>
+  <section>
+    <h2>みんなが書いた言葉</h2>
+    <p class="note">消すと、全員の画面と結果から消えます。</p>
+    <div class="stack" id="writes"></div>
+  </section>
+  <section>
+    <h2>ペアのチャット</h2>
+    <p class="note" id="pstate"></p>
+    <button class="go ghost" id="pairs">チャットを全部止める</button>
+  </section>
 </main>
 <script>
 (function () {
@@ -126,6 +136,36 @@
   $('names').addEventListener('click', () => names({ action: 'names', on: !!crowd?.off }, crowd?.off ? '名前を出しました。' : '名前をかくしました。'));
   names({ action: 'list' });
   setInterval(() => { if (!document.hidden) names({ action: 'list' }); }, 5000);
+
+  let writes = '', titles = {}, chat = null;
+  fetch('/wrap/content.json').then((r) => r.json()).then((c) => { for (const x of c.cards) if (x.type === 'write') titles[x.id] = x.title.ja; }).catch(() => {});
+  async function words(o, done) {
+    try {
+      const all = await api('POST', 'writes', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(all) === writes) return;
+      writes = JSON.stringify(all);
+      $('writes').replaceChildren(...all.flatMap((q) => [Object.assign(document.createElement('h3'), { textContent: `${titles[q.id] || q.id}（${q.people}人）` }), ...q.list.map((w) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const t = document.createElement('span'); t.textContent = `${w.text}（${w.n}人）`; if (w.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = w.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => words({ action: w.hidden ? 'show' : 'hide', id: q.id, key: w.key }, w.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      })]));
+    } catch (e) { if (done) say(e.message); }
+  }
+  async function pairs(o, done) {
+    try {
+      chat = await api('POST', 'pairs', JSON.stringify(o));
+      if (done) say(done);
+      $('pstate').textContent = `${chat.pairs}組できて、${chat.talking}組が話しています。中身はここでも見られません。`;
+      $('pairs').textContent = chat.off ? 'チャットを再開する' : 'チャットを全部止める';
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'チャットを再開しました。' : 'チャットを止めました。'));
+  const both = () => { words({ action: 'list' }); pairs({ action: 'list' }); };
+  setTimeout(both, 300);
+  setInterval(() => { if (!document.hidden) both(); }, 5000);
 
   async function shrink(file) {
     const url = URL.createObjectURL(file);

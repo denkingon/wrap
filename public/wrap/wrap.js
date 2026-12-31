@@ -48,6 +48,8 @@
     trialStart: { ja: '試し用：10秒後に始める', en: 'Trial: start in 10 seconds' },
     trialBack: { ja: '試し用：待つ画面に戻す', en: 'Trial: back to the waiting screen' },
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
+    writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
+    toPair: { ja: 'ペアと話す', en: 'Talk to your match' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
 
@@ -73,6 +75,8 @@
   const clock = document.getElementById('clock');
   const final = document.getElementById('final');
   const crowd = window.WRAP_CROWD;
+  const writing = window.WRAP_WRITE;
+  const pair = window.WRAP_PAIR;
 
   const L = (x) => t(x, lang);
   const u = (k, v = {}) => L(UI[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
@@ -96,7 +100,7 @@
     return Math.max(0, cards.findIndex((c) => keyOf(c) === key));
   }
   // A question added after this phone had already gone past it.
-  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && answers[c.id] === undefined && !seen.has(c.id));
+  const missed = (before) => cards.findIndex((c, i) => i < before && c.id && c.type !== 'write' && answers[c.id] === undefined && !seen.has(c.id));
 
   // ---------- the shared show ----------
   const T = window.WRAP_TIMELINE;
@@ -124,6 +128,8 @@
       if (mode === 'self') pos = 0;
       for (const k of Object.keys(answers)) if (k !== 'bld') delete answers[k];
       seen.clear();
+      writing.reset();
+      pair.reset();
       for (const k of ['answers', 'seen', 'done', 'card']) store.set(k, k === 'answers' ? answers : null);
       if (answers.bld !== undefined) sync(); // the votes were cleared there too
     }
@@ -148,7 +154,9 @@
     }
     loading = false;
   }
-  const hidden = (c) => (c.type === 'photos' && !media.length) || (c.type === 'start' && mode !== 'live');
+  // After the show there is a pair for a day, also for those who come in late.
+  const pairOpen = () => mode === 'live' || (now.k === 'end' && !!sock && Date.now() + offset < startAt + 24 * 3600e3);
+  const hidden = (c) => (c.type === 'photos' && !media.length) || (c.type === 'start' && mode !== 'live') || (c.type === 'pair' && !pairOpen());
 
   let awake = null;
   async function keepAwake(on) {
@@ -172,13 +180,21 @@
         const c = cards[pos];
         if (now.phase === 'show' && c.type === 'quiz' && answers[c.id] === undefined) { seen.add(c.id); store.set('seen', [...seen]); }
         render(moved && c.type !== 'start' ? 'fwd' : 'stay');
-        if (now.phase === 'show' && c.id && !sock?.connected) sync().then(() => { if (cards[pos] === c) render('live'); });
+        if (now.phase === 'show' && c.id && c.type !== 'write' && !sock?.connected) sync().then(() => { if (cards[pos] === c) render('live'); });
       }
     } else if (now.k === 'wait') {
       if (wasMode === 'live' || (mode === 'self' && pos === 0)) { mode = 'wait'; pos = 0; render(wasMode === 'live' ? 'back' : 'live'); }
     } else if (mode !== 'self') {
       mode = 'self';
-      if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
+      if (now.k === 'end' && wasMode === 'live' && cards[pos].type === 'pair') {
+        // The show ends here, the talking goes on: leave the card as it is.
+        store.set('card', 'pair');
+        store.set('done', true);
+        const node = stage.lastElementChild;
+        node.querySelectorAll(':scope > .go').forEach((x) => x.remove());
+        node.append(resultsBtn());
+        chrome();
+      } else if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
       else { pos = 0; render('live'); }
     }
     midnight();
@@ -241,6 +257,8 @@
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
+  const resultsBtn = () => btn(u('toResults'), () => jump(cards.length - 1), 'ghost small');
+  const pairBtn = () => pairOpen() && pair.has() && btn(u('toPair') + (pair.unread ? ` (${pair.unread})` : ''), () => jump(cards.findIndex((c) => c.type === 'pair')));
   function icon(k) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 200 200');
@@ -341,6 +359,7 @@
           wait && crowd.box),
         el('div', { class: 'stack' },
           trialBtn(),
+          !wait && pairBtn(),
           wait ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
           !wait && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
@@ -386,6 +405,32 @@
       body.append(...parts);
       return [body, nextBtn()];
     },
+    // A poll: afterwards everyone is a dot in the colour of their building.
+    poll(c) {
+      const r = choiceList(c);
+      if (r.open) return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), r.list, status(c))];
+      const by = online && totals?.by?.[c.id];
+      let k = 0;
+      const places = by && c.choices.map((ch, i) => {
+        const n = sum(by[i]);
+        let me = i === r.mine;
+        const dots = by[i].flatMap((m, b) => Array.from({ length: m }, () => {
+          const you = me && b === answers.bld;
+          if (you) me = false;
+          return el('i', { class: you ? 'me' : null, style: `--c:${content.buildings[b].color};--i:${k++}` });
+        }));
+        return el('div', { class: 'place' + (n ? '' : ' empty') }, el('p', null, el('span', null, L(ch)), el('b', null, u('people', { n }))), n > 0 && el('div', { class: 'spots' }, dots));
+      });
+      return [el('div', { class: 'body' + (r.total > 90 ? ' many' : '') }, h2(c.title), places, offlineNote()), nextBtn()];
+    },
+    write(c) {
+      const open = mode !== 'live' || asking();
+      return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
+    },
+    pair() {
+      pair.ask();
+      return [pair.box, mode !== 'live' && resultsBtn()];
+    },
     number(c) {
       const mine = answers[c.id];
       if (asking() && mine !== undefined) {
@@ -427,18 +472,25 @@
     },
     bow(c) {
       return [el('div', { class: 'body' }, el('div', { class: 'emoji bowing' }, c.emoji), rise(h2(c.title), 6)),
-        mode !== 'live' && btn(u('toResults'), () => go(1))];
+        mode !== 'live' && btn(u(pairOpen() ? 'next' : 'toResults'), () => go(1))];
     },
     results() {
       const qs = quizzes();
       const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/';
       const body = el('div', { class: 'body res' });
+      if (pairBtn()) body.append(pairBtn());
       body.append(el('section', null,
         el('h3', null, u('score')),
         el('div', { class: 'score' }, score(), el('small', null, ' / ' + qs.length)),
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
+
+      for (const c of cards.filter((x) => x.type === 'write').reverse()) {
+        const list = writing.list(c.id);
+        const top = list[0]?.n;
+        if (top) body.append(section(c.title, list.map((x) => row(x.text, pct(x.n, top), u('people', { n: x.n }), x.mine, '#14783f'))));
+      }
 
       const w = winner();
       body.append(el('section', null, el('h3', null, u('game')), el('div', { class: 'score' }, w ?? '－'),
@@ -486,6 +538,12 @@
     const drop = () => olds.forEach((x) => x.remove());
     if (how === 'fwd') setTimeout(drop, 430); else drop();
     olds.forEach((x) => { x.inert = true; });
+    chrome();
+  }
+  // Everything around the card.
+  function chrome() {
+    const c = cards[pos];
+    const node = stage.lastElementChild;
     // Where the running bars are, also when a card is drawn again half way.
     const gone = mode === 'live' ? `--d:${now.to - now.from}ms;--l:${startAt + now.from - Date.now() - offset}ms` : null;
     bar.replaceChildren(...cards.flatMap((x, i) => {
@@ -518,7 +576,7 @@
     online = true;
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
-    if (showing() && cards[pos].id) render('live');
+    if (showing() && cards[pos].id && cards[pos].type !== 'write') render('live');
   }
   if (sock) {
     sock.on('connect', () => { for (let i = 0; i < 5; i++) setTimeout(() => sock.emit('sync', Date.now()), i * 250); });
@@ -539,8 +597,21 @@
   const go = (d) => jump(pos + d);
 
   back.addEventListener('click', () => go(-1));
-  function setLang(k) { lang = k; store.set('lang', k); render('live'); crowd.relang(); if (line) midnight(); }
+  function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); render('live'); crowd.relang(); if (line) midnight(); }
   langBtn.addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
+
+  // While someone types, the page is only as tall as what the keyboard leaves.
+  const view = window.visualViewport;
+  function typing() {
+    const on = document.activeElement?.tagName === 'INPUT' && stage.contains(document.activeElement);
+    app.classList.toggle('typing', on);
+    app.style.height = on && view ? view.height + 'px' : '';
+    app.style.transform = on && view && view.offsetTop ? `translateY(${view.offsetTop}px)` : '';
+    if (on) pair.bottom();
+  }
+  for (const e of ['focusin', 'focusout']) document.addEventListener(e, () => setTimeout(typing));
+  view?.addEventListener('resize', typing);
+  view?.addEventListener('scroll', typing);
 
   (async function boot() {
     try {
@@ -552,6 +623,13 @@
       stage.textContent = u('loadFail');
       return;
     }
+    writing.start({ cards, lang: () => lang });
+    pair.start({
+      lang: () => lang, buildings: content.buildings,
+      answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
+      onNews() { if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
+      visible: () => cards[pos].type === 'pair' && !document.hidden,
+    });
     render();
     crowd.start({
       id, b: answers.bld, buildings: content.buildings, title: content.cards.find((c) => c.type === 'building').title,

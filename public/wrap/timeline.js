@@ -8,11 +8,11 @@
   'use strict';
   // Seconds per card. Questions have [time to answer, time to see the result].
   const SECS = {
-    quiz: [16, 9], number: [20, 10],
-    start: 3, stat: 7, people: 8, tags: 8, farewell: 8, bow: 8,
+    quiz: [18, 11], number: [24, 12], poll: [13, 10], write: [32, 12],
+    start: 3, stat: 8, people: 9, tags: 9, farewell: 9, bow: 8, pair: 25,
   };
-  const TARGET = 300; // seconds for the whole show
-  const MEDIA_SHARE = 0.4; // photos and videos take at most this much of it
+  const TARGET = 480; // seconds for the whole show
+  const MEDIA_SHARE = 0.21; // photos and videos take at most this much of it
 
   function build(cards, media, target) {
     target = target || TARGET;
@@ -30,7 +30,7 @@
     const sum = (want) => parts.reduce((t, p) => t + (!!p.media === want ? p.secs : 0), 0);
     const inMedia = sum(true);
     const mk = inMedia ? Math.min(1, (target * MEDIA_SHARE) / inMedia) : 1;
-    const ck = Math.min(1.35, Math.max(0.8, (target - inMedia * mk) / sum(false)));
+    const ck = Math.min(1.15, Math.max(0.8, (target - inMedia * mk) / sum(false)));
     let at = 0;
     const steps = parts.map((p) => {
       const ms = Math.round(p.secs * (p.media ? mk : ck)) * 1000;

@@ -140,6 +140,7 @@
   window.WRAP_CROWD = {
     me, box,
     nameOf: (p) => people.get(p)?.name || '',
+    isHere: (p) => people.has(p),
     onChange(fn) { watchers.push(fn); },
     here(n) { here = n; drawHere(); },
     relang: changed,

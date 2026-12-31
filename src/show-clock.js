@@ -17,7 +17,8 @@ async function sha256(text) {
 }
 
 class ShowClock {
-  // opts: { content, room, crowd, media, results(), trial, keyHash, saved, save(v), reset(), saveRun(r) }
+  // opts: { content, room, media, results(), desks, trial, keyHash, saved, save(v), reset(), saveRun(r) }
+  // desks: what /admin can look after at /api/wrap/<name>, each with admin(body).
   // saved: a start time set from /admin; it wins over the one in content.json.
   constructor(opts) {
     Object.assign(this, opts);
@@ -32,9 +33,14 @@ class ShowClock {
   info() {
     return { now: Date.now(), startAt: this.startAt, trial: !!this.trial, media: this.media.items, run: this.run };
   }
-  running() {
-    const line = T.build(this.content.cards, this.media.items, this.content.live?.secs);
-    return T.at(line, this.startAt, Date.now()).k === 'live';
+  at(time = Date.now()) {
+    return T.at(T.build(this.content.cards, this.media.items, this.content.live?.secs), this.startAt, time);
+  }
+  running() { return this.at().k === 'live'; }
+  // Has this card come up (or the show ended)? Phones can be a moment ahead.
+  reached(type) {
+    const x = this.at(Date.now() + 2000);
+    return x.k === 'end' || (x.k === 'live' && x.i >= this.content.cards.findIndex((c) => c.type === type));
   }
   // A phone that was closed while a trial went back to zero still sends its old
   // answers. It clears them once it sees the new run in the reply.
@@ -79,10 +85,11 @@ class ShowClock {
       if (v !== undefined) { this.saved = v; await this.save(v); this.tell(); this.changed(); }
       return [200, { ...this.info(), planned: this.planned, here: this.room.size }];
     }
-    if (path === '/api/wrap/crowd' && method === 'POST') {
+    const desk = path.slice('/api/wrap/'.length);
+    if (method === 'POST' && this.desks && Object.hasOwn(this.desks, desk)) {
       let b = null;
       try { b = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* handled there */ }
-      return this.crowd.admin(b);
+      return this.desks[desk].admin(b);
     }
     // Adding or removing a photo moves everything after it, so not mid-show.
     if (this.running()) return [409, { error: 'running' }];
