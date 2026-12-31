@@ -16,6 +16,14 @@ html, body { background: #0d0a12; }
 .purple { background: #5a17e8; } .green { background: #008f4c; } .night { background: #080b24; } .pink { background: #f0146c; }
 .yellow { background: #ffc41f; color: #1d1000; }
 
+/* ---------- the first moment ---------- */
+/* The title stands there from the first paint on, before any script has run,
+   exactly where the waiting screen will have it. The words are in here because
+   LINE shows the first ones it finds in index.html. */
+#stage:empty::before { content: "H Village\A Wrap 2026"; position: absolute; left: 22px; top: calc(74px + env(safe-area-inset-top)); margin-top: -.06em; color: #fff; font: 400 clamp(42px, 13.4vw, 66px)/1.12 var(--head); letter-spacing: -.02em; white-space: pre; text-shadow: .035em .035em 0 #ff3b2f, .07em .07em 0 #ffb800, .105em .105em 0 #00b85c, .14em .14em 0 #7b4dff; }
+#app:not([data-mode]) header { visibility: hidden; }
+[data-mode=self] .t-cover h1:only-child { margin-top: -6vh; } /* until the server has answered */
+
 /* ---------- layers ---------- */
 #powder, #deep, #bits, #flash { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #powder, #deep { z-index: 0; }
@@ -394,7 +402,7 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .t-quiz .big .opt > span:not(.pct) { font-size: 52px; }
   .asking .card { padding-top: calc(108px + env(safe-area-inset-top)); }
   #clock { height: 42px; margin-top: 3px; } #clock span, #clock b { height: 42px; } #clock b { font-size: 28px; }
-  [data-mode=wait] h1 { font-size: 46px; }
+  [data-mode=wait] h1, .t-cover h1:only-child, #stage:empty::before { font-size: 46px; }
   .on .p-ask .body { gap: 10px; }
 }
 @media (max-height: 640px) {
@@ -413,7 +421,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .bigpick .num { height: 130px; font-size: 84px; border-radius: 32px; }
   #gate { --base: 108px; --grow: 50px; } #gate h2 { font-size: 26px; } #gate .opt { font-size: 12px; } #gate .opt::before { font-size: 52px; } #gate .opt:last-child { height: 42px; font-size: 14px; }
   #gate.picked { --base: 70px; --grow: 12px; } #gate.picked .opt:not(:last-child)::before { font-size: 36px; } #gate.picked .opt:last-child { height: 36px; } #gate.picked .nick { padding-top: 10px; } #gate .nick input { height: 48px; } #gate.picked > .go { min-height: 54px; margin-top: 10px; font-size: 22px; }
-  [data-mode=wait] h1 { font-size: 34px; } [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; }
+  [data-mode=wait] h1, .t-cover h1:only-child, #stage:empty::before { font-size: 34px; } #stage:empty::before { top: calc(62px + env(safe-area-inset-top)); }
+  [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; }
   .t-farewell .lines { gap: 13px; } .t-farewell .lines h2 { font-size: 24px; }
 }
 @media (max-width: 350px) {
