@@ -563,6 +563,17 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .map text.japan { font: 400 2.5px/1 var(--head); fill: #fff; }
 .on .map-places button[aria-pressed=true] { background: #fff; color: #0d0a12; box-shadow: 0 0 0 4px #ffe100; }
 .map .halo { opacity: .42; }
+/* Everyone's line home, and how far the farthest is (map.js, tie). */
+.map .ties path { fill: none; stroke-width: .34; stroke-linecap: round; stroke-dasharray: 1; opacity: .75; }
+.map .ties .top { stroke-width: .62; opacity: 1; }
+.map .far { position: absolute; left: 0; top: 27%; max-width: 52%; display: flex; flex-direction: column; gap: 2px; pointer-events: none; transform-origin: 0 50%; color: #fff; font-weight: 800; font-size: 14px; line-height: 1.35; white-space: pre-line; text-shadow: 0 0 6px #0d0a12, 0 0 3px #0d0a12; }
+.map .far[hidden] { display: none; }
+.map .far b { font: 400 clamp(25px, 8.4vw, 36px)/1.15 var(--head); color: #ffe100; white-space: nowrap; }
+.map .far small { font-size: 13px; }
+.map .far.wide { top: 5%; max-width: none; font-size: 17px; }
+.map .far.wide b { font-size: clamp(34px, 12vw, 52px); }
+.map .far.wide small { font-size: 15px; }
+@media (max-height: 640px) { .map .far { font-size: 12.5px; max-width: 47%; } .map .far b { font-size: 21px; } .map .far small { font-size: 12px; } .map .far.wide { top: 1%; font-size: 15px; } .map .far.wide b { font-size: 34px; } }
 
 /* ---------- a title that fills the screen ---------- */
 .on .slam { margin: auto 0; font-weight: 400; line-height: 1.12; color: #fff; text-shadow: .035em .035em 0 #7a0038, .07em .07em 0 #7a0038; letter-spacing: -.03em; }
