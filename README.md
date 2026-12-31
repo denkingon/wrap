@@ -9,6 +9,7 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 
 - Text, questions and answers: `public/wrap/content.json` (every text needs `ja` and `en`). Page: `public/wrap/`.
 - Totals: `GET` / `POST /api/wrap`, logic in `src/wrap.js`. One set of answers per device; the first answer counts.
+- Raise `live.v` in `content.json` with every release: phones that are open reload themselves when the server has a higher one.
 - The shared show: at `live.startAt` in `content.json` every open phone moves through the cards at the same moment, for about `live.secs` seconds. Before that people see a countdown, afterwards everyone can go at their own pace. Timing: `public/wrap/timeline.js`. Server side: `src/show-clock.js`.
 - `/admin#<key>`: change the start time on the day, start now, and add photos and short videos (kept in storage, not in git; `src/media.js`). The key works when its SHA-256 is set as `KEY_HASH`; without it `/admin` can change nothing.
 - Preview URLs run with `WRAP_TRIAL=1`: a start button on the cover, `/admin` without a key, and every start clears the votes. Production must never have it.
