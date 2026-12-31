@@ -605,7 +605,7 @@
     draw(c) {
       const open = mode === 'live' ? asking() : !drawing.has();
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), open && h2(c.title), drawing.box(open, mode === 'live' ? now.left : 0)),
-        mode !== 'live' && (open ? btn(u('done'), () => { drawing.finish(); if (drawing.has()) render('stay'); }) : nextBtn())];
+        mode !== 'live' && (open ? btn(u('done'), () => { drawing.finish(); if (drawing.has()) render('stay'); else go(1); }) : nextBtn())];
     },
     number(c) {
       const mine = answers[c.id];
@@ -831,7 +831,7 @@
   function jump(to) {
     const dir = to >= pos ? 'fwd' : 'back';
     pos = Math.max(0, Math.min(cards.length - 1, to));
-    if (hidden(cards[pos])) pos += dir === 'fwd' ? 1 : -1;
+    while (hidden(cards[pos])) pos += dir === 'fwd' ? 1 : -1; // several in a row; the first and last never are
     shot = 0;
     if (pos > 0) store.set('card', keyOf(cards[pos]));
     render(dir);

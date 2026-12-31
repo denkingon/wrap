@@ -11,7 +11,7 @@ const MAX_FINALE_SECS = 90; // the closing video, one at most, plays in full
 const PHOTO_SECS = 5;
 const PLACES = ['onsen', 'song']; // a photo that belongs on a card ("photo" in content.json), one each
 // 'song' is not a photo but the music of the whole Wrap, an .m4a laid out as sound.js wants it.
-const MAX_SONG = 1024 * 1024; // every phone loads it
+const MAX_SONG = 3 * 1024 * 1024; // every phone loads it
 
 function sniff(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
