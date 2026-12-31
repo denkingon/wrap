@@ -68,7 +68,8 @@ class Room {
 // together as [p, kind, n], where p says who (src/crowd.js) and kind is the
 // building's number, a name from EXTRA or the id of a made one. Phones can only draw so many, so a big
 // crowd's taps are sampled and the messages stay small.
-const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat', 'sign']; // same order as public/wrap/stamps.js
+const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat', 'sign', 'yoisho']; // same order as public/wrap/stamps.js
+const BEFORE = EXTRA.length; // what a page opened before the last one was added sends
 const STAMP_MAX = 10; // of one kind in one message
 const STAMP_EVERY = 200; // ms
 const STAMP_ROWS = 14; // in one message
@@ -94,9 +95,9 @@ function addStamps(room, every = STAMP_EVERY, made = null) {
   const okay = (n) => Number.isInteger(n) && n >= 0 && n <= STAMP_MAX;
   room.on('stamp', (conn, taps, more) => {
     const who = conn.tag;
-    if (!who || !Array.isArray(taps) || taps.length !== 1 + EXTRA.length || !taps.every(okay)) return;
+    if (!who || !Array.isArray(taps) || ![1 + EXTRA.length, BEFORE].includes(taps.length) || !taps.every(okay)) return;
     const own = Object.entries(more && typeof more === 'object' ? more : {}).slice(0, STAMP_KINDS).filter(([id, n]) => n && okay(n) && made?.ok(id));
-    const all = [...[who.b, ...EXTRA].map((k, i) => [k, taps[i]]), ...own];
+    const all = [...[who.b, ...EXTRA].map((k, i) => [k, taps[i] || 0]), ...own];
     let left = share(who.p, all.reduce((sum, [, n]) => sum + n, 0));
     if (!left) return;
     if (!rows) {

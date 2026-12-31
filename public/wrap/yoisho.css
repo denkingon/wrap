@@ -1,0 +1,18 @@
+/* "よいしょー" (yoisho.js): one big button instead of the row of stamps. */
+#stamps .heave { display: none; }
+#stamps.yoi .line, #stamps.yoi .plus { visibility: hidden; }
+#stamps.yoi .heave { position: absolute; inset: 5px 10px calc(9px + env(safe-area-inset-bottom)); height: auto; display: grid; place-items: center; border-radius: 18px; background: #ffe100; color: #1b1200; font: 400 28px/1 var(--head); box-shadow: 0 5px 0 #a88900; touch-action: manipulation; animation: heaveup .35s var(--pop, ease-out) both; }
+#stamps.yoi .heave:active { transform: translateY(4px) scale(.96); box-shadow: 0 1px 0 #a88900; transition-duration: .03s; }
+@keyframes heaveup { from { translate: 0 110%; } }
+.stamp.word.yoi, #sky .stamp.word.yoi { background: #ffe100; color: #1b1200; }
+.on #sky .fly.lifting, .on:not(.asking) #sky .fly.lifting.own { z-index: 3; } /* over the answer that they lift */
+.swell .lift { display: grid; place-items: center; transform-origin: 50% 80%; will-change: transform; }
+.heaveword { --e: #2a0505; position: absolute; z-index: 4; inset: calc(66px + env(safe-area-inset-top)) 0 auto; text-align: center; pointer-events: none; white-space: nowrap; color: #fff; font: 400 calc(min(15vw, 84px) * var(--k))/1.1 var(--head); text-shadow: .05em 0 var(--e), -.05em 0 var(--e), 0 .05em var(--e), 0 -.05em var(--e), .036em .036em var(--e), -.036em .036em var(--e), .036em -.036em var(--e), -.036em -.036em var(--e), 0 .11em 0 var(--e); animation: heaveword 1.2s both; }
+@keyframes heaveword {
+  0% { opacity: 0; transform: rotate(var(--r)) scale(2); }
+  12% { opacity: 1; transform: rotate(var(--r)) scale(.93); }
+  22%, 72% { opacity: 1; transform: rotate(var(--r)); }
+  100% { opacity: 0; transform: rotate(var(--r)) translateY(-14px); }
+}
+@media (max-height: 600px) { .heaveword { top: calc(56px + env(safe-area-inset-top)); } #stamps.yoi .heave { font-size: 25px; } }
+@media (prefers-reduced-motion: reduce) { #stamps.yoi .heave, .heaveword { animation: none; } }

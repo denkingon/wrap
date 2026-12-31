@@ -689,10 +689,11 @@
     olds.forEach((x) => { x.inert = true; });
     chrome();
   }
-  // When a quiz's answer is the emoji of the next card, it grows over the last
-  // seconds of the result until it is that card, and there it lands in its place.
+  // When a quiz's answer is the emoji of the next card, it is lifted in three
+  // heaves over the last seconds of the result (yoisho.js) until it is that card,
+  // and there it lands in its place.
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const GROW = 4000; // ms
+  const GROW = 6000; // ms, same as in yoisho.js
   const grows = (c) => c?.type === 'quiz' && cards[cards.indexOf(c) + 1]?.emoji === c.choices[c.answer].ja;
   const middle = (n, node) => { const a = n.getBoundingClientRect(), b = node.getBoundingClientRect(); return { x: a.x - b.x + a.width / 2, y: a.y - b.y + a.height / 2, w: b.width, h: b.height, size: parseFloat(getComputedStyle(n).fontSize) }; };
   const huge = (m) => Math.min(m.w * .95, m.h * .6); // px, how large it gets
@@ -701,12 +702,22 @@
     if (!from || still.matches) return;
     const next = cards[cards.indexOf(c) + 1], m = middle(from, node), size = huge(m);
     const face = el('b', { style: `font-size:${size}px` }, next.emoji), disc = el('i', { class: next.theme });
-    node.append(el('div', { class: 'swell', 'aria-hidden': 'true' }, disc, face));
+    node.append(el('div', { class: 'swell', 'aria-hidden': 'true' }, disc, el('span', { class: 'lift' }, face)));
     const time = { duration: GROW, delay: startAt + now.to - GROW - Date.now() - offset, fill: 'both' };
-    const at = `translate(${m.x - m.w / 2}px, ${m.y - m.h / 2}px)`;
-    face.animate([{ transform: `${at} scale(${m.size / size})`, opacity: 0, easing: 'step-start' }, { transform: `${at} scale(${m.size / size})`, opacity: 1, offset: .001, easing: 'cubic-bezier(.55, .1, .85, .6)' }, { transform: 'none', opacity: 1 }], time);
+    // Down on "yoi", up on "sho": half a second into each heave.
+    const tile = m.size / size, dx = m.x - m.w / 2, dy = m.y - m.h / 2, up = [[0, tile], [.36, .36], [.72, .62], [1, 1]];
+    const at = ([far, big], wide = 1, tall = wide) => `translate(${dx * (1 - far)}px, ${dy * (1 - far)}px) scale(${big * wide}, ${big * tall})`;
+    const steps = [{ transform: at(up[0]), opacity: 0, easing: 'step-start' }, { transform: at(up[0]), opacity: 1, offset: .001, easing: 'ease-in-out' }];
+    for (let i = 0; i < 3; i++) {
+      const on = (ms) => (i * 2000 + ms) / GROW, last = i === 2;
+      if (i) steps.push({ transform: at(up[i], .98), offset: on(0), easing: 'ease-in-out' });
+      steps.push({ transform: at(up[i], 1.14, .76), offset: on(480), easing: 'cubic-bezier(.1, .8, .3, 1)' },
+        { transform: at(up[i + 1], last ? .98 : .92, last ? 1.1 : 1.3), offset: on(700), easing: 'ease-in-out' }, { transform: at(up[i + 1], last ? 1.02 : 1.08, last ? .97 : .92), offset: on(860), easing: 'ease-in-out' }, { transform: at(up[i + 1]), offset: on(1000), easing: 'ease-in-out' });
+    }
+    face.animate([...steps, { transform: at(up[3]) }], time);
     from.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, fill: 'forwards' }); // the mark itself is what grows
-    disc.animate([{ clipPath: 'circle(0%)' }, { clipPath: 'circle(0%)', offset: .55, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { clipPath: 'circle(75%)' }], time);
+    const round = (r, i) => ({ clipPath: `circle(${r}% at ${50 + dx * (1 - up[i][0]) / m.w * 100}% ${50 + dy * (1 - up[i][0]) / m.h * 100}%)` });
+    disc.animate([{ ...round(0, 1) }, { ...round(0, 1), offset: 2480 / GROW, easing: 'cubic-bezier(.1, .8, .3, 1)' }, { ...round(30, 2), offset: 2750 / GROW }, { ...round(27, 2), offset: 4480 / GROW, easing: 'cubic-bezier(.3, .6, .5, 1)' }, { ...round(80, 3), offset: 4900 / GROW }, { ...round(80, 3) }], time);
   }
   function land(face, node) {
     const m = middle(face.firstChild, node);
