@@ -21,6 +21,10 @@
     wrong: { ja: '残念！', en: 'Not quite!' },
     rate: { ja: 'みんなの正解率は{p}%', en: '{p}% got it right' },
     you: { ja: 'あなた', en: 'You' },
+    youAnd: { ja: 'あなた＋{n}人', en: 'You +{n}' },
+    youOnly: { ja: 'あなただけ', en: 'Only you' },
+    came: { ja: '集まった{n}人', en: 'All {n} of us' },
+    unnamed: { ja: 'ほか{n}人', en: '+{n} more' },
     correct: { ja: '正解', en: 'Answer' },
     offline: { ja: 'いま集計につながりません。答えはスマホに残っていて、つながったら送られます。', en: 'Can’t reach the tally right now. Your answers are saved and will be sent later.' },
     numAlone: { ja: 'だれともかぶっていない。', en: 'Nobody else has it.' },
@@ -373,7 +377,8 @@
     const total = counts ? sum(counts) : 0;
     const list = el('div', { class: c.big ? 'opts big' : 'opts' }, c.choices.map((ch, i) => {
       const cls = open ? (free ? '' : i === mine ? 'yes' : 'no') : c.answer === undefined ? (i === mine ? 'yes' : '') : (i === c.answer ? 'yes' : 'no');
-      const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && u('you')].filter(Boolean).join(' / ');
+      const same = counts && i === mine ? counts[i] - 1 : -1; // others who took the same
+      const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && (same > 0 ? u('youAnd', { n: same }) : u(same === 0 && total > 1 ? 'youOnly' : 'you'))].filter(Boolean).join(' / ');
       const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
         list.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('no', x !== b); });
         answer(c.id, i, b);
@@ -439,9 +444,34 @@
     if (mode === 'live') sync();
   }
 
+  // How many of each building, with its picture; your own building has a ring.
+  function teams(counts, cls = '') {
+    const box = el('div', { class: 'teams ' + cls });
+    fillTeams(box, counts);
+    return box;
+  }
+  function fillTeams(box, counts) {
+    content.buildings.forEach((b, i) => {
+      const n = counts[i] || 0;
+      let x = box.querySelector(`[data-b="${i}"]`);
+      if (!x) box.append(x = el('span', { 'data-b': i, class: i === answers.bld ? 'own' : null, style: `--c:${b.color};--i:${i}` }, el('i', { role: 'img', 'aria-label': L(b) }, window.WRAP_SPICE?.svg(i) || 'PBRTH'[i]), el('b', null, '0')));
+      x.hidden = i > 3 && !n; // the ones from elsewhere, if there are any
+      if (Number(x.lastChild.textContent) === n) return;
+      x.lastChild.textContent = n;
+      if (box.isConnected && !still.matches) x.animate([{ transform: 'scale(1.32)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, 1.6, .35, 1)' });
+    });
+    return box;
+  }
+  // Answers to a question so far, by building and never which way.
+  const byTeam = (cid) => { const by = online && totals?.by?.[cid]; return content.buildings.map((_, b) => (by ? sum(Object.values(by).map((x) => x[b])) : 0)); };
+
   // Under a question during the show: how many have answered, never which way.
   function status(c) {
     if (!asking()) return null;
+    if (c.type === 'quiz' || c.type === 'map') { const box = teams(byTeam(c.id)); box.id = 'teams'; box.dataset.id = c.id; return el('div', { class: 'sofar' }, box, counted(c)); }
+    return counted(c);
+  }
+  function counted(c) {
     return el('p', { class: 'count' }, el('span', { id: 'tally', 'data-id': c.id }, answeredText(c.id)),
       answers[c.id] !== undefined && c.type !== 'map' && ' ' + u(c.type === 'quiz' ? 'locked' : 'lockedVote'));
   }
@@ -482,7 +512,7 @@
     },
     start(c) {
       return [el('div', { class: 'stripes', 'aria-hidden': 'true' }, content.buildings.slice(0, 4).map((b, i) => el('i', { style: `height:100%;background:${b.color};--i:${i}` }))),
-        el('h1', null, L(c.title))];
+        el('h1', null, L(c.title)), crowd.all().length > 1 && teams(content.buildings.map((_, b) => crowd.all().filter((x) => x.b === b).length), 'lineup')];
     },
     stat(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c), rise(h2(c.title), 5), c.note && rise(note(c.note), 8)), nextBtn()];
@@ -642,6 +672,12 @@
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
         el('a', { class: 'go line', style: 'display:grid;place-items:center;text-decoration:none', href: 'https://line.me/R/share?text=' + encodeURIComponent(shareText) }, u('share'))));
+      const all = crowd.all();
+      if (all.length > 1) body.append(el('section', { class: 'everyone' }, el('h3', null, u('came', { n: all.length })), content.buildings.map((b, i) => {
+        const some = all.filter((x) => x.b === i), names = some.filter((x) => x.name), rest = some.length - names.length;
+        return some.length > 0 && el('div', { style: `--c:${b.color}` }, el('p', null, window.WRAP_SPICE?.svg(i), el('b', null, L(b)), el('span', null, u('people', { n: some.length }))),
+          el('p', { class: 'names' }, names.map((x) => el('span', { class: x.me ? 'me' : null }, x.name)), names.length > 0 && rest > 0 && el('small', null, u('unnamed', { n: rest }))));
+      }).filter(Boolean)));
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
 
@@ -771,6 +807,8 @@
     peers();
     const c = document.getElementById('tally');
     if (c) c.firstChild ? c.firstChild.data = answeredText(c.dataset.id) : c.append(answeredText(c.dataset.id));
+    const box = document.getElementById('teams');
+    if (box) fillTeams(box, byTeam(box.dataset.id));
     // Not under the fingers of someone who is writing.
     if (showing() && cards[pos].id && !['write', 'draw', 'champ'].includes(cards[pos].type) && !shouting.busy(cards[pos].id)) render('live');
   }

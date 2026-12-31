@@ -631,3 +631,38 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on .yellow.t-quiz.p-show .opt { background: #5c2a00; }
 .on .map-places button:not([aria-pressed=true]) { background: #26232d; }
 .on[data-card=map] #sky { opacity: .45; } /* the map is made of dots */
+
+/* ---------- who is with you ---------- */
+/* How many of each building: under a question, and all four on Start (wrap.js, teams). */
+.teams { display: flex; flex-wrap: wrap; gap: 6px; }
+.teams > span { --d: 27px; flex: none; display: flex; align-items: center; gap: 5px; height: calc(var(--d) + 5px); padding: 0 10px 0 3px; border-radius: 99px; background: var(--c); color: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+.teams > span[hidden] { display: none; }
+.teams > span:nth-child(4) { color: #1d1000; }
+.teams .own { box-shadow: 0 0 0 3px #fff; }
+.teams i { width: var(--d); height: var(--d); display: grid; place-items: center; font: 400 calc(var(--d) * .6)/1 var(--head); }
+.teams .spice { width: 100%; height: 100%; }
+.teams b { min-width: .7em; font: 400 calc(var(--d) * .7)/1 var(--head); text-align: center; font-variant-numeric: tabular-nums; }
+.sofar { flex: none; display: flex; flex-direction: column; gap: 7px; }
+.t-start .teams { position: absolute; left: 0; right: 0; bottom: 14%; justify-content: center; gap: 12px 8px; padding: 0 8px; }
+.t-start .teams > span { --d: clamp(26px, 8.4vw, 40px); padding: 0 9px 0 4px; box-shadow: 0 0 0 3px #fff, 0 5px 0 3px rgba(0, 0, 0, .35); }
+.t-start .teams .own { scale: 1.14; margin: 0 5px; box-shadow: 0 0 0 4px #ffe100, 0 5px 0 4px rgba(0, 0, 0, .35); }
+.on .t-start .teams > span { animation: deal .45s var(--pop) both; animation-delay: calc(900ms + var(--i) * 110ms - var(--s)); }
+/* Why you are asked, right under the question. */
+#gate h2 small { display: block; margin-top: 5px; font: 800 14px/1.4 var(--body); letter-spacing: 0; text-shadow: 0 0 5px #08080e, 0 1px 3px #08080e; }
+/* Your building, on the waiting screen. */
+#crowd .team { flex: 1 0 100%; display: flex; align-items: center; gap: 7px; margin: 0; color: #fff; font: 400 20px/1.2 var(--head); text-shadow: 0 0 5px #08080e, 0 2px 4px #08080e; }
+#crowd .team[hidden] { display: none; }
+.team .spice { flex: none; width: 34px; height: 34px; margin: -4px 0; }
+.team span { color: #ffe100; }
+/* Everyone, on the last page. */
+.everyone > div { display: flex; flex-direction: column; gap: 7px; }
+.everyone > div + div { margin-top: 6px; }
+.everyone p { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; }
+.everyone p > b { font: 400 18px/1.2 var(--head); }
+.everyone p > b + span { margin-left: 3px; font: 400 18px/1.2 var(--head); color: #ffe100; }
+.everyone .spice { flex: none; width: 34px; height: 34px; }
+.everyone .names span { padding: 4px 10px; border-radius: 99px; background: var(--c); color: #fff; font-size: 14px; font-weight: 800; line-height: 1.3; }
+.everyone > div:nth-of-type(4) .names span { color: #1d1000; }
+.everyone .names .me { box-shadow: 0 0 0 2.5px #fff; }
+.everyone .names small { font-size: 13px; font-weight: 700; opacity: .85; }
+@media (max-height: 640px) { .teams > span { --d: 20px; padding-right: 8px; } .teams { gap: 5px; } .sofar { gap: 4px; } #gate h2 small { font-size: 12px; margin-top: 2px; } #crowd .team { font-size: 16px; } .team .spice { width: 26px; height: 26px; } }
