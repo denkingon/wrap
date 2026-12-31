@@ -137,7 +137,7 @@
   window.WRAP_WRITE = {
     start(o) {
       lang = o.lang;
-      for (const c of o.cards) if (c.type === 'write' || (c.choices || c.places)?.some((x) => x.write)) qs.set(c.id, question(c.id, c.ideas || [], c.lead));
+      for (const c of o.cards.flatMap((x) => (x.also ? [x, x.also] : [x]))) if (c.type === 'write' || (c.choices || c.places)?.some((x) => x.write)) qs.set(c.id, question(c.id, c.ideas || [], c.lead));
       hello();
     },
     box: (id, open) => qs.get(id).box(open),

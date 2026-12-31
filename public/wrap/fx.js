@@ -490,7 +490,6 @@
     });
   }
   // What happens once, when a card comes up or turns to its answer.
-  const HINT = 4000; // when the hint of a question shows (look.css)
   const HIT = 1000; // two beats of not knowing, then the answer
   const scenes = {
     start() {
@@ -520,7 +519,6 @@
     ask(d, s) { // any question
       energy = .15;
       later(100, () => sound('pops', d.node.querySelectorAll('.opt').length || 4));
-      if (d.node.querySelector('.hint')) later(HINT - s, () => { sound('stop', 6); buzz(15); });
       for (let k = 3; k > 0; k--) later(d.left - k * 1000, () => heart(k));
     },
     quizshow(d, s) {

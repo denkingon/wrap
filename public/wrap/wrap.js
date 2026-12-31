@@ -90,6 +90,7 @@
   const final = document.getElementById('final');
   const crowd = window.WRAP_CROWD;
   const writing = window.WRAP_WRITE;
+  const asks = (c) => (c.also ? [c, c.also] : [c]); // a write card can hold a second question
   const pair = window.WRAP_PAIR;
   const matching = () => content.live.match !== false; // switched off in content.json
   const drawing = window.WRAP_DRAW;
@@ -226,7 +227,7 @@
       mode = 'live';
       const moved = pos !== now.i || shot !== (now.m || 0) || wasMode !== 'live';
       if (moved || was.phase !== now.phase) {
-        if (wasMode === 'live' && moved && cards[pos].type === 'write') writing.flush(cards[pos].id); // time ran out while typing
+        if (wasMode === 'live' && moved && cards[pos].type === 'write') for (const c of asks(cards[pos])) writing.flush(c.id); // time ran out while typing
         pos = now.i;
         shot = now.m || 0;
         const c = cards[pos];
@@ -502,7 +503,7 @@
           kicker(c.kicker),
           c.talk && talk(c.talk),
           c.icons?.length === 1 && el('div', { class: 'icons' }, rise(icon(c.icons[0]), 0)),
-          h2(c.title), c.hint && el('p', { class: 'hint' }, L(c.hint)), r.list, status(c)].filter(Boolean));
+          h2(c.title), r.list, status(c)].filter(Boolean));
         return [body];
       }
       const hit = r.mine === c.answer;
@@ -556,6 +557,7 @@
     },
     write(c) {
       const open = mode !== 'live' || asking();
+      if (c.also) return [el('div', { class: 'body both' + (open ? ' open' : '') }, asks(c).map((x) => el('section', null, h2(x.title), writing.box(x.id, open)))), nextBtn()];
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
     },
     draw(c) {
@@ -636,7 +638,7 @@
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
 
-      for (const c of cards.filter((x) => x.type === 'write').reverse()) {
+      for (const c of cards.filter((x) => x.type === 'write').flatMap(asks).reverse()) {
         const list = writing.list(c.id);
         const top = list[0]?.n;
         if (top) body.append(section(c.title, list.map((x) => row(x.text, pct(x.n, top), u('people', { n: x.n }), x.mine, '#14783f'))));
