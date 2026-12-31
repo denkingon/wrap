@@ -149,9 +149,11 @@ html[lang=en] .left small { flex: 0 0 100%; margin: 0 0 .1em; font-size: 22px; }
 .on:not(.still) #crowd .chip:not(.mine) { display: none; }
 .chip.mine { min-height: 36px; padding: 4px 14px 4px 11px; border-radius: 18px; font-size: 16px; font-weight: 800; }
 /* An iPhone on silent: see sound.js. */
-#louder { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: #ffe100; color: #1d1000; font-size: 14px; font-weight: 800; white-space: nowrap; }
+#louder, #touch { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: #ffe100; color: #1d1000; font-size: 14px; font-weight: 800; white-space: nowrap; }
 #louder::after { content: "マナーモードでも鳴らす"; }
 [lang=en] #louder::after { content: "Play sound on silent"; }
+#touch::after { content: "画面にさわると、曲が続きます"; }
+[lang=en] #touch::after { content: "Tap to go on with the music"; }
 
 /* ---------- ten to one, and nothing else ---------- */
 .on #ten { background: none !important; }

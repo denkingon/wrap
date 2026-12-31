@@ -19,9 +19,16 @@
   const LOOPS = /*loops*/{ wait: [0.70397, 16], main: [17.304, 16], think: [33.904, 16], calm: [50.504, 16], final: [67.104, 16] }/*loops*/;
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
-  let on = read() !== '0', asked = read(LOUD) === '1', hushed = false;
+  let on = read() !== '0', asked = read(LOUD) === '1';
   let ctx = null, out = null, buses = null;
   const files = { fx: null, music: null }; // { buffer, shift }
+  // `ran`: it has been heard. `lost`: it stopped since, so the music is no longer
+  // in step. `stalled`: the browser says "running" but its clock stands still.
+  let ran = false, lost = false, stalled = false, clockAt = -1, movedAt = 0, triedAt = 0, brokenAt = 0, opening = false;
+  // This tab was playing before the page loaded itself again for a new version.
+  const PLAYED = 'hvwrap26:played';
+  let again = false;
+  try { again = sessionStorage.getItem(PLAYED) === '1'; } catch { /* private mode */ }
 
   async function load(name) {
     const data = await (await fetch(`/wrap/${name}.mp3?2`)).arrayBuffer();
@@ -35,7 +42,7 @@
   function prepare() {
     if (loading || !on) return;
     loading = true;
-    load('fx').catch(() => {}).then(() => load('music')).then(resume).catch(() => {});
+    load('fx').catch(() => {}).then(() => load('music')).then(tick).catch(() => {});
   }
 
   // ---------- on and off ----------
@@ -46,7 +53,7 @@
   // first touch. Then the switch is yellow and crossed out, and a tap on it wakes
   // the sound instead of turning it off.
   let slept = false;
-  const asleep = () => on && ctx?.state !== 'running';
+  const asleep = () => on && (ctx?.state !== 'running' || stalled);
   button.addEventListener('pointerdown', () => { slept = asleep(); });
   function show() { button.innerHTML = icon(); button.classList.toggle('asleep', asleep()); button.setAttribute('aria-pressed', String(on && !asleep())); }
   document.getElementById('lang')?.before(button);
@@ -57,15 +64,16 @@
     show();
     if (on) wake(); else offer();
     if (out) out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.04);
-    const video = window.WRAP_FINALE?.video;
-    if (video && !video.paused) video.muted = !on;
   }
 
   // Whether an iPhone is on silent cannot be seen from here, so every iPhone gets
   // the button (its words are in look.css). It goes away once it has been tapped.
   const louder = el('button', { id: 'louder', type: 'button', 'aria-label': 'マナーモードでも鳴らす / Play sound on silent', onclick: louden });
+  // The music was on before the page loaded itself again, and the phone wants a touch first.
+  const touch = el('button', { id: 'touch', type: 'button', 'aria-label': '画面にさわると、曲が続きます / Tap to go on with the music' });
   function offer() {
-    if (asked || !on || !navigator.audioSession || !navigator.maxTouchPoints) louder.remove();
+    if (again && asleep()) window.WRAP_CROWD?.box.append(touch); else touch.remove();
+    if (touch.isConnected || asked || !on || !navigator.audioSession || !navigator.maxTouchPoints) louder.remove();
     else window.WRAP_CROWD?.box.append(louder);
   }
   // Somebody asked for the sound: from now on it also plays on silent.
@@ -77,36 +85,89 @@
   function louden() {
     wake();
     // Anew, so that the phone takes the sound as wanted. Then the music, to hear that it worked.
-    ctx.suspend().then(() => ctx.resume()).then(() => { api.play('pop'); if (song) song.at = perf(); if (starts) waiting(); }).catch(() => {});
+    ctx.suspend().then(() => ctx.resume()).then(() => { api.play('pop'); tick(); }).catch(() => {});
   }
 
   // Has to be called from a touch.
   function unlock() {
     if (!on) return;
     if (asked && navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* old iPhone */ }
-    if (!ctx) {
-      ctx = new AC({ latencyHint: 'interactive' });
-      ctx.onstatechange = show;
-      const wall = ctx.createDynamicsCompressor(); // so that nothing distorts when everything goes off at once
-      wall.threshold.value = -9; wall.knee.value = 6; wall.ratio.value = 14; wall.attack.value = 0.003; wall.release.value = 0.18;
-      out = ctx.createGain();
-      out.connect(wall).connect(ctx.destination);
-      const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); return g; };
-      buses = { fx: bus(0.9), crowd: bus(1), music: bus(1) };
-      buses.tone = ctx.createBiquadFilter();
-      buses.tone.type = 'lowpass';
-      buses.tone.frequency.value = 20000;
-      buses.tone.connect(buses.music);
+    // Touched before, and still not a sound: start over with a new one.
+    if (ctx && brokenAt && perf() - brokenAt > 1500) {
+      const old = ctx;
+      old.onstatechange = null;
+      ctx = song = roar = null;
+      voices = brokenAt = 0;
+      opening = stalled = false;
+      old.close().catch(() => {});
     }
-    if (!document.hidden) ctx.resume().then(resume).catch(() => {});
+    if (!ctx) build();
+    if (document.hidden) return;
+    if (ctx.state !== 'running' || stalled) brokenAt ||= perf();
+    if (stalled) reopen(); else ctx.resume().then(tick).catch(() => {});
   }
-  const resume = () => { if (want && !song) section(want.name, want); };
-  for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (on && ctx?.state !== 'running') unlock(); }, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
-    if (document.hidden) ctx.suspend().catch(() => {});
-    else if (on) { if (song) { const w = want; stopMusic(0.05); want = w; } if (starts) waiting(); ctx.resume().then(resume).catch(() => {}); } // back in step with the show
-  });
+  function build() {
+    ctx = new AC({ latencyHint: 'interactive' });
+    ctx.onstatechange = () => {
+      if (ctx.state === 'running') { movedAt = perf(); tick(); } else if (ran) lost = true;
+      show(); offer();
+    };
+    const wall = ctx.createDynamicsCompressor(); // so that nothing distorts when everything goes off at once
+    wall.threshold.value = -9; wall.knee.value = 6; wall.ratio.value = 14; wall.attack.value = 0.003; wall.release.value = 0.18;
+    out = ctx.createGain();
+    out.connect(wall).connect(ctx.destination);
+    const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); return g; };
+    buses = { fx: bus(0.9), crowd: bus(1), music: bus(1) };
+    buses.tone = ctx.createBiquadFilter();
+    buses.tone.type = 'lowpass';
+    buses.tone.frequency.value = 20000;
+    buses.tone.connect(buses.music);
+  }
+
+  // ---------- when the phone takes the sound away ----------
+  // A call, an alarm, a locked screen or another app stops the sound. An iPhone
+  // then says "interrupted", or says "running" while nothing moves; only
+  // suspend() and then resume() opens it again (WebKit bug 276016). If the phone
+  // refuses without a touch, the next touch anywhere does it.
+  const within = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms))]).catch(() => {});
+  async function reopen() {
+    if (opening) return;
+    opening = true;
+    const c = ctx;
+    triedAt = perf();
+    await within(c.suspend(), 500);
+    if (c !== ctx) return;
+    if (!document.hidden) await within(c.resume(), 1500);
+    if (c !== ctx) return;
+    opening = false;
+    movedAt = perf();
+  }
+  // Is it really playing? If not, try again every three seconds.
+  function alive() {
+    const t = perf();
+    if (ctx.state === 'running' && !opening) {
+      if (ctx.currentTime !== clockAt) {
+        clockAt = ctx.currentTime; movedAt = t;
+        brokenAt = 0;
+        if (!ran) { ran = true; try { sessionStorage.setItem(PLAYED, '1'); } catch { /* private mode */ } }
+        if (stalled) { stalled = false; lost = true; show(); offer(); }
+        return true;
+      }
+      if (!stalled && t - movedAt < 1000) return true;
+      if (!stalled) { stalled = lost = true; show(); offer(); }
+      if (t - triedAt > 3000) reopen();
+    } else if (ran && !opening && t - triedAt > 3000) { triedAt = t; ctx.resume().then(tick).catch(() => {}); }
+    return false;
+  }
+  for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (asleep()) unlock(); }, { capture: true, passive: true });
+  function back() {
+    if (!ctx || document.hidden || !on) return;
+    movedAt = perf();
+    if (ctx.state !== 'running') ctx.resume().then(tick).catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend().catch(() => {}); else back(); });
+  addEventListener('pageshow', back);
+  addEventListener('focus', back);
   const ready = () => on && ctx?.state === 'running' && !!files.fx;
 
   // ---------- one sound ----------
@@ -122,7 +183,8 @@
     if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; last = last.connect(p); }
     last.connect(buses[to]);
     voices++;
-    n.onended = () => { voices--; g.disconnect(); };
+    const mine = ctx;
+    n.onended = () => { if (mine === ctx) voices--; g.disconnect(); };
     n.start(ctx.currentTime + at, Math.max(0, start + shift), length);
     return n;
   }
@@ -155,7 +217,7 @@
     }
     for (const a of arms) {
       if (x < a.from - 0.14) a.armed = true;
-      if (x >= a.from && (a.armed || perf() - a.last > 3300)) { a.armed = false; a.last = perf(); hit(a.name, a.gain * (hushed ? 0.5 : 1), { rate: rnd(0.98, 1.08), to: 'crowd', keep: true }); }
+      if (x >= a.from && (a.armed || perf() - a.last > 3300)) { a.armed = false; a.last = perf(); hit(a.name, a.gain, { rate: rnd(0.98, 1.08), to: 'crowd', keep: true }); }
     }
     level = x;
     mix(0.2);
@@ -184,16 +246,16 @@
     roll: (secs = 1) => hit('roll', 0.8, { rate: 1 / secs }),
     win: () => { hit('win', 0.95, { keep: true }); hit('waa2', 0.8, { at: 0.1, to: 'crowd', keep: true }); },
     lose: () => hit('lose', 0.85, { keep: true }),
-    silence: (ms) => { stopMusic(0.06); clearTimeout(timer); timer = setTimeout(() => { if (piece) play(...piece); }, ms); }, // and then on with the music
-    hold: () => { stopMusic(0.06); hit('whoosh', 0.9, { rate: 0.6, keep: true }); hit('reel', 0.9, { rate: 0.5 }); },
+    silence: (ms) => rest(ms, 0.06), // and then on with the music
+    hold: () => { rest(3000, 0.06); hit('whoosh', 0.9, { rate: 0.6, keep: true }); hit('reel', 0.9, { rate: 0.5 }); },
     whoosh: () => hit('whoosh', 0.35, { rate: rnd(0.9, 1.15) }),
     shutter: () => hit('shutter', 0.9),
     calm: () => hit('calm', 0.6),
     tick: (k = 5) => hit('heart', 0.65 + (5 - k) * 0.09, { rate: 1 + (5 - k) * 0.055, keep: true }),
     lock: () => hit('lock', 0.95, { keep: true }),
-    count: (n = 10) => { stopMusic(0.15); hit('count', 0.95, { rate: step((10 - n) * 0.5), keep: true }); if (n === 4) hit('rise', 0.6, { keep: true }); if (n <= 3) hit('roll', 0.35 + (3 - n) * 0.15, { rate: 1.03 }); },
-    newyear: () => { hit('bell', 1, { keep: true }); hit('drop', 1, { keep: true }); hit('waa3', 1.1, { at: 0.1, to: 'crowd', keep: true }); hit('waa3', 0.8, { at: 2.6, rate: 1.06, to: 'crowd', keep: true }); play('final', 1); later(64000, ['calm', 0.5], 64000); },
-    after: () => { play('wait', 0.35, 20000, 0.4); later(32000); }, // the greeting is closed
+    count: (n = 10) => { rest(1500, 0.15); hit('count', 0.95, { rate: step((10 - n) * 0.5), keep: true }); if (n === 4) hit('rise', 0.6, { keep: true }); if (n <= 3) hit('roll', 0.35 + (3 - n) * 0.15, { rate: 1.03 }); },
+    newyear: () => { hit('bell', 1, { keep: true }); hit('drop', 1, { keep: true }); hit('waa3', 1.1, { at: 0.1, to: 'crowd', keep: true }); hit('waa3', 0.8, { at: 2.6, rate: 1.06, to: 'crowd', keep: true }); go(NEWYEAR); },
+    after: () => go(AFTER), // the greeting is closed
     firework: () => hit('firework', rnd(0.3, 0.55), { rate: rnd(0.8, 1.3), pan: rnd(-0.6, 0.6) }),
     stamp: () => hit('stamp', 0.55, { rate: rnd(0.9, 1.35) }),
     shout: (mine) => shout(mine),
@@ -208,16 +270,47 @@
   // Every loop is 8 bars at 120 a minute and runs by the show's clock, so all
   // phones in a room are at the same place and every card changes on a beat.
   const LOOP = 16;
-  let song = null, want = null, zero = perf();
+  let song = null, zero = perf();
   function mix(slow = 0.1) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    buses.music.gain.setTargetAtTime(hushed ? 0 : 1 - level * 0.4, t, slow);
-    buses.fx.gain.setTargetAtTime(hushed ? 0.35 : 0.9, t, slow);
-    buses.crowd.gain.setTargetAtTime(hushed ? 0.45 : 1, t, slow);
+    buses.music.gain.setTargetAtTime(1 - level * 0.4, t, slow);
   }
-  function stopMusic(secs = 0.25) {
-    want = null;
+  // What should be playing: a list of [loop, loudness, how open the sound is in
+  // Hz, seconds]. The first piece once, then the others in turn, so that nobody
+  // hears the same sixteen seconds for hours. The music never ends by itself: it
+  // only rests where the show wants silence, and tick() brings it back.
+  let list = null, since = 0, resting = 0, starts = 0;
+  const NEAR = 180000; // the last minutes before the show belong to the first piece
+  const WAITING = [['wait', 0.4, 20000, 64], ['calm', 0.45, 20000, 64], ['wait', 0.4, 20000, 64]];
+  const NEWYEAR = [['final', 1, 20000, 64], ['calm', 0.5, 20000, 64], ['wait', 0.35, 20000, 64]];
+  const AFTER = [['wait', 0.35, 20000, 32], ['calm', 0.4, 20000, 64], ['wait', 0.35, 20000, 64]];
+  function due() {
+    if (!list || perf() < resting) return null;
+    if (list.length === 1 || (starts && starts - Date.now() < NEAR)) return list[0];
+    // Changes fall on the first beat of a loop.
+    let t = (perf() - zero) / 1000 - Math.round((since - zero) / 1000 / LOOP) * LOOP;
+    if (t < list[0][3]) return list[0];
+    const others = list.slice(1);
+    t = (t - list[0][3]) % others.reduce((a, x) => a + x[3], 0);
+    return others.find((x) => (t -= x[3]) < 0) || others[0];
+  }
+  function go(pieces) { list = pieces; since = perf(); resting = 0; tick(); }
+  let timer = null;
+  function rest(ms, secs) {
+    resting = perf() + ms;
+    fade(secs);
+    clearTimeout(timer);
+    timer = setTimeout(tick, ms + 5);
+  }
+  function tick() {
+    if (!ctx || !on || document.hidden || !alive() || !files.music) return;
+    if (lost) { lost = false; fade(0.05); } // back in step with the show
+    const p = due();
+    if (p) section(p); else fade(0.4);
+  }
+  setInterval(tick, 250);
+  function fade(secs) {
     if (!song) return;
     const s = song, t = ctx.currentTime;
     song = null;
@@ -225,52 +318,32 @@
     s.g.gain.setTargetAtTime(0, t, secs / 3);
     s.n.stop(t + secs * 2);
   }
-  function play(name, gain = 1, tone = 20000, fade = 0.02) { section(name, { name, gain, tone, fade }); }
-  function section(name, o) {
-    if (!name) return stopMusic(0.5);
-    want = o;
-    if (!on || ctx?.state !== 'running' || !files.music || !LOOPS[name]) return;
-    const t = ctx.currentTime;
+  function section(p) {
+    const [name, gain, tone = 20000] = p, t = ctx.currentTime;
+    if (song?.name === name && song.gain === gain && song.tone === tone) return;
     buses.tone.frequency.cancelScheduledValues(t);
-    buses.tone.frequency.setTargetAtTime(o.tone || 20000, t, 0.05);
-    if (song?.name === name) { song.g.gain.setTargetAtTime(o.gain, t, 0.12); return; }
-    if (song) { const s = song; s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0, t, 0.06); s.n.stop(t + 0.5); }
+    buses.tone.frequency.setTargetAtTime(tone, t, 0.05);
+    if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.setTargetAtTime(gain, t, 0.12); return; }
+    fade(0.25);
     const { buffer, shift } = files.music, start = LOOPS[name][0] + shift;
     const n = ctx.createBufferSource(), g = ctx.createGain();
     n.buffer = buffer; n.loop = true; n.loopStart = start; n.loopEnd = start + LOOP;
     g.gain.value = 0;
-    g.gain.setTargetAtTime(o.gain, t, o.fade || 0.02);
+    g.gain.setTargetAtTime(gain, t, 0.03);
     n.connect(g).connect(buses.tone);
     const late = ctx.outputLatency || ctx.baseLatency || 0.02;
     const into = ((((perf() - zero) / 1000 + late + 0.01) % LOOP) + LOOP) % LOOP;
     n.start(t + 0.01, start + into);
-    song = { name, n, g, at: perf() };
-  }
-  // Nobody wants the same sixteen seconds for hours: after `ms` of it, on to the
-  // next piece, or silence.
-  function later(ms, next, nextMs) {
-    clearTimeout(calmer);
-    const been = song ? perf() - song.at : 0;
-    if (been < ms) { calmer = setTimeout(() => later(ms, next, nextMs), song ? ms - been : 2000); return; }
-    if (next) { play(next[0], next[1], 20000, 0.5); later(nextMs); return; }
-    stopMusic(5);
-    if (starts) calmer = setTimeout(waiting, Math.max(1000, starts - Date.now() - NEAR));
-  }
-  // Before the show: two rounds, and then all through the last three minutes.
-  const NEAR = 180000;
-  let starts = 0;
-  function waiting() {
-    play('wait', 0.4, 20000, 0.3);
-    if (starts - Date.now() > NEAR + 40000) later(34000);
+    song = { name, gain, tone, n, g };
   }
 
-  // What plays on which card: [loop, loudness, how open the sound is in Hz].
+  // What plays on which card.
   function pick({ type, phase, mode }) {
     if (mode === 'wait') return ['wait', 0.4];
-    if (type === 'finale' || phase === 'title') return null;
+    if (phase === 'title') return ['main', 0.3, 500]; // under the big words
     if (type === 'farewell') return ['calm', 0.7];
     if (type === 'results') return ['final', 0.45];
-    if (type === 'bow') return ['final', 0.75];
+    if (type === 'bow' || type === 'finale') return ['final', 0.75];
     if (type === 'draw' && phase === 'ask') return ['wait', 0.55];
     if ((type === 'quiz' || type === 'number') && phase === 'ask') return ['think', 0.55];
     if (phase === 'ask' && mode === 'live') return ['main', 0.45, 750];
@@ -278,28 +351,33 @@
     if (mode !== 'live') return ['wait', 0.4];
     return ['main', 0.55];
   }
-  let timer = null, calmer = null, piece = null;
   function scene(d) {
     zero = d.zero ?? zero;
-    clearTimeout(timer);
-    clearTimeout(calmer);
-    const p = piece = pick(d);
-    const go = () => (p ? play(...p) : stopMusic(0.4));
     starts = d.mode === 'wait' && d.left > 0 ? Date.now() + d.left : 0;
-    if (starts) return waiting();
+    clearTimeout(timer);
+    const p = pick(d);
+    if (starts) list = WAITING;
+    else if (d.mode === 'live') list = [p];
+    else { // somebody may stay here for long
+      const [name, gain, tone = 20000] = p, other = name === 'calm' ? 'wait' : 'calm';
+      list = [[name, gain, tone, 48], [other, 0.4, 20000, 64], [name === 'calm' ? 'calm' : 'wait', 0.35, 20000, 64]];
+    }
+    since = perf();
+    resting = 0;
     // A drumroll in silence, then the answer.
-    if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) { stopMusic(0.12); timer = setTimeout(go, 2000 - d.since); } else if (d.held) { stopMusic(0.06); timer = setTimeout(go, 2650); } else go();
-    if (d.type === 'results') later(32000, ['wait', 0.35], 64000); else if (d.mode !== 'live') later(48000);
+    if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) rest(2000 - d.since, 0.12);
+    else if (d.held) rest(2650, 0.06);
+    else tick();
   }
 
   const api = window.WRAP_SOUND = {
     get on() { return on; },
     unlock, scene, crowd,
-    play(name, ...a) { if (ready()) names[name]?.(...a); },
-    // The closing video has its own sound.
-    hush(x) { hushed = x; mix(0.12); },
-    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, want, voices, level }; },
+    play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
+    get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
+    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], lost, stalled, voices, level, ctx }; },
   };
   offer();
+  if (again && on) { build(); ctx.resume().then(tick).catch(() => {}); } // some browsers let it go on without a touch
   if (document.readyState === 'complete') prepare(); else addEventListener('load', () => setTimeout(prepare, 600));
 })();
