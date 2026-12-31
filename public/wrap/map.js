@@ -248,13 +248,13 @@
       const d = top && round(top.d), mine = s.mine === undefined || dorm === undefined ? undefined : at(s.mine);
       far.hidden = !(d >= 10) || !s.far;
       if (far.hidden) { said = ''; return; }
+      far.style.top = abroad || !spots.offsetHeight ? '' : spots.offsetHeight + 10 + 'px'; // under the button for abroad
       const own = mine === undefined || mine === dorm || (mine >= WORLD) !== abroad ? null : { d: round(km(dorm, mine)), top: mine === top.a || mine === top.b };
       const words = s.far({ world: abroad, d, own }), text = JSON.stringify(words);
       if (text === said) return;
       const first = !said;
       said = text;
       far.className = 'far' + (abroad ? ' wide' : '');
-      far.style.top = abroad || !spots.offsetHeight ? '' : spots.offsetHeight + 10 + 'px'; // under the button for abroad
       far.replaceChildren(...[words.what && el('span', null, words.what), el('b', null, words.d), words.own && el('small', null, words.own)].filter(Boolean));
       if (first && !still.matches) far.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.08)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: wait + 750, easing: 'ease-out', fill: 'backwards' });
     }
@@ -287,7 +287,6 @@
         const g = make('g', { class: 'dot' }, make('circle', { cx: x, cy: y, r: 2.1, fill: '#fff', class: 'halo' }), make('circle', { cx: x, cy: y, r: 0.85, fill: '#fff' }));
         who.append(make('path', { d: `M${x + 1} ${y + 1.2}L${x + 2.8} ${y + 3.3}`, class: 'needle' }), g, text);
       }
-      tie(seen, people);
       home.hidden = !abroad || !!s.locked;
       home.textContent = s.home;
       spots.hidden = abroad;
@@ -302,6 +301,7 @@
             return keep(x, n);
           })));
       }).filter(Boolean));
+      tie(seen, people);
     }
     // state: { open, mine, b: own building, by: { value: [people per building] }, places: [{ name, at, world }],
     //   colors, label, home: the words on the way back to Japan, japan(n): "n in Japan",

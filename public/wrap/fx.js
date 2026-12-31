@@ -345,7 +345,7 @@
   let champion = false; // you won the number game
   window.WRAP_LIVE?.on('champ', (x) => { champion = !!x?.n && x.p === window.WRAP_CROWD?.me?.p; });
 
-  let cur = null, scene = null, timers = [];
+  let cur = null, scene = null, timers = [], back = null; // back: photos behind the words
   const later = (ms, fn) => { if (ms > -350) timers.push(setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms))); };
   const ORIGINS = [[.5, .45], [.15, .8], [.85, .25], [.5, .95], [.12, .2], [.88, .75]];
   let turn = 0;
@@ -577,8 +577,9 @@
     photos() { energy = .1; flash('#fff', .5, 260); sound('shutter'); },
     farewell(d, s) {
       energy = 0;
-      const pic = d.node.querySelector('.left-behind img');
-      if (pic && !still) arrival(pic, s);
+      const pic = d.node.querySelector('.left-behind img'), strip = pic?.closest('.strip');
+      if (strip) requestAnimationFrame(() => { if (pic.isConnected) back = behindWords(pic, s); });
+      if (pic && !still) arrival(pic, strip ? s - LATE : s);
       if (P) Object.assign(P.look, { wind: [0, 26], fade: .6, curl: 8 });
       sound('calm');
       scene = { beat(n) { if (n % 2) P?.throw(rnd(.02, .98), rnd(.98, 1.04), rnd(.008, .018), pick([0, 3, 3, 2]), rnd(1, 1.6), rnd(-.06, .06), rnd(-.3, -.12), 1); embers(2); } };
@@ -685,6 +686,8 @@
 
     for (const x of timers) clearTimeout(x);
     timers = [];
+    back?.remove();
+    back = null;
     clear();
     scene = flock = null;
     running = true;
@@ -822,8 +825,21 @@
   // The photo beside the mark of the last line (/admin) comes like a stamp too:
   // the crowd throws it, it pops up and lands in its place. Then more of it fly by.
   const LANDS = 5000; // ms into the card, as in look.css
+  // A WebP is a strip: three photos (3:4) for behind the words, one after the
+  // other, and then the cut-out (1:1), all of the same height.
+  const LATE = 1950; // the words take that much longer then
+  function behindWords(pic, s) {
+    const W = box.w, H = box.h, img = (k, w, x, y) => el('i', { style: `--at:${[0, 3000, 4700][k]}ms` }, el('b', { style: `left:${x}px;top:${y}px;width:${w}px;height:${w / .75}px;background-image:url("${pic.src}");background-position:${k * 30}% 0` }));
+    const cover = (k) => { const w = Math.max(W, H * .75); return img(k, w, (W - w) * .45, (H - w / .75) / 2); };
+    // The tub stands where the cut-out lands, so that it comes out of the water.
+    const r = pic.getBoundingClientRect(), x = r.left - box.left + pic.offsetWidth / 2, y = r.top - box.top + pic.offsetHeight * .97;
+    const w = Math.max(pic.offsetWidth * 3, (x / .56), (W - x) / .44, (H - y) / .46 * .75);
+    const n = el('div', { class: 'scenes', style: `--s:${Math.round(s)}ms` }, ...(still ? [] : [cover(0), cover(1)]), img(2, w, x - w * .56, y - w / .75 * .54));
+    air.before(n);
+    return n;
+  }
   function arrival(pic, s) {
-    const copy = (px) => el('div', { class: 'fly thrown' + (pic.parentNode.classList.contains('shape') ? ' shape' : ''), style: `--s:${Math.round(px)}px` }, el('img', { src: pic.src, alt: '' }));
+    const copy = (px) => el('div', { class: pic.parentNode.className.replace('left-behind', 'fly thrown'), style: `--s:${Math.round(px)}px` }, el('img', { src: pic.src, alt: '' }));
     later(LANDS - 1150 - s, () => {
       const r = pic.getBoundingClientRect(), n = copy(pic.offsetWidth), size = pic.offsetWidth, from = fan(-1, false);
       const x = r.left + r.width / 2 - box.left, y = box.h - (r.top + r.height / 2 - box.top); // y: up from the bottom
