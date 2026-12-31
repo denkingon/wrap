@@ -9,7 +9,9 @@ const MAX_ITEMS = 24;
 const MAX_VIDEO_SECS = 10;
 const MAX_FINALE_SECS = 90; // the closing video, one at most, plays in full
 const PHOTO_SECS = 5;
-const PLACES = ['onsen']; // a photo that belongs on a card ("photo" in content.json), one each
+const PLACES = ['onsen', 'song']; // a photo that belongs on a card ("photo" in content.json), one each
+// 'song' is not a photo but the music of the whole Wrap, an .m4a laid out as sound.js wants it.
+const MAX_SONG = 1024 * 1024; // every phone loads it
 
 function sniff(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
@@ -33,7 +35,8 @@ class Media {
     const type = sniff(bytes);
     if (!type || (!place && SHAPED.includes(type))) return { error: 'not a JPEG or MP4' };
     const video = type === 'video/mp4';
-    if (place && video) return { error: 'not a photo' };
+    if (place === 'song' && !(video && bytes.length <= MAX_SONG)) return { error: 'not a song' };
+    if (place && place !== 'song' && video) return { error: 'not a photo' };
     if (finale && !video) return { error: 'not a video' };
     if (finale && !(secs > 0 && secs <= MAX_FINALE_SECS + 0.5)) return { error: 'too long' };
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');

@@ -16,7 +16,7 @@
 
   // Where each sound is in the file: [start, length] in seconds (sound/build.py).
   const FX = /*fx*/{ pop: [0.454, 0.11], stamp: [0.654, 0.16], ball: [0.904, 0.2], lock: [1.194, 0.7336], join: [2.0176, 0.7798], shutter: [2.8874, 0.1753], whoosh: [3.1527, 0.5439], taiko: [3.7866, 0.7061], hit: [4.5827, 1.7723], blast: [6.4449, 1.999], drop: [8.5339, 2.2729], count: [10.8968, 1.2739], heart: [12.2608, 0.41], clack: [12.7608, 0.3], reel: [13.1508, 0.018], roll: [13.2588, 1.2638], rise: [14.6125, 3.9997], win: [18.7022, 2.1326], lose: [20.9248, 2.3991], choose0: [23.4139, 0.983], choose1: [24.4869, 0.9893], choose2: [25.5663, 0.9443], choose3: [26.6006, 0.9732], choose4: [27.6637, 0.9454], enter: [28.6992, 1.4899], bell: [30.2791, 6.9], firework: [37.2691, 1.9362], calm: [39.2953, 2.3209], shout1: [41.7062, 0.8004], shout2: [42.5966, 0.866], shout3: [43.5526, 0.8802], shout4: [44.5228, 0.8524], shout5: [45.4651, 0.824], shout6: [46.3791, 0.8336], shout7: [47.3027, 0.8204], waa1: [48.2132, 1.9588], waa2: [50.262, 2.8274], waa3: [53.1794, 3.9471], roar: [57.4165, 8] }/*fx*/;
-  const LOOPS = /*loops*/{ wait: [0.70397, 16], main: [17.304, 16], think: [33.904, 16], calm: [50.504, 16], final: [67.104, 16] }/*loops*/;
+  let LOOPS = /*loops*/{ wait: [0.70397, 16], main: [17.304, 16], think: [33.904, 16], calm: [50.504, 16], final: [67.104, 16] }/*loops*/;
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
   let on = read() !== '0', asked = read(LOUD) === '1';
@@ -30,19 +30,52 @@
   let again = false;
   try { again = sessionStorage.getItem(PLAYED) === '1'; } catch { /* private mode */ }
 
-  async function load(name) {
-    const data = await (await fetch(`/wrap/${name}.mp3?2`)).arrayBuffer();
+  async function load(name, url = `/wrap/${name}.mp3?2`) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.arrayBuffer();
     const buffer = await new Promise((ok, no) => { const p = new OfflineAudioContext(2, 1, 44100).decodeAudioData(data, ok, no); p?.catch?.(no); });
     const x = buffer.getChannelData(0), end = Math.min(x.length, buffer.sampleRate * 0.4);
     let i = 0;
     while (i < end && Math.abs(x[i]) < 0.4) i++;
-    files[name] = { buffer, shift: i < end ? i / buffer.sampleRate - CLICK : 0 };
+    return { buffer, shift: i < end ? i / buffer.sampleRate - CLICK : 0 };
   }
   let loading = false;
   function prepare() {
     if (loading || !on) return;
     loading = true;
-    load('fx').catch(() => {}).then(() => load('music')).then(tick).catch(() => {}).then(() => load('cheer')).catch(() => {});
+    load('fx').then((x) => { files.fx = x; }).catch(() => {}).then(() => load('music')).then((x) => { usual.music = x; files.music ||= x; tick(); }).catch(() => {});
+  }
+
+  // Another song for the whole Wrap, uploaded from /admin (never in this
+  // repository): two loops of 8 bars at 140 a minute, the quiet one and the one
+  // that pushes. Until it is here, or if it cannot be read, the usual music plays.
+  let tuneUrl = null, tuneTries = 0, tuneAt = 0, swap = null, during = false;
+  const usual = { music: null, loops: LOOPS };
+  function tune(url) {
+    if (url === tuneUrl) return;
+    if (tuneUrl && LOOPS !== usual.loops) { files.music = usual.music; LOOPS = usual.loops; LOOP = 16; fade(0.4); }
+    swap = null;
+    tuneUrl = url; tuneTries = 0; tuneAt = perf() + Math.random() * 3000; // not all phones at once
+  }
+  function fetchTune() {
+    if (!tuneUrl || tuneTries > 3 || perf() < tuneAt) return;
+    const url = tuneUrl;
+    tuneTries++;
+    tuneAt = perf() + 20000; // if it fails, again
+    load('music', url).then((x) => {
+      if (url !== tuneUrl) return;
+      tuneTries = 9;
+      const quiet = [1, 13.71429], push = [15.81429, 13.71429];
+      swap = () => {
+        swap = null;
+        files.music = x;
+        LOOPS = { wait: quiet, calm: quiet, think: quiet, main: push, final: push };
+        LOOP = 13.71429;
+        fade(0.4);
+      };
+      if (!during) { swap(); tick(); } // in the show, only when the card changes (scene)
+    }).catch(() => {});
   }
 
   // ---------- on and off ----------
@@ -227,7 +260,15 @@
   // The last card (cheer.js): a few, many, the whole hall, one on top of the
   // other the wilder it gets (0 to 1), and then all in one shout (sound/sawage.py).
   const HALL = { few: [0.654, 6], many: [7.144, 6], full: [13.634, 8], peak: [21.924, 6.4] };
-  let mob = null;
+  let mob = null, sent = 0;
+  // Fetched after everything else. Says whether there is nothing left to do.
+  function hall() {
+    if (files.cheer || sent > 3) return true;
+    if (!files.fx || !files.music) return false;
+    sent++;
+    Promise.resolve(load('cheer')).then((x) => { if (x) files.cheer = x; }).catch(() => {});
+    return false;
+  }
   function uproar(h) {
     if (!files.cheer && !mob) { if (h || level) crowd(h); return; } // not loaded: the crowd of the stamps
     if (!ready() || (!mob && !h)) return;
@@ -300,7 +341,7 @@
   // ---------- the music ----------
   // Every loop is 8 bars at 120 a minute and runs by the show's clock, so all
   // phones in a room are at the same place and every card changes on a beat.
-  const LOOP = 16;
+  let LOOP = 16;
   let song = null, zero = perf();
   function mix(slow = 0.1) {
     if (!ctx) return;
@@ -368,6 +409,7 @@
     if (!ctx || !on || document.hidden || !alive()) return;
     if (lost) { lost = false; fade(0.05); cut(0.05); } // back in step with the show
     reel();
+    fetchTune();
     if (!files.music) return;
     const p = due();
     if (p) section(p); else fade(0.4);
@@ -416,6 +458,8 @@
     return ['main', 0.55];
   }
   function scene(d) {
+    during = d.mode === 'live';
+    swap?.();
     zero = d.zero ?? zero;
     starts = d.mode === 'wait' && d.left > 0 ? Date.now() + d.left : 0;
     clearTimeout(timer);
@@ -439,11 +483,13 @@
   const api = window.WRAP_SOUND = {
     get on() { return on; },
     get loud() { return on && (asked || !(navigator.audioSession || /iP(hone|ad|od)/.test(navigator.userAgent))); }, // may a <video> be heard?
-    unlock, scene, crowd, uproar, film: soundtrack,
+    unlock, scene, crowd, film: soundtrack,
+    tune, // fetched once the sound is on
     play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
     get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
     get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
   };
+  Object.assign(api, { uproar, hall });
   offer();
   if (again && on) { build(); ctx.resume().then(tick).catch(() => {}); } // some browsers let it go on without a touch
   if (document.readyState === 'complete') prepare(); else addEventListener('load', () => setTimeout(prepare, 600));

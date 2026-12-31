@@ -65,6 +65,13 @@
     <div class="stack" id="fin"></div>
   </section>
   <section>
+    <h2>全体の曲</h2>
+    <p class="note">待つ画面から最後まで流れる曲です。Claudeが作った wrap_intro_loop.m4a を入れると替わり、消すと元の曲に戻ります。</p>
+    <input type="file" id="songfile" accept=".m4a,audio/mp4,audio/x-m4a">
+    <label class="go" for="songfile">全体の曲を選ぶ</label>
+    <div class="stack" id="song"></div>
+  </section>
+  <section>
     <h2>名前</h2>
     <p class="note">いま開いている人のニックネームです。消すと全員の画面から消え、そのスマホからは名前を付けられなくなります。</p>
     <button class="go ghost" id="names">名前を全部かくす</button>
@@ -109,7 +116,7 @@
   const $ = (id) => document.getElementById(id);
   const key = decodeURIComponent(location.hash.slice(1));
   const say = (t) => { $('msg').textContent = t; };
-  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '90秒以内の動画にしてください。' };
+  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'not a song': 'wrap_intro_loop.m4a を選んでください。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '90秒以内の動画にしてください。' };
   let info = null, skew = 0;
   async function api(method, path, body) {
     let r, j;
@@ -136,6 +143,7 @@
     });
     $('list').replaceChildren(...rows(info.media.filter((x) => !x.finale && !x.place)));
     $('bath').replaceChildren(...rows(info.media.filter((x) => x.place === 'onsen')));
+    $('song').replaceChildren(...rows(info.media.filter((x) => x.place === 'song')).map((r) => { r.querySelector('span').textContent = '全体の曲'; r.querySelector('video').remove(); return r; }));
     $('fin').replaceChildren(...rows(info.media.filter((x) => x.finale)));
   }
   function clock() {
@@ -313,6 +321,16 @@
     let done = '足湯の写真を入れました。';
     try { await api('POST', 'media?place=onsen', /^image\/(png|webp)$/.test(f.type) && f.size <= 300000 ? f : await shrink(f)); } catch (e) { done = e.message || 'この形式は使えません。'; }
     $('bathfile').value = '';
+    await show({ action: 'check' });
+    say(done);
+  });
+  $('songfile').addEventListener('change', async () => {
+    const f = $('songfile').files[0];
+    if (!f) return;
+    say('送っています…');
+    let done = '全体の曲を入れました。';
+    try { await api('POST', 'media?place=song', f); } catch (e) { done = e.message; }
+    $('songfile').value = '';
     await show({ action: 'check' });
     say(done);
   });

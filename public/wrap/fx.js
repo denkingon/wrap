@@ -636,7 +636,7 @@
       later(OVER - 3050, () => { quake(6, 300); sound('end'); buzz(60); });
       later(-s, () => { clear(); energy = .3; });
     },
-    finale() { energy = 0; running = false; },
+    finale() { energy = 0; later(700, () => { running = false; }); }, // once it is black behind the video
   };
   // Glowing specks drifting up, for the quiet part.
   function embers(n) {

@@ -1,6 +1,6 @@
 {
   "edition": "2026",
-  "live": { "v": 2612312135, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
+  "live": { "v": 2612312140, "startAt": "2026-12-31T23:50:00+09:00", "secs": 480, "match": false, "newYear": "2027-01-01T00:00:00+09:00" },
   "buildings": [
     { "id": "paprika", "ja": "パプリカ", "en": "Paprika", "color": "#ff4a3d" },
     { "id": "basil", "ja": "バジル", "en": "Basil", "color": "#1fae5f" },
@@ -102,14 +102,6 @@
     { "type": "bow", "theme": "red", "emoji": "🙇",
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
     { "type": "finale", "theme": "black" },
-    { "type": "cheer", "theme": "night", "secs": [4, 8, 4],
-      "title": { "ja": "せーの", "en": "Ready?" },
-      "ready": { "ja": "画面を連打する準備！", "en": "Get ready to tap!" },
-      "big": { "ja": "騒げ\nーー！！！", "en": "MAKE\nSOME NOISE!" },
-      "call": { "ja": "画面を連打！", "en": "Tap, tap, tap!" },
-      "peak": { "ja": "うわ\nーー！！！", "en": "WAAA\nAAAAAAH!" },
-      "count": { "ja": "みんなで{n}回", "en": "{n} taps" },
-      "sum": { "ja": "{p}人で{n}回", "en": "{p} people, {n} taps" } },
     { "type": "results", "theme": "black", "end": { "ja": "終", "en": "The End" } }
   ]
 }

@@ -3,7 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { Cheer, MOST } = require('../src/cheer');
 const T = require('../public/wrap/timeline.js');
-const content = require('../public/wrap/content.json');
+const show = require('../public/wrap/content.json');
+// Not in the show of 2026. Tried here where it would go: right before the results.
+const content = { ...show, cards: [...show.cards.filter((c) => c.type !== 'cheer' && c.type !== 'results'), { type: 'cheer', theme: 'night', secs: [4, 8, 4] }, show.cards.find((c) => c.type === 'results')] };
 
 const card = content.cards.findIndex((c) => c.type === 'cheer');
 const line = T.build(content.cards, [], content.live.secs);

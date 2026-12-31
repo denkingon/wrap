@@ -176,6 +176,8 @@
       photos = media.filter((x) => !x.finale && !x.place);
       finale = media.find((x) => x.finale) || null;
       preload();
+      const tune = media.find((x) => x.place === 'song');
+      window.WRAP_SOUND?.tune(tune ? '/api/wrap/media/' + tune.id : null);
       line = null;
     }
     if (!line && cards) line = T.build(cards, media, content.live.secs);
@@ -208,7 +210,7 @@
     if (loading) return;
     loading = true;
     await new Promise((r) => setTimeout(r, 1000 + Math.random() * 4000));
-    for (let x; (x = media.find((y) => !files.has(y.id)));) {
+    for (let x; (x = media.find((y) => !files.has(y.id) && y.place !== 'song'));) {
       files.set(x.id, null);
       try {
         const res = await fetch('/api/wrap/media/' + x.id);
