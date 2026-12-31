@@ -300,43 +300,36 @@ header.dark #watching::before { background: #14783f; }
 .wall span { padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, .18); font-weight: 800; font-size: calc(15px + 15px * var(--k)); line-height: 1.3; overflow-wrap: anywhere; animation: rise .5s var(--ease) both; animation-delay: calc(var(--i) * 80ms); }
 .wall .mine { background: #ffd23f; color: #111; }
 
-/* Your pair. */
-.t-pair { padding-bottom: 12px; }
-.pairbox { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.finding { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; }
-.two { display: flex; gap: 10px; }
+/* Your match, at the top of the results. */
+.res .pairbox { gap: 14px; padding-bottom: 30px; border-bottom: 2px solid rgba(255, 255, 255, .25); }
+.pairbox h2 { white-space: pre-line; }
+.two { display: flex; justify-content: center; gap: 10px; padding: 12px 0; }
 .two i { width: 54px; height: 54px; border-radius: 50%; background: #fff; animation: meet 1.1s ease-in-out infinite alternate; }
 .two i + i { background: #ffd23f; --m: -1; }
-.none .two { display: none; }
+.two + h2 { text-wrap: balance; }
 .who { display: flex; flex-direction: column; gap: 10px; }
-.person { display: flex; align-items: center; gap: 13px; animation: rise .5s var(--ease) both; }
+.person { display: flex; align-items: center; gap: 13px; }
 .person b { flex: none; width: 52px; height: 52px; border: 4px solid #fff; border-radius: 50%; display: grid; place-items: center; background: var(--c); font: 900 27px/1 var(--head); }
 .person strong { display: block; font-size: 25px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
 .person small { font-size: 13px; opacity: .85; }
 .person .here::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #3ddc84; }
-.both { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; font-size: 15px; font-weight: 700; }
-.both span { padding: 5px 11px; border-radius: 10px; background: #ffd23f; color: #111; font-weight: 800; }
-.pairbox .soon { font: 900 30px/1.35 var(--head); white-space: pre-line; }
-.meet { justify-content: center; gap: 24px; }
-.meet .person b { width: 84px; height: 84px; font-size: 44px; } .meet .person strong { font-size: min(6.8vw, 32px); } .meet .both { font-size: 17px; }
-.log { flex: 1; min-height: 90px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 18px; background: rgba(0, 0, 0, .22); }
-.log p { align-self: flex-start; max-width: 82%; padding: 9px 13px; border-radius: 17px 17px 17px 5px; background: #fff; color: #111; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
-.log > :first-child { margin-top: auto; }
+.once { font-size: 17px; font-weight: 800; line-height: 1.45; text-wrap: balance; word-break: auto-phrase; }
+.pairbox .line-in input { scroll-margin: 10px; }
+.pairbox .line-in button { background: #ffd23f; color: #111; }
+.pairbox .line-in button:disabled { opacity: .5; }
+.log { display: flex; flex-direction: column; gap: 9px; }
+.log p { align-self: flex-start; max-width: 88%; padding: 11px 16px; border-radius: 20px 20px 20px 5px; background: #fff; color: #111; font-size: 19px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; animation: rise .5s var(--ease) both; }
 .log p small { display: block; font-size: 12px; font-weight: 700; opacity: .7; }
-.log .mine { align-self: flex-end; border-radius: 17px 17px 5px 17px; background: #ffd23f; }
-.log .info { align-self: center; background: none; color: #fff; font-size: 14px; }
-.hello { display: flex; flex-wrap: wrap; gap: 7px; }
-.hello button { min-height: 40px; padding: 5px 13px; border-radius: 20px; background: rgba(255, 255, 255, .2); font-weight: 700; font-size: 14px; }
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
-.foot button { min-height: 36px; padding: 0 12px; border-radius: 18px; background: rgba(0, 0, 0, .22); font-weight: 700; flex: none; }
-.t-pair > .go { margin-top: 10px; }
+.log .mine { align-self: flex-end; border-radius: 20px 20px 5px 20px; background: #ffd23f; }
+.log .info { padding: 0; background: none; color: #fff; font-size: 14px; font-weight: 400; opacity: .85; }
 @keyframes meet { from { transform: translateX(calc(var(--m, 1) * -26px)); } to { transform: translateX(calc(var(--m, 1) * 14px)); } }
 
 /* Typing: the keyboard has the lower half, so the line to write in gets the rest. */
 
-.typing #stamps, .typing .hello, .typing .foot, .typing .t-pair > .go, .typing .both, .typing .t-pair .kicker { display: none; }
+.typing #stamps, .typing .pairbox h2, .typing .pairbox .note { display: none; }
+.typing .pairbox { gap: 10px; }
 .typing .person b { width: 34px; height: 34px; border-width: 3px; font-size: 17px; } .typing .person strong { font-size: 18px; } .typing .person small { display: none; }
-@media (max-height: 640px) { .person b { width: 42px; height: 42px; font-size: 22px; } .person strong { font-size: 20px; } .pairbox { gap: 9px; } .both, .hello { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .both > *, .hello > * { flex: none; } .both small { max-width: 60vw; } .log { min-height: 60px; padding: 9px; } .writes button { min-height: 40px; font-size: 15px; } .place { gap: 4px; } }
+@media (max-height: 640px) { .person b { width: 42px; height: 42px; font-size: 22px; } .person strong { font-size: 20px; } .writes button { min-height: 40px; font-size: 15px; } .place { gap: 4px; } }
 
 /* The closing video fills the card; the buttons sit on top of it. */
 .t-finale { padding: 0; background: #000; }

@@ -10,10 +10,9 @@
   // result]. A card in content.json can have its own `secs`.
   const SECS = {
     quiz: [10, 6], number: [12, 6], poll: [10, 6], write: [12, 6],
-    start: 4, stat: 6, people: 6, tags: 8, farewell: 8, bow: 6, pair: 26, draw: [20, 10],
+    start: 4, stat: 6, people: 6, tags: 8, farewell: 8, bow: 6, draw: [20, 10],
   };
-  const TALK = 20000; // ms: pairs can talk for the last part of their card, and never after it
-  const FIXED = new Set(['pair', 'draw']); // never squeezed
+  const FIXED = new Set(['draw']); // never squeezed
   const TARGET = 480; // seconds the whole show may take
   const MEDIA_SHARE = 0.21; // photos and videos take at most this much of it
 
@@ -60,5 +59,5 @@
     return s ? { k: 'live', ...s, left: s.to - e } : { k: 'end' };
   }
 
-  return { build, at, TALK };
+  return { build, at };
 });

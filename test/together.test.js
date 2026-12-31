@@ -1,9 +1,8 @@
 'use strict';
-// Writing cards, pairs and their chat.
+// Writing cards, and one text to a random match.
 const test = require('node:test');
 const assert = require('node:assert');
 const { createServer } = require('../src/server');
-const { publicId } = require('../src/crowd');
 const { match, KEEP } = require('../src/pairs');
 const { clean } = require('../src/text');
 const { MAX_CHARS } = require('../src/writes');
@@ -25,7 +24,7 @@ async function phone(base, i, b, name = '') {
   while (!got.me) await nap(5);
   return { ws, got, all, send, p: got.me[0].p };
 }
-const TOTAL = T.build(content.cards, [], 480).total; // the pair card is the last one
+const TOTAL = T.build(content.cards, [], 480).total;
 async function withServer(fn, cards = content.cards) {
   const srv = createServer({ port: 0, hostKey: 'k', trial: true, wrapContent: { ...content, cards, live: { startAt: '2099-01-01T00:00:00Z', secs: 480 } } });
   srv.pairs.gather = 60;
@@ -60,58 +59,59 @@ test('what one phone writes shows up on the others, spellings count together, an
   });
 });
 
-test('matching: most alike together, other buildings first, nobody left over', () => {
-  const p = (b, a, w = []) => ({ b, a, w: new Map(w.map((x) => [x, x])) });
-  const five = [p(0, { x: 1, y: 1 }), p(1, { x: 2, y: 2 }), p(0, { x: 2, y: 2 }), p(1, { x: 1, y: 1 }), p(2, { x: 1, y: 3 })];
-  const g = match(five).map((x) => x.sort());
-  assert.deepEqual(g.sort(), [[0, 3, 4], [1, 2]]);
-  assert.deepEqual(match([p(0, {})]), []);
-  assert.deepEqual(match([]), []);
-  // Same answers either way: the one from the other building wins.
-  assert.deepEqual(match([p(0, { x: 1 }), p(0, { x: 1 }), p(1, { x: 1 }), p(1, { x: 1 })]).every(([i, j]) => (i < 2) !== (j < 2)), true);
-  const many = Array.from({ length: 271 }, (_, i) => p(i % 4, { x: i % 5, y: i % 3 }));
-  const t0 = Date.now();
-  const all = match(many);
-  assert.ok(Date.now() - t0 < 500);
+test('matching is random, in twos, with three at the end if someone is left over', () => {
+  const people = Array.from({ length: 271 }, (_, i) => 'p' + i);
+  const all = match(people);
   assert.equal(new Set(all.flat()).size, 271);
-  assert.ok(all.every((x) => x.length === 2 || x.length === 3));
+  assert.deepEqual(all.map((x) => x.length).sort().slice(-2), [2, 3]);
+  assert.notDeepEqual(match(people), all);
+  assert.deepEqual(match(['a']), []);
+  assert.deepEqual(match([]), []);
+  assert.equal(match(['a', 'b', 'c'])[0].length, 3);
 });
 
-test('a pair can talk, nobody else sees it, and either can leave', async () => {
-  await withServer(async ({ srv, base, admin, vote }) => {
+test('after the show people are matched and can send one text each, which nobody else sees', async () => {
+  await withServer(async ({ srv, base, admin }) => {
     const four = [await phone(base, 1, 0, 'あ'), await phone(base, 2, 1, 'い'), await phone(base, 3, 0, 'う'), await phone(base, 4, 1, 'え')];
+    await admin('show', { action: 'at', at: Date.now() - TOTAL + 10000 });
     four[0].send('pair');
     await nap(100);
-    assert.deepEqual(four[0].got.pair, [null], 'not before the card has come up');
-    for (const [i, a] of [[1, 0], [2, 0], [3, 1], [4, 1]]) await vote(i, { borrow: a, hour: a, bld: 0 });
-    four[0].send('write', 'wish', ['鍋']);
-    four[1].send('write', 'wish', ['鍋', '旅行']);
-    await admin('show', { action: 'at', at: Date.now() - TOTAL + 15000 });
+    assert.deepEqual(four[0].got.pair, [null], 'not before the show is over');
+    await admin('show', { action: 'at', at: Date.now() - TOTAL });
     for (const x of four) x.send('pair');
     await nap(200);
-    const [v0, v1, v2] = four.map((x) => x.got.pair[0]);
-    assert.deepEqual(v0.with, [{ p: four[1].p, b: 1, name: 'い' }]);
-    assert.deepEqual(v0.q.sort(), ['borrow', 'hour'], 'the building itself is not a match');
-    assert.deepEqual(v0.w, [['wish', '鍋']]);
-    assert.equal(v2.with[0].name, 'え');
-    assert.equal(v1.with[0].p, publicId(idOf(1)));
+    const a = four[0];
+    const b = four.find((x) => x.p === a.got.pair[0].with[0].p);
+    const [c, d] = four.filter((x) => x !== a && x !== b);
+    assert.equal(b.got.pair[0].with[0].name, 'あ');
+    assert.equal(c.got.pair[0].with[0].p, d.p);
 
-    four[0].send('say', ' パプリカの\u202e3階 ');
+    a.send('say', ' パプリカの\u202e3階 ');
     await nap(50);
-    assert.equal(four[1].got.said[0][1], 'パプリカの3階');
-    assert.equal(four[2].got.said, undefined);
-    assert.ok(!JSON.stringify(four[2].all).includes('パプリカの3階'));
-    assert.ok(!JSON.stringify(await admin('pairs', { action: 'list' })).includes('パプリカの3階'));
+    assert.deepEqual(b.got.said[0].slice(0, 2), [a.p, 'パプリカの3階']);
+    assert.equal(a.got.said[0][1], 'パプリカの3階');
+    assert.ok(!JSON.stringify([c.all, d.all]).includes('パプリカの3階'));
+    const list = await admin('pairs', { action: 'list' });
+    assert.ok(!JSON.stringify(list).includes('パプリカの3階'));
+    assert.deepEqual([list.pairs, list.texts], [2, 1]);
 
-    // Coming back: the same pair, with what was said.
-    four[1].ws.terminate();
-    const back = await phone(base, 2, 1, 'い');
+    // Once means once.
+    a.send('say', 'もう一回');
+    b.send('say', 'よろしく');
+    await nap(50);
+    assert.equal(a.got.said[0][1], 'よろしく');
+    assert.deepEqual(srv.pairs.chats.get(srv.pairs.of.get(a.p)).map((m) => m[1]), ['パプリカの3階', 'よろしく']);
+
+    // Coming back: the same match, with what was sent.
+    b.ws.terminate();
+    const back = await phone(base, four.indexOf(b) + 1, 1);
     back.send('pair');
     await nap(50);
-    assert.equal(back.got.pair[0].msgs[0][1], 'パプリカの3階');
+    assert.deepEqual(back.got.pair[0].msgs.map((m) => m[1]), ['パプリカの3階', 'よろしく']);
 
-    // Someone late waits, the next late one becomes the pair.
-    four[2].send('say', 'やあ');
+    // Someone late waits while the others are writing, and the next late one is the match.
+    c.send('say', 'やあ');
+    await nap(50);
     const late = await phone(base, 5, 2);
     late.send('pair');
     await nap(150);
@@ -120,63 +120,28 @@ test('a pair can talk, nobody else sees it, and either can leave', async () => {
     later.send('pair');
     await nap(150);
     assert.equal(late.got.pair[0].with[0].p, later.p);
-    // ... or joins two who have not begun to talk.
+    // ... or joins two who have not written yet.
     const third = await phone(base, 7, 0);
     third.send('pair');
     await nap(150);
     assert.equal(third.got.pair[0].with.length, 2);
     assert.equal(late.got.pair[0].with.length, 2);
 
-    await admin('crowd', { action: 'remove', p: four[0].p });
-    back.send('bye');
+    await admin('crowd', { action: 'remove', p: a.p });
+    back.send('pair');
     await nap(50);
-    assert.deepEqual(four[0].got.pair[0].left, [back.p]);
     assert.equal(back.got.pair[0].with[0].name, '', 'a removed name is gone here too');
-    four[0].send('say', 'まだいる？');
-    await nap(400);
-    assert.equal(back.got.said, undefined);
 
     await admin('pairs', { action: 'off' });
-    four[2].send('say', '止まってる？');
+    d.send('say', '止まってる？');
     await nap(50);
-    assert.equal(four[3].got.said[0][1], 'やあ');
-    assert.equal(four[3].got.pair[0].off, true);
-
-    // The time is up: what was said stays, nothing is added, and no new pairs.
+    assert.deepEqual([d.got.pair[0].off, d.got.pair[0].msgs], [true, []]);
     await admin('pairs', { action: 'on' });
-    await admin('show', { action: 'at', at: Date.now() - TOTAL - 3000 });
-    four[2].send('say', '遅かった');
-    const missed = await phone(base, 8, 0);
-    missed.send('pair');
-    await nap(150);
-    assert.deepEqual(missed.got.pair, [null]);
-    assert.deepEqual(four[3].got.pair[0].msgs.map((m) => m[1]), ['やあ']);
-    assert.equal(four[3].got.said[0][1], 'やあ');
+    await nap(50);
+    assert.deepEqual(d.got.pair[0].msgs.map((m) => m[1]), ['やあ']);
 
     await srv.pairs.tidy(Date.now() + KEEP);
     assert.equal(srv.pairs.chats.size + srv.pairs.groups.length, 0, 'gone after a day');
-  });
-});
-
-test('people talk for the last 20 seconds of the pair card, not before', async () => {
-  for (const secs of [300, 480, 900]) {
-    const { steps } = T.build(content.cards, [], secs);
-    const s = steps.at(-1);
-    assert.equal(content.cards[s.i].type, 'pair');
-    assert.equal(s.to - s.from, 26000);
-  }
-  await withServer(async ({ base, admin }) => {
-    const [a, b] = [await phone(base, 1, 0), await phone(base, 2, 1)];
-    await admin('show', { action: 'at', at: Date.now() - TOTAL + 25000 });
-    for (const x of [a, b]) x.send('pair');
-    await nap(150);
-    a.send('say', '早い');
-    await nap(50);
-    assert.equal(b.got.said, undefined);
-    await admin('show', { action: 'at', at: Date.now() - TOTAL + 19000 });
-    a.send('say', 'はじめまして');
-    await nap(50);
-    assert.equal(b.got.said[0][1], 'はじめまして');
   });
 });
 

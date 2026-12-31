@@ -12,7 +12,7 @@ const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
 const { Wrap } = require('./wrap');
 const { Room, addStamps } = require('./room');
-const { Crowd, publicId } = require('./crowd');
+const { Crowd } = require('./crowd');
 const { Made } = require('./made');
 const { Writes } = require('./writes');
 const { Draws } = require('./draws');
@@ -75,8 +75,7 @@ function createServer(opts = {}) {
   const writes = new Writes({ room, store, cards: wrapContent.cards });
   const draws = new Draws({ room, store });
   const pairs = new Pairs({
-    room, crowd, store, wrote: (p) => writes.of(p), open: () => clock.reached('pair'), startAt: () => clock.startAt, talk: () => clock.talk(),
-    answers: () => new Map([...wrap.people].map(([id, a]) => [publicId(id), wrap.shared(a)])),
+    room, crowd, store, open: () => clock.over(), startAt: () => clock.startAt,
   });
   const clock = new ShowClock({
     content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, pairs }, media, results: () => wrap.results(),

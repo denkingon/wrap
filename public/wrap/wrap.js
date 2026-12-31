@@ -48,7 +48,6 @@
     trialStop: { ja: '試し用：止めて待つ画面に戻す', en: 'Trial: stop and go back' },
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
     done: { ja: 'できた', en: 'Done' },
-    toPair: { ja: 'ペアとのチャットを見る', en: 'See your chat' },
     sound: { ja: '音を出す', en: 'Turn on sound' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
@@ -111,9 +110,6 @@
   let line = null, media = [], photos = [], finale = null, shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
   const asking = () => mode === 'live' && now.phase === 'ask';
   const showing = () => mode === 'live' && now.phase === 'show';
-  const onPair = () => mode === 'live' && now.k === 'live' && cards[now.i].type === 'pair';
-  const talking = () => onPair() && now.left <= T.TALK && pair.has(); // the chat is open
-  let wasTalking = false;
 
   let newest = 0; // server time of the latest word on the show
   function clockFrom(info, sent) {
@@ -169,9 +165,7 @@
     }
     loading = false;
   }
-  // After the show, those who had a pair can still read what was said.
-  const pairOpen = () => mode === 'live' || (now.k === 'end' && pair.has() && Date.now() + offset < startAt + 24 * 3600e3);
-  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (c.type === 'start' && mode !== 'live') || (c.type === 'pair' && !pairOpen());
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (c.type === 'start' && mode !== 'live');
 
   let awake = null;
   async function keepAwake(on) {
@@ -201,19 +195,9 @@
       if (wasMode === 'live' || (mode === 'self' && pos === 0)) { mode = 'wait'; pos = 0; render(wasMode === 'live' ? 'back' : 'live'); }
     } else if (mode !== 'self') {
       mode = 'self';
-      if (now.k === 'end' && wasMode === 'live' && cards[pos].type === 'pair') {
-        // The show ends here. Leave the card, so the last messages can be read.
-        store.set('card', 'pair');
-        store.set('done', true);
-        const node = stage.lastElementChild;
-        node.querySelectorAll(':scope > .go').forEach((x) => x.remove());
-        node.append(resultsBtn());
-        chrome();
-      } else if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
+      if (now.k === 'end' && wasMode === 'live') jump(cards.length - 1);
       else { pos = 0; render('live'); }
     }
-    pair.at(!onPair() ? 'over' : now.left > T.TALK ? 'meet' : 'talk', T.TALK);
-    if (talking() !== wasTalking) chrome();
     midnight();
     keepAwake(mode === 'live' || (mode === 'wait' && now.left < 600000) || window.WRAP_NEWYEAR.near());
     showClock();
@@ -224,7 +208,7 @@
   function midnight() {
     const s = {
       start: mode === 'wait' ? startAt : 0,
-      at: !trial ? Date.parse(content.live.newYear) || 0 : now.k === 'none' ? 0 : startAt + line.total + 40000,
+      at: !trial ? Date.parse(content.live.newYear) || 0 : now.k === 'none' ? 0 : startAt + line.total + 90000,
       now: () => Date.now() + offset, ready: mode !== 'live', bar: now.k === 'end', lang, colors: content.buildings.map((b) => b.color),
     };
     window.WRAP_NEWYEAR.set(s);
@@ -234,7 +218,7 @@
   // Time left to answer. Only shown while an answer is possible.
   function showClock() {
     const s = Math.ceil((now.left || 0) / 1000);
-    const timed = asking() || talking();
+    const timed = asking();
     app.classList.toggle('asking', timed);
     clock.lastChild.textContent = s;
     clock.classList.toggle('soon', s <= 5);
@@ -277,8 +261,6 @@
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
-  const resultsBtn = () => btn(u('toResults'), () => jump(cards.length - 1), 'ghost small');
-  const pairBtn = () => pairOpen() && pair.has() && btn(u('toPair'), () => jump(cards.findIndex((c) => c.type === 'pair')));
   function icon(k) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 200 200');
@@ -380,7 +362,6 @@
           wait && crowd.box),
         el('div', { class: 'stack' },
           trialBtn(),
-          !wait && pairBtn(),
           wait ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
           !wait && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
@@ -453,10 +434,6 @@
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), open && h2(c.title), drawing.box(open, mode === 'live' ? now.left : 0)),
         mode !== 'live' && (open ? btn(u('done'), () => { drawing.finish(); if (drawing.has()) render('stay'); }) : nextBtn())];
     },
-    pair() {
-      pair.ask();
-      return [pair.box, mode !== 'live' && resultsBtn()];
-    },
     number(c) {
       const mine = answers[c.id];
       if (asking() && mine !== undefined) {
@@ -506,13 +483,13 @@
     },
     bow(c) {
       return [el('div', { class: 'body' }, el('div', { class: 'emoji' }, el('div', { class: 'bowing' }, c.emoji)), rise(h2(c.title), 6)),
-        mode !== 'live' && btn(u(pairOpen() ? 'next' : 'toResults'), () => go(1))];
+        mode !== 'live' && btn(u('toResults'), () => go(1))];
     },
     results() {
       const qs = quizzes();
       const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/';
       const body = el('div', { class: 'body res' });
-      if (pairBtn()) body.append(pairBtn());
+      if (now.k === 'end') { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
         el('h3', null, u('score')),
         el('div', { class: 'score' }, score(), el('small', null, ' / ' + qs.length)),
@@ -621,10 +598,8 @@
       return el('i', { class: run ? 'run' : i <= pos ? 'on' : '', style: run ? gone : null });
     }));
     app.dataset.mode = mode;
-    wasTalking = talking();
-    const drain = wasTalking ? `--d:${T.TALK}ms;--l:${startAt + now.to - T.TALK - Date.now() - offset}ms` : gone;
     clock.firstChild.textContent = u('remain');
-    clock.children[1].replaceChildren(asking() || wasTalking ? el('i', { style: drain }) : '');
+    clock.children[1].replaceChildren(asking() ? el('i', { style: gone }) : '');
     showClock();
     back.hidden = pos === 0 || mode === 'live';
     document.documentElement.lang = lang;
@@ -637,7 +612,7 @@
     clearInterval(poll);
     if (c.type === 'results') {
       store.set('done', true);
-      poll = setInterval(async () => { if (document.hidden) return; await sync(); if (cards[pos].type === 'results') render('live'); }, 10000);
+      poll = setInterval(async () => { if (!document.hidden) freshen(); }, 10000);
     }
   }
   function onTotals(t) {
@@ -663,9 +638,14 @@
     shot = 0;
     if (pos > 0) store.set('card', keyOf(cards[pos]));
     render(dir);
-    if (cards[pos].type === 'results') sync().then(() => { if (cards[pos].type === 'results') render('live'); });
+    if (cards[pos].type === 'results') freshen();
   }
   const go = (d) => jump(pos + d);
+  // New totals on the last card, but not under the fingers of someone writing to their match.
+  async function freshen() {
+    await sync();
+    if (cards[pos].type === 'results' && !app.classList.contains('typing')) render('live');
+  }
 
   back.addEventListener('click', () => go(-1));
   function setLang(k) { lang = k; store.set('lang', k); writing.relang(); pair.relang(); drawing.relang(); render('live'); crowd.relang(); if (line) midnight(); }
@@ -678,7 +658,7 @@
     app.classList.toggle('typing', on);
     app.style.height = on && view ? view.height + 'px' : '';
     app.style.transform = on && view && view.offsetTop ? `translateY(${view.offsetTop}px)` : '';
-    if (on) pair.bottom();
+    if (on && stage.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }); // the keyboard may have covered it
   }
   for (const e of ['focusin', 'focusout']) document.addEventListener(e, () => setTimeout(typing));
   view?.addEventListener('resize', typing);
@@ -691,11 +671,7 @@
       // Before the first tick: that may already draw one of these cards.
       writing.start({ cards, lang: () => lang });
       drawing.start({ lang: () => lang, buildings: content.buildings });
-      pair.start({
-        lang: () => lang, buildings: content.buildings,
-        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
-        onNews() { if (!stage.firstChild) return; chrome(); if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
-      });
+      pair.start({ lang: () => lang, buildings: content.buildings });
       line = T.build(cards, media, content.live.secs);
       tick();
     } catch {

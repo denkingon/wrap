@@ -51,12 +51,6 @@ class Wrap {
     return { ok: true, changed, answers: mine };
   }
 
-  // The answers that say something about a person, for finding pairs.
-  shared(answers) {
-    const { [this.buildingQ]: _, ...rest } = answers;
-    return rest;
-  }
-
   results() {
     const q = {};
     for (const [id, s] of Object.entries(this.qs)) q[id] = new Array(s.max - s.min + 1).fill(0);
