@@ -5,18 +5,21 @@ import QRCode from 'qrcode';
 import gameMod from '../src/game.js';
 import hubMod from '../src/hub.js';
 import wrapMod from '../src/wrap.js';
+import roomMod from '../src/room.js';
 import show from '../content/show.json';
 import wrapContent from '../public/wrap/content.json';
 
 const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
+const { Room, addStamps, PING, PONG } = roomMod;
 
 const SNAPSHOT_KEY = 'snapshot';
 const PUBLIC_URL_KEY = 'publicUrl';
 const PERSON_PREFIX = 'wrap:';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
 const WRAP_ROOM = 'wrap-2026';
+const WRAP_WS = '/api/wrap/ws';
 
 export class ShowRoom extends DurableObject {
   constructor(ctx, env) {
@@ -34,6 +37,10 @@ export class ShowRoom extends DurableObject {
     });
     this.ticker = null;
     this.wrap = new Wrap(wrapContent);
+    // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
+    this.room = new Room(() => ctx.getWebSockets());
+    addStamps(this.room);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     // Restore after a redeploy / restart so scores and players are not lost.
     ctx.blockConcurrencyWhile(async () => {
       const [snap, pu] = await Promise.all([ctx.storage.get(SNAPSHOT_KEY), ctx.storage.get(PUBLIC_URL_KEY)]);
@@ -43,6 +50,11 @@ export class ShowRoom extends DurableObject {
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
   }
+
+  // Only the Wrap's sockets arrive here; the live show's use their own listeners.
+  webSocketMessage(ws, data) { this.room.message(ws, data); }
+  webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } this.room.close(); }
+  webSocketError() { this.room.close(); }
 
   scheduleSave() {
     if (this.saveTimer) return;
@@ -76,6 +88,14 @@ export class ShowRoom extends DurableObject {
       server.addEventListener('close', done);
       server.addEventListener('error', done);
       this.startTicker();
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    if (url.pathname === WRAP_WS) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      this.room.open(server);
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -114,7 +134,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return new Response('ok');
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) {
-      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' ? WRAP_ROOM : 'main'));
+      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' || url.pathname === WRAP_WS ? WRAP_ROOM : 'main'));
       return stub.fetch(request);
     }
     return env.ASSETS.fetch(request);

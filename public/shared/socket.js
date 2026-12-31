@@ -1,5 +1,5 @@
 // Tiny Socket.IO-style client over a plain WebSocket.
-// API used by the pages: io({auth, reconnectionDelayMax}) -> {on, off, emit(name, ...args, ack?), auth, connected, close}
+// API used by the pages: io({auth, path, reconnectionDelayMax}) -> {on, off, emit(name, ...args, ack?), auth, connected, close}
 (function () {
   'use strict';
 
@@ -41,7 +41,7 @@
 
     function url() {
       const base = opts.url || location.origin;
-      return base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
+      return base.replace(/^http/, 'ws').replace(/\/$/, '') + (opts.path || '/ws');
     }
 
     function open() {

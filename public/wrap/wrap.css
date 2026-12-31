@@ -125,3 +125,19 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
   .icons.one svg { width: 66px; } .icons.one.big svg { width: 82px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* Stamps: four in the header, and the ones floating up from everyone. */
+#stamps { display: flex; transition: opacity .2s; }
+#stamps.off { opacity: .35; }
+#stamps button { min-width: 42px; padding: 0; display: grid; place-items: center; }
+#stamps button:active { transform: scale(.85); }
+.stamp { --s: 34px; width: var(--s); height: var(--s); display: grid; place-items: center; border-radius: 50%; border: calc(var(--s) * .075) solid #fff; background: var(--c); color: #fff; font: 900 calc(var(--s) * .56)/1 var(--head); box-shadow: 0 2px 8px rgba(0, 0, 0, .28); }
+#sky { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+#sky .stamp { position: absolute; left: var(--x); bottom: 0; animation: fly 2.5s cubic-bezier(.2, .6, .4, 1) both; }
+@keyframes fly {
+  0% { transform: translateY(100%) scale(.4); }
+  15% { transform: translateY(-9vh) rotate(var(--r)) scale(1.12); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), -72vh) rotate(var(--r)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #sky .stamp { animation: none; bottom: 18%; } }

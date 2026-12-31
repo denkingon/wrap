@@ -11,6 +11,7 @@ const QRCode = require('qrcode');
 const { Game } = require('./game');
 const { Hub, safeEqual } = require('./hub');
 const { Wrap } = require('./wrap');
+const { Room, addStamps } = require('./room');
 const wrapContent = require('../public/wrap/content.json');
 
 const ROOT = path.join(__dirname, '..');
@@ -83,12 +84,27 @@ function createServer(opts = {}) {
     reloadShow: () => loadShowFile(showFile),
     onPublicUrl: (u) => { publicUrl = u; },
   });
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   wss.on('connection', (ws) => {
     const h = hub.connect(ws);
     ws.on('message', (data) => h.message(data.toString()));
     ws.on('close', () => h.close());
     ws.on('error', () => {});
+  });
+  const wrapWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const room = new Room(() => wrapWss.clients);
+  addStamps(room);
+  wrapWss.on('connection', (ws) => {
+    room.open(ws);
+    ws.on('message', (data) => room.message(ws, data.toString()));
+    ws.on('close', () => room.close());
+    ws.on('error', () => {});
+  });
+  const sockets = { '/ws': wss, '/api/wrap/ws': wrapWss };
+  server.on('upgrade', (req, socket, head) => {
+    const target = sockets[req.url.split('?')[0]];
+    if (!target) return socket.destroy();
+    target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
   });
   const timer = setInterval(() => hub.tick(), 250);
 
@@ -98,12 +114,11 @@ function createServer(opts = {}) {
   function close() {
     clearInterval(timer);
     hub.stop();
-    for (const ws of wss.clients) ws.terminate();
-    wss.close();
+    for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {

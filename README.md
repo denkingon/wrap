@@ -9,6 +9,8 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 
 - Text, questions and answers: `public/wrap/content.json` (every text needs `ja` and `en`). Page: `public/wrap/`.
 - Totals: `GET` / `POST /api/wrap`, logic in `src/wrap.js`. One set of answers per device; the first answer counts.
+- Stamps: the four building stamps in the header float up on every open phone. `public/wrap/stamps.js`, server side in `src/room.js`. They are not stored.
+- Realtime: the page keeps one WebSocket, `/api/wrap/ws` (`window.WRAP_LIVE`). Add new events to it with `room.on` / `room.broadcast`.
 - On Cloudflare the answers live in their own Durable Object. To start again from zero, change `WRAP_ROOM` in `worker/index.js`.
 - Every branch push gets its own preview URL (see the Cloudflare comment on the pull request). Previews do not share answers with production.
 - After changing text, run `scripts/wrap-font.sh <NotoSansJP-Black.ttf>` so the heading font has the new characters.

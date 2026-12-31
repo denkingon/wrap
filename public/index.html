@@ -22,14 +22,18 @@
       <div id="bar" aria-hidden="true"></div>
       <div class="tools">
         <button id="back" aria-label="もどる / Back">←</button>
+        <div id="stamps" role="group" aria-label="スタンプ / Stamps"></div>
         <button id="lang" hidden>English</button>
       </div>
     </header>
     <main id="stage" aria-live="polite"></main>
+    <div id="sky" aria-hidden="true"></div>
   </div>
   <noscript>JavaScriptをオンにしてください。 Please turn on JavaScript.</noscript>
   <script src="/shared/common.js"></script>
   <script src="/wrap/icons.js"></script>
+  <script src="/shared/socket.js"></script>
+  <script src="/wrap/stamps.js"></script>
   <script src="/wrap/wrap.js"></script>
 </body>
 </html>
