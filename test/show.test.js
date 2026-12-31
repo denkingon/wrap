@@ -156,7 +156,7 @@ test('a song for the whole Wrap is no photo: the show stays as long as it was', 
   assert.equal((await media.add(m4a, { place: 'song' })).item.finale, undefined);
   assert.equal(media.items.length, 2, 'a new song takes the place of the old one');
   assert.equal((await media.add(new Uint8Array([0xff, 0xd8, 0xff, 0, 0]), { place: 'song' })).error, 'not a song');
-  const big = new Uint8Array(1024 * 1024 + 1); big.set(m4a);
+  const big = new Uint8Array(3 * 1024 * 1024 + 1); big.set(m4a);
   assert.equal((await media.add(big, { place: 'song' })).error, 'not a song');
   assert.equal((await media.add(m4a, { place: 'onsen' })).error, 'not a photo');
 });

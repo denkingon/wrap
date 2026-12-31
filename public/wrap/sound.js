@@ -48,13 +48,18 @@
   }
 
   // Another song for the whole Wrap, uploaded from /admin (never in this
-  // repository): two loops of 8 bars at 140 a minute, the quiet one and the one
-  // that pushes. Until it is here, or if it cannot be read, the usual music plays.
+  // repository). Until it is here, or if it cannot be read, the usual music plays.
+  // A short file is two loops of 8 bars at 140 a minute, the quiet one and the one
+  // that pushes. A long one is a whole song: it goes on from card to card, and
+  // only its loudness changes. It starts at `at` in the file; after `to` seconds
+  // it goes back to `from`, where its last notes still ring over its beginning.
+  const SONG = { at: 1, from: 6.50857, to: 136.79429 };
+  let whole = false;
   let tuneUrl = null, tuneTries = 0, tuneAt = 0, swap = null, during = false;
   const usual = { music: null, loops: LOOPS };
   function tune(url) {
     if (url === tuneUrl) return;
-    if (tuneUrl && LOOPS !== usual.loops) { files.music = usual.music; LOOPS = usual.loops; LOOP = 16; fade(0.4); }
+    if (tuneUrl && LOOPS !== usual.loops) { files.music = usual.music; LOOPS = usual.loops; LOOP = 16; whole = false; fade(0.4); }
     swap = null;
     tuneUrl = url; tuneTries = 0; tuneAt = perf() + Math.random() * 3000; // not all phones at once
   }
@@ -72,6 +77,7 @@
         files.music = x;
         LOOPS = { wait: quiet, calm: quiet, think: quiet, main: push, final: push };
         LOOP = 13.71429;
+        whole = x.buffer.duration > 60;
         fade(0.4);
       };
       if (!during) { swap(); tick(); } // in the show, only when the card changes (scene)
@@ -360,7 +366,7 @@
     f.n.buffer = f.buffer;
     f.n.connect(f.g).connect(buses.film);
     const n = f.n;
-    n.onended = () => { if (f.n === n) { f.n = null; mix(0.4); } };
+    n.onended = () => { if (f.n === n) { f.n = null; if (f.alone) encore(f); mix(0.4); } };
     n.start(t + 0.03, into);
     mix(0.15);
   }
@@ -373,9 +379,18 @@
   }
   function soundtrack(at, buffer, alone) {
     cut(0.2);
+    if (!at && film?.alone) encore(film);
     film = at ? { at, buffer, n: null, alone } : null;
     mix(0.3);
     tick();
+  }
+
+  // A video with a song of its own is over: the whole song begins again, once.
+  function encore(f) {
+    if (!whole || f.over) return;
+    f.over = true;
+    origin = perf();
+    fade(0.05);
   }
 
   // What should be playing: a list of [loop, loudness, how open the sound is in
@@ -388,7 +403,8 @@
   const NEWYEAR = [['final', 1, 20000, 64], ['calm', 0.5, 20000, 64], ['wait', 0.35, 20000, 64]];
   const AFTER = [['wait', 0.35, 20000, 32], ['calm', 0.4, 20000, 64], ['wait', 0.35, 20000, 64]];
   function due() {
-    if (!list || perf() < resting) return null;
+    if (!list) return null;
+    if (perf() < resting) return whole ? ['main', 0.12] : null; // a whole song never stops, it only steps back
     if (list.length === 1 || (starts && starts - Date.now() < NEAR)) return list[0];
     // Changes fall on the first beat of a loop.
     let t = (perf() - zero) / 1000 - Math.round((since - zero) / 1000 / LOOP) * LOOP;
@@ -401,7 +417,7 @@
   let timer = null;
   function rest(ms, secs) {
     resting = perf() + ms;
-    fade(secs);
+    if (whole) tick(); else fade(secs);
     clearTimeout(timer);
     timer = setTimeout(tick, ms + 5);
   }
@@ -424,22 +440,40 @@
     s.n.stop(t + secs * 2);
   }
   function section(p) {
-    const [name, gain, tone = 20000] = p, t = ctx.currentTime;
+    const [, gain, tone = 20000] = p, name = whole ? 'whole' : p[0], t = ctx.currentTime;
     if (song?.name === name && song.gain === gain && song.tone === tone) return;
     buses.tone.frequency.cancelScheduledValues(t);
     buses.tone.frequency.setTargetAtTime(tone, t, 0.05);
     if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.setTargetAtTime(gain, t, 0.12); return; }
     fade(0.25);
-    const { buffer, shift } = files.music, start = LOOPS[name][0] + shift;
+    const { buffer, shift } = files.music, start = whole ? SONG.at + shift : LOOPS[name][0] + shift;
     const n = ctx.createBufferSource(), g = ctx.createGain();
-    n.buffer = buffer; n.loop = true; n.loopStart = start; n.loopEnd = start + LOOP;
+    n.buffer = buffer; n.loop = true; n.loopStart = start + (whole ? SONG.from : 0); n.loopEnd = start + (whole ? SONG.to : LOOP);
     g.gain.value = 0;
     g.gain.setTargetAtTime(gain, t, 0.03);
     n.connect(g).connect(buses.tone);
     const late = ctx.outputLatency || ctx.baseLatency || 0.02;
-    const into = ((((perf() - zero) / 1000 + late + 0.01) % LOOP) + LOOP) % LOOP;
+    const into = whole ? place(late + 0.01) : ((((perf() - zero) / 1000 + late + 0.01) % LOOP) + LOOP) % LOOP;
     n.start(t + 0.01, start + into);
     song = { name, gain, tone, n, g };
+  }
+
+  // Where a whole song is. Together with the others it runs by the show's clock
+  // (`shared` is the start it was set by); alone it begins when it is first heard.
+  let origin = null, shared = null;
+  function place(ahead) {
+    origin ??= perf();
+    const s = (perf() - origin) / 1000 + ahead, round = SONG.to - SONG.from;
+    return s >= 0 && s < SONG.to ? s : SONG.from + (((s - SONG.from) % round) + round) % round;
+  }
+  function follow(start) { // null after the show: it just goes on
+    if (start === null) { shared = null; return; }
+    if (shared === null || Math.abs(start - shared) > 1000) {
+      const o = start - SONG.from * 1000;
+      if (whole && (origin === null || Math.abs(o - origin) > 1000)) fade(0.3);
+      origin = o;
+    }
+    shared = start;
   }
 
   // What plays on which card.
@@ -452,7 +486,7 @@
     if (type === 'bow' || type === 'finale') return ['final', 0.75];
     if (type === 'draw' && phase === 'ask') return ['wait', 0.55];
     if ((type === 'quiz' || type === 'number') && phase === 'ask') return ['think', 0.55];
-    if (phase === 'ask' && mode === 'live') return ['main', 0.45, 750];
+    if (phase === 'ask' && mode === 'live') return whole ? ['main', 0.45] : ['main', 0.45, 750];
     if (type === 'photos') return ['main', 0.4];
     if (mode !== 'live') return ['wait', 0.4];
     return ['main', 0.55];
@@ -461,11 +495,12 @@
     during = d.mode === 'live';
     swap?.();
     zero = d.zero ?? zero;
+    follow(during ? zero : d.mode === 'wait' ? perf() + d.left : null);
     starts = d.mode === 'wait' && d.left > 0 ? Date.now() + d.left : 0;
     clearTimeout(timer);
     const p = pick(d);
-    if (starts) list = WAITING;
-    else if (d.mode === 'live') list = [p];
+    if (whole || d.mode === 'live') list = [p];
+    else if (starts) list = WAITING;
     else { // somebody may stay here for long
       const [name, gain, tone = 20000] = p, other = name === 'calm' ? 'wait' : 'calm';
       list = [[name, gain, tone, 48], [other, 0.4, 20000, 64], [name === 'calm' ? 'calm' : 'wait', 0.35, 20000, 64]];
@@ -487,7 +522,7 @@
     tune, // fetched once the sound is on
     play(name, ...a) { names[name]?.(...a); }, // also when silent: some of them change the music
     get playing() { return on && ctx?.state === 'running' && !stalled && !!song; },
-    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
+    get debug() { return { state: ctx?.state, fx: !!files.fx, music: !!files.music, shift: [files.fx?.shift, files.music?.shift], song: song?.name, place: whole && origin !== null ? place(0) : null, gain: song?.gain, due: due()?.[0], film: film && { heard: !!film.n, buffer: film.buffer?.duration }, under: buses?.music.gain.value, lost, stalled, voices, level, ctx }; },
   };
   Object.assign(api, { uproar, hall });
   offer();
