@@ -25,7 +25,8 @@
   const undo = el('button', { type: 'button', class: 'undo', onclick: () => { lines.pop(); ink(); } });
   const count = el('div', { class: 'num' });
   const grid = el('div', { class: 'herd' });
-  const drawBox = el('div', { class: 'padbox' }, pad, undo);
+  const here = el('p', { class: 'here', 'aria-hidden': 'true' }); // until the first line
+  const drawBox = el('div', { class: 'padbox' }, pad, here, undo);
   const showBox = el('div', { class: 'herdbox' }, count, grid);
   const box = el('div', { class: 'drawbox' }, drawBox, showBox);
   const g = pad.getContext('2d');
@@ -48,6 +49,7 @@
       g.stroke();
     }
     undo.disabled = !lines.length;
+    here.hidden = !!lines.length;
   }
   new ResizeObserver(ink).observe(pad);
   function point(ev) {
@@ -148,6 +150,7 @@
     if (!opts) return;
     undo.textContent = L('undo');
     pad.setAttribute('aria-label', L('pad'));
+    here.textContent = L('pad');
     herd();
   }
 

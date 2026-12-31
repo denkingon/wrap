@@ -24,7 +24,7 @@
     correct: { ja: '正解', en: 'Answer' },
     offline: { ja: 'いま集計につながりません。答えはスマホに残っていて、つながったら送られます。', en: 'Can’t reach the tally right now. Your answers are saved and will be sent later.' },
     numAlone: { ja: 'だれともかぶっていない。', en: 'Nobody else has it.' },
-    numDup: { ja: 'ほかに{n}人、\n同じ数字を選んでいる。', en: '{n} more picked\nthe same number.' },
+    numDup: { ja: 'ほかに{n}人と被って、\n失格です。', en: '{n} more picked it.\nYou’re all out.' },
     numWinYou: { ja: '優勝です。', en: 'You won.' },
     numWin: { ja: '優勝は「{w}」。', en: 'The winner is {w}.' },
     numNone: { ja: '全員失格です。', en: 'Everyone is disqualified.' },
@@ -90,6 +90,7 @@
   const final = document.getElementById('final');
   const crowd = window.WRAP_CROWD;
   const writing = window.WRAP_WRITE;
+  const asks = (c) => (c.also ? [c, c.also] : [c]); // a write card can hold a second question
   const pair = window.WRAP_PAIR;
   const matching = () => content.live.match !== false; // switched off in content.json
   const drawing = window.WRAP_DRAW;
@@ -227,7 +228,7 @@
       mode = 'live';
       const moved = pos !== now.i || shot !== (now.m || 0) || wasMode !== 'live';
       if (moved || was.phase !== now.phase) {
-        if (wasMode === 'live' && moved && cards[pos].type === 'write') writing.flush(cards[pos].id); // time ran out while typing
+        if (wasMode === 'live' && moved && cards[pos].type === 'write') for (const c of asks(cards[pos])) writing.flush(c.id); // time ran out while typing
         pos = now.i;
         shot = now.m || 0;
         const c = cards[pos];
@@ -311,6 +312,7 @@
   const h2 = (x) => el('h2', null, L(x));
   const kicker = (x) => x && el('p', { class: 'kicker' }, L(x));
   const slam = (x) => el('h1', { class: 'slam' }, L(x).split('\n').map((line, i) => el('span', { style: `--i:${i}` }, line)));
+  const how = (c) => c.how && el('p', { class: 'how' }, L(c.how)); // what to do, in a word
   const note = (x) => x && el('p', { class: 'note' }, L(x));
   const btn = (label, fn, cls = '') => el('button', { class: 'go ' + cls, onclick: fn }, label);
   const nextBtn = () => mode !== 'live' && btn(u('next'), () => go(1));
@@ -505,7 +507,7 @@
           kicker(c.kicker),
           c.talk && talk(c.talk),
           c.icons?.length === 1 && el('div', { class: 'icons' }, rise(icon(c.icons[0]), 0)),
-          h2(c.title), c.hint && el('p', { class: 'hint' }, L(c.hint)), r.list, status(c)].filter(Boolean));
+          h2(c.title), r.list, status(c)].filter(Boolean));
         return [body];
       }
       const hit = r.mine === c.answer;
@@ -533,7 +535,7 @@
         places: c.places.map((p) => ({ name: L(p), at: p.at, world: p.world })), colors: content.buildings.map((b) => b.color), label: L(c.title),
       });
       const line = own >= 0 && (says || !open) && writing.box(c.id, says && (open || !live));
-      return [el('div', { class: 'body' }, open && kicker(c.kicker), h2(c.title), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
+      return [el('div', { class: 'body' }, h2(c.title), open && how(c), open && line, map.box, open ? status(c) : line, !open && offlineNote()), !open && nextBtn()];
     },
     // A poll: afterwards everyone is a dot in the colour of their building. Who
     // picks a choice with "write" can say it in their own words.
@@ -559,6 +561,7 @@
     },
     write(c) {
       const open = mode !== 'live' || asking();
+      if (c.also) return [el('div', { class: 'body both' + (open ? ' open' : '') }, asks(c).map((x) => el('section', null, el('div', { class: 'ask' }, h2(x.title), open && how(x)), writing.box(x.id, open)))), nextBtn()];
       return [el('div', { class: 'body' + (open ? ' open' : '') }, open && kicker(c.kicker), h2(c.title), open && note(UI.writeHint), writing.box(c.id, open)), nextBtn()];
     },
     draw(c) {
@@ -579,7 +582,7 @@
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
           answer(c.id, i + 1, ev.currentTarget);
         } }, i + 1)));
-        return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
+        return [el('div', { class: 'body' }, h2(c.title), note(c.note), how(c), grid, status(c))];
       }
       const a = tally(c.id);
       const iWon = w && mine && (champ.won ? champ.won.p === crowd.me.p : mine === w);
@@ -618,7 +621,7 @@
     },
     farewell(c) {
       const pic = c.photo && media.find((x) => x.place === c.photo); // from /admin
-      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
+      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' + (pic.type === 'image/jpeg' ? '' : ' shape') }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
     },
     unsent(c) {
       const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
@@ -639,7 +642,7 @@
       if (!online || !totals) { body.append(offlineNote() || el('p', { class: 'note' }, '…')); return [body]; }
       body.append(el('section', null, h2(UI.results), el('p', { class: 'note' }, u('live', { n: totals.people }))));
 
-      for (const c of cards.filter((x) => x.type === 'write').reverse()) {
+      for (const c of cards.filter((x) => x.type === 'write').flatMap(asks).reverse()) {
         const list = writing.list(c.id);
         const top = list[0]?.n;
         if (top) body.append(section(c.title, list.map((x) => row(x.text, pct(x.n, top), u('people', { n: x.n }), x.mine, '#14783f'))));

@@ -14,8 +14,11 @@ const PLACES = ['onsen']; // a photo that belongs on a card ("photo" in content.
 function sniff(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return 'video/mp4'; // "ftyp", also .mov
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (String.fromCharCode(...b.slice(0, 4), ...b.slice(8, 12)) === 'RIFFWEBP') return 'image/webp';
   return null;
 }
+const SHAPED = ['image/png', 'image/webp']; // can be see-through: only for a photo that belongs on a card
 
 class Media {
   // store: { get(key), put(key, value), delete(key) }, all async
@@ -28,7 +31,7 @@ class Media {
     if (place && !PLACES.includes(place)) return { error: 'bad place' };
     if (!finale && !place && this.items.filter((x) => !x.finale && !x.place).length >= MAX_ITEMS) return { error: 'too many' };
     const type = sniff(bytes);
-    if (!type) return { error: 'not a JPEG or MP4' };
+    if (!type || (!place && SHAPED.includes(type))) return { error: 'not a JPEG or MP4' };
     const video = type === 'video/mp4';
     if (place && video) return { error: 'not a photo' };
     if (finale && !video) return { error: 'not a video' };

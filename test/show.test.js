@@ -93,6 +93,16 @@ test('the photo that belongs on a card: one at a time, and no card of its own', 
     assert.deepEqual(media.map((x) => x.id), [two.id]);
     assert.equal((await fetch(base + '/media/' + one.id)).status, 404);
     assert.equal(T.build(content.cards, media, 480).total, T.build(content.cards, [], 480).total);
+    // A cut-out (see-through) goes on a card, and nowhere else.
+    const webp = new Uint8Array([...'RIFF1234WEBP'].map((c) => c.charCodeAt()).concat(new Array(3000).fill(7)));
+    for (const [type, bytes] of [['image/png', new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(3000).fill(7)])], ['image/webp', webp]]) {
+      assert.equal((await call('POST', '/media', bytes)).status, 400);
+      const { item } = (await call('POST', '/media?place=onsen', bytes)).json;
+      const r = await fetch(base + '/media/' + item.id);
+      assert.equal(r.headers.get('content-type'), type);
+      assert.deepEqual(new Uint8Array(await r.arrayBuffer()), bytes);
+      assert.deepEqual((await (await fetch(base)).json()).live.media.map((x) => [x.id, x.type]), [[item.id, type]]);
+    }
   });
 });
 

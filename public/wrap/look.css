@@ -225,8 +225,6 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .peers i { flex: none; width: var(--d); height: var(--d); display: grid; place-items: center; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 1px rgba(0, 0, 0, .4); color: #fff; font: 400 calc(var(--d) * .5)/1 var(--head); font-style: normal; animation: peer .42s var(--pop) both; animation-delay: var(--l); }
 .peers.tiny i { box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px rgba(0, 0, 0, .4); font-size: 0; }
 @keyframes peer { from { opacity: 0; transform: scale(0); } 55% { opacity: 1; transform: scale(1.5); } }
-/* A hint, when half the time is up. */
-.hint { align-self: flex-start; margin: -2px 0 0; padding: 7px 16px 8px; border-radius: 14px; background: #ffe100; color: #1d1000; font-size: 17px; font-weight: 900; rotate: -1.5deg; animation: sticker .5s var(--pop) both; animation-delay: calc(4000ms - var(--s)); }
 .t-quiz .talk { animation: none; }
 .on .t-quiz .talk p { animation: said .35s var(--pop) both; animation-delay: calc(250ms - var(--s)); }
 .on .t-quiz .talk p:nth-child(2) { animation-delay: calc(750ms - var(--s)); }
@@ -285,10 +283,21 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .line-in button { background: #ffe100; color: #1d1000; font: 400 18px/1 var(--head); box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
 .line-in button:active { transform: translateY(4px); box-shadow: none; }
 .writes button { min-height: 46px; border-radius: 15px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, .85); font-size: 17px; transition: transform .25s var(--pop); }
+/* What to do, in a word. */
+.how { align-self: flex-start; margin: 0; padding: 6px 14px 7px; border-radius: 12px; background: #ffe100; color: #1d1000; font-size: 17px; font-weight: 900; line-height: 1.2; rotate: -1.2deg; }
+@media (max-height: 720px) { .how { font-size: 15px; padding: 4px 12px 5px; } .t-map .how { margin: -5px 0; } }
+.both .ask { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.both .how { align-self: auto; flex: none; padding: 4px 11px 5px; font-size: 15px; }
+/* Two questions on one card, half each. */
+.both > section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+.both .writebox { flex: 1 1 0; gap: 6px; }
+.on .both h2 { font-size: clamp(24px, 7.2vw, 30px); line-height: 1.1; }
+.both .line-in input, .both .field, .both .line-in button { height: 46px; }
 /* Ideas lie about, all of one size (write.js, strew). */
 .on .writes:not(.wall) { gap: 13px 2px; justify-content: space-evenly; padding: 14px 6px 16px; margin: 0 -14px; }
 .writes button { margin: 0 calc(26px - var(--mx, 13px)) 0 var(--mx, 13px); margin: 0 calc((26px - var(--mx, 13px)) * .5) 0 calc(var(--mx, 13px) * .5); translate: 0 var(--y, 0); rotate: var(--t, 0deg); }
-.on .writes button.big { order: -1; flex: 0 0 auto; min-height: 74px; padding: 10px 20px; border-radius: 22px; font: 400 clamp(22px, 7.2vw, 32px)/1.2 var(--head); white-space: nowrap; rotate: -2.5deg; translate: none; margin: 2px 0; }
+.on .both .writes:not(.wall) { gap: 9px 2px; padding: 9px 6px 8px; } .both .writes button { translate: none; }
+@media (max-height: 640px) { .both > section { gap: 6px; } .on .both h2 { font-size: 22px; } .both .writebox { gap: 3px; } .both .line-in input, .both .field, .both .line-in button { height: 40px; } .on .both .writes button { min-height: 40px; } .on .both .writes:not(.wall) { gap: 6px 2px; } }
 .writes button[aria-pressed=true] { background: #ffe100; color: #1d1000; box-shadow: 0 0 0 3px #1d1000, 0 0 0 5.5px #fff; transform: scale(1.07); }
 .wall { gap: 11px; }
 .wall span { --k2: #fff; padding: 7px 14px 8px; border-radius: 13px; background: var(--k2); color: #1d1000; font: 900 calc(18px + 18px * var(--k))/1.25 var(--body); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
@@ -341,6 +350,15 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 .left-behind img { flex: none; width: min(100% - 106px, 32dvh, 250px); aspect-ratio: 1; object-fit: cover; border: 7px solid #fff; border-radius: 6px; box-shadow: 0 12px 34px rgba(0, 0, 0, .55); rotate: 3deg; }
 .on .left-behind { animation: photo .55s var(--slam) both; animation-delay: calc(3700ms - var(--s)); }
 .on .t-farewell:has(.left-behind) .body { gap: 14px; } .on .t-farewell:has(.left-behind) .lines { gap: 12px; }
+/* It flies in the way a stamp does and lands beside the mark (LANDS in fx.js). */
+.shape img { object-fit: contain; border: 0; border-radius: 0; box-shadow: none; }
+.on .left-behind { animation: none; }
+.on .left-behind svg { animation: photo .55s var(--slam) both; animation-delay: calc(3700ms - var(--s)); }
+.on .left-behind img { animation: lands .55s ease-out both, sways 2s ease-in-out infinite; animation-delay: calc(5000ms - var(--s)), calc(5550ms - var(--s)); }
+@keyframes lands { 0% { opacity: 0; transform: scale(1.3); } 1% { opacity: 1; } 30% { transform: scale(.86, .8); } 62% { transform: scale(1.1); } }
+@keyframes sways { 25% { transform: rotate(-4deg) translateY(-4px); } 75% { transform: rotate(4deg) translateY(-4px); } }
+.thrown img { width: var(--s); height: var(--s); object-fit: cover; border: 5px solid #fff; border-radius: 6px; }
+.thrown.shape img { object-fit: contain; border: 0; border-radius: 0; }
 
 /* ---------- one bows, then the whole room ---------- */
 .crowdof { position: absolute; inset: 0; overflow: hidden; -webkit-mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); mask: radial-gradient(ellipse 62% 36% at 50% 46%, transparent 70%, #000); }
@@ -487,7 +505,6 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
 
 /* ---------- short phones (LINE's own browser included) ---------- */
 @media (max-height: 720px) {
-  .hint { font-size: 15px; padding: 4px 13px 5px; }
   .left-behind svg { width: 84px; height: 84px; }
   .icons svg { width: 74px; }
   .t-quiz .opt svg { width: 58px; height: 58px; }
@@ -588,7 +605,7 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .on .card { --e: #0d0a12; }
 .on .red { --e: #7a0a04; } .on .purple { --e: #26086e; } .on .blue { --e: #06277f; } .on .navy { --e: #050f2c; } .on .night { --e: #05071a; }
 .on .green { --e: #00401f; } .on .pink { --e: #7a0038; } .on .yellow { --e: #ffe9a6; }
-.on .card:not(.t-bow) :is(.body > h2, .body > p:not(.says, .hint), .body.reveal > div:not(.reporter, .talk) > p, .lines > h2, .crown strong, .crown p, .when, .lead, .axis, .herdbox > .num, .t-cover .left, .t-cover .stack p) {
+.on .card:not(.t-bow) :is(.body > h2, .both h2, .body > p:not(.says, .how), .body.reveal > div:not(.reporter, .talk) > p, .lines > h2, .crown strong, .crown p, .when, .lead, .axis, .herdbox > .num, .t-cover .left, .t-cover .stack p) {
   text-shadow: .07em 0 var(--e), -.07em 0 var(--e), 0 .07em var(--e), 0 -.07em var(--e), .05em .05em var(--e), -.05em .05em var(--e), .05em -.05em var(--e), -.05em -.05em var(--e), 0 0 .3em var(--e);
 }
 .on .writes button:not([aria-pressed=true]), .on .p-show.t-quiz .opt { background: var(--e); }

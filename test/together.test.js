@@ -35,7 +35,7 @@ async function withServer(fn, cards = content.cards, live = {}) {
 }
 
 test('ideas in content.json are short enough to be sent', () => {
-  for (const c of content.cards.filter((x) => x.type === 'write')) for (const x of c.ideas || []) { assert.equal(clean(x.ja, MAX_CHARS), x.ja); assert.ok(!c.lead || !x.ja.startsWith(c.lead.ja)); }
+  for (const c of content.cards.flatMap((x) => (x.also ? [x, x.also] : [x])).filter((x) => x.type === 'write')) for (const x of c.ideas || []) { assert.equal(clean(x.ja, MAX_CHARS), x.ja); assert.ok(!c.lead || !x.ja.startsWith(c.lead.ja)); }
 });
 
 test('what one phone writes shows up on the others, spellings count together, and it can be removed', async () => {

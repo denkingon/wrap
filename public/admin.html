@@ -52,7 +52,7 @@
   </section>
   <section>
     <h2>足湯の写真</h2>
-    <p class="note">「足湯は託された。」の下に出ます。1枚だけで、新しく入れると入れ替わります。</p>
+    <p class="note">「足湯は託された。」の下に、スタンプの動きで飛んで出ます。1枚だけで、新しく入れると入れ替わります。背景を切り抜いたPNG（300KBまで）は、その形のまま出ます。</p>
     <input type="file" id="bathfile" accept="image/*">
     <label class="go" for="bathfile">足湯の写真を選ぶ</label>
     <div class="stack" id="bath"></div>
@@ -176,7 +176,7 @@
   setInterval(() => { if (!document.hidden) names({ action: 'list' }); }, 5000);
 
   let writes = '', titles = {}, chat = null;
-  fetch('/wrap/content.json').then((r) => r.json()).then((c) => { for (const x of c.cards) if (x.id) titles[x.id] = x.title.ja; if (c.live.match === false) $('pairs').parentNode.style.display = 'none'; }).catch(() => {});
+  fetch('/wrap/content.json').then((r) => r.json()).then((c) => { for (const x of c.cards.flatMap((y) => (y.also ? [y, y.also] : [y]))) if (x.id) titles[x.id] = x.title.ja; if (c.live.match === false) $('pairs').parentNode.style.display = 'none'; }).catch(() => {});
   async function words(o, done) {
     try {
       const all = await api('POST', 'writes', JSON.stringify(o));
@@ -296,7 +296,7 @@
     if (!f) return;
     say('送っています…');
     let done = '足湯の写真を入れました。';
-    try { await api('POST', 'media?place=onsen', await shrink(f)); } catch (e) { done = e.message || 'この形式は使えません。'; }
+    try { await api('POST', 'media?place=onsen', /^image\/(png|webp)$/.test(f.type) && f.size <= 300000 ? f : await shrink(f)); } catch (e) { done = e.message || 'この形式は使えません。'; }
     $('bathfile').value = '';
     await show({ action: 'check' });
     say(done);
