@@ -900,14 +900,38 @@
     function put(p, b, name) {
       const old = balls.get(p);
       if (old) { if (old.name !== name || old.b !== b) { Object.assign(old, { b, name, pic: null }); dirty = true; } return; }
-      balls.set(p, { p, b, name, x: rnd(40, Math.max(60, box.w - 40)), y: -rnd(40, 400), vx: rnd(-60, 60), vy: 0, a: rnd(-.3, .3), w: 0, r: 20, pic: null });
+      balls.set(p, { p, b, name, x: rnd(40, Math.max(60, box.w - 40)), y: -rnd(40, 400), lo: 0, hi: W || box.w, fl: floor || box.h, vx: rnd(-60, 60), vy: 0, a: rnd(-.3, .3), w: 0, r: 20, pic: null });
       dirty = true;
       if (api.on && !document.hidden) setTimeout(() => sound('drop1'), 450);
     }
-    live?.on('crowd', ({ all, add, del }) => { if (all) balls.clear(); for (const p of del) balls.delete(p); for (const [p, b, name] of add) put(p, b, name); dirty = true; });
+    live?.on('crowd', ({ all, add, del }) => { if (all) { const here = new Set(add.map((x) => x[0])); for (const p of balls.keys()) if (!here.has(p)) balls.delete(p); } for (const p of del) balls.delete(p); for (const [p, b, name] of add) put(p, b, name); dirty = true; });
+    // At the entrance everyone stands on the pillar of their own building.
+    let cols = null, seen = '';
+    function look() {
+      if (now() - looked < (cols ? 90 : 400)) return;
+      looked = now(); bottom = dockTop() - 4;
+      const row = app.classList.contains('gated') && app.dataset.mode === 'wait' ? document.querySelector('#gate .blds') : null;
+      cols = row ? [...row.children].slice(0, 4).map((n) => { const r = n.getBoundingClientRect(); return { lo: r.left - box.left, hi: r.right - box.left, top: r.top - box.top }; }) : null;
+      const s = cols ? cols.map((c) => Math.round(c.top)).join() : '';
+      if (s !== seen) { seen = s; dirty = true; calm = 0; }
+    }
+    function stand() {
+      const picked = app.classList.contains('picking'), low = (document.querySelector(picked ? '#left' : '#gate h2')?.getBoundingClientRect().bottom || box.top) - box.top, n = [0, 0, 0, 0];
+      for (const b of balls.values()) if (cols[b.b]) n[b.b]++;
+      const at = [0, 0, 0, 0];
+      for (const b of [...balls.values()].reverse()) { // the newest are the ones to see
+        const c = cols[b.b], wide = c ? c.hi - c.lo : 0, two = c && n[b.b] > 2, r = two ? wide / 4 - .5 : Math.min(picked ? 23 : 33, wide / 2 - 8);
+        b.off = !c || at[b.b]++ >= Math.max(1, Math.floor((c.top - low) / (r * 1.9)) * (two ? 2 : 1));
+        if (b.off) continue;
+        if (b.lo !== c.lo) { b.x = rnd(c.lo + r, c.hi - r); b.vx = rnd(-30, 30); }
+        Object.assign(b, { lo: c.lo, hi: c.hi, fl: c.top, r, pic: null });
+      }
+    }
     function layout() {
       dirty = false;
+      if (cols) return stand();
       const named = [...balls.values()];
+      for (const b of named) Object.assign(b, { lo: 0, hi: W, fl: floor, off: false });
       const area = named.reduce((t, b) => t + Math.pow(b.name ? 33 : 22, 2) * 3.14, 0);
       const free = W * Math.max(120, floor - top()) * .5;
       unit = clamp(Math.sqrt(free / (area || 1)), .5, 1.35);
@@ -928,12 +952,12 @@
       });
     }
     function step(dt) {
-      const all = [...balls.values()];
+      const all = [...balls.values()].filter((b) => !b.off);
       for (const b of all) {
         b.vy += 2300 * dt; b.vx *= .999; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; b.w *= .985;
-        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * .5; }
-        if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * .5; }
-        if (b.y > floor - b.r) { b.y = floor - b.r; b.vy = Math.abs(b.vy) > 60 ? -Math.abs(b.vy) * .42 : 0; b.vx *= .94; b.w = b.w * .6 + (b.vx / b.r) * .4; }
+        if (b.x < b.lo + b.r) { b.x = b.lo + b.r; b.vx = Math.abs(b.vx) * .5; }
+        if (b.x > b.hi - b.r) { b.x = b.hi - b.r; b.vx = -Math.abs(b.vx) * .5; }
+        if (b.y > b.fl - b.r) { b.y = b.fl - b.r; b.vy = Math.abs(b.vy) > 60 ? -Math.abs(b.vy) * .42 : 0; b.vx *= .94; b.w = b.w * .6 + (b.vx / b.r) * .4; }
       }
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
         const a = all[i], b = all[j], dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r;
@@ -957,16 +981,16 @@
           b.vx += (dx / d) * f; b.vy += (dy / d) * f - f * .5; b.w += rnd(-8, 8) * (f / 1500);
         }
       },
-      get away() { return still || !api.on || !balls.size || ['gated', 'ny', 'ten'].some((c) => app.classList.contains(c)); },
+      get away() { return still || !api.on || !balls.size || ['ny', 'ten'].some((c) => app.classList.contains(c)) || (app.classList.contains('gated') && !cols); },
       // Once all of them lie still, nothing is drawn until someone comes, goes, taps or stamps.
       rest() {
+        look();
         if (api.away) return 'away';
-        if (now() - looked > 400) { looked = now(); bottom = dockTop() - 4; }
         return calm > 2 && !dirty && bottom === floor && W === box.w ? 'asleep' : '';
       },
       frame(dt, g) {
+        look();
         if (api.away) return;
-        if (now() - looked > 400) { looked = now(); bottom = dockTop() - 4; }
         const f = bottom;
         if (dirty || f !== floor || W !== box.w) { floor = f; W = box.w; calm = 0; layout(); }
         if (calm < 3) for (let i = 0; i < 2; i++) step(dt / 2);
@@ -977,6 +1001,7 @@
           calm = far < 2 ? calm + 1 : 0;
         }
         for (const b of balls.values()) {
+          if (b.off) continue;
           b.pic ||= picture(b);
           const s = Math.ceil(b.r * 2 + 4);
           g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.drawImage(b.pic, -s / 2, -s / 2, s, s); g.restore();
@@ -1001,7 +1026,7 @@
     stirred = now();
     if (!button) { pinch(p.x, p.y, -1, 1.5); sound('pop'); }
     if (!button) flock?.blast(px(p.x), py(p.y));
-    if (pit.on && !button && !app.classList.contains('gated')) { pit.jump(1, px(p.x), py(p.y)); ring(p.x, p.y, { size: .3, ms: 380, width: 14 }); buzz(10); }
+    if (pit.on && !button) { pit.jump(1, px(p.x), py(p.y)); ring(p.x, p.y, { size: .3, ms: 380, width: 14 }); buzz(10); }
   }
   function drag(e) {
     if (!lastTouch || !P) return;
@@ -1048,20 +1073,54 @@
   });
 
   // ---------- coming in ----------
+  // How many have come in from each building: that is how high the pillars stand.
+  let came = null;
+  function pillars() {
+    const tiles = document.querySelectorAll('#gate .blds .opt');
+    if (!came || !tiles.length) return;
+    const most = Math.max(6, ...came.slice(0, 4)), unit = document.documentElement.lang === 'en' ? '' : '人';
+    tiles.forEach((b, i) => { const n = came[i] || 0; b.style.setProperty('--n', i < 4 ? n / most : 0); b.dataset.n = n ? n + unit : ''; });
+  }
+  const arrived = (t) => { came = t?.q?.bld || came; pillars(); if (t?.here) window.WRAP_CROWD?.here(t.here); };
+  window.WRAP_LIVE?.on('totals', arrived);
+  // Now and then a wave goes through them, and throws up whoever stands on top:
+  // here is something to touch. Not in CSS: a running animation up here left an
+  // empty strip across the page in Chromium.
+  let waves = 0;
+  function hop(form, tiles) {
+    clearInterval(waves);
+    if (still) return;
+    let n = 0;
+    waves = setInterval(() => {
+      if (!form.isConnected || form.classList.contains('picked') || ++n > 40) return clearInterval(waves);
+      if (!document.hidden) tiles.slice(0, 4).forEach((b, i) => { setTimeout(() => b.style.setProperty('--hop', '12px'), i * 120); setTimeout(() => b.style.removeProperty('--hop'), i * 120 + 170); });
+    }, 3200);
+  }
+  // The question goes right under the words of the waiting screen.
+  function ask() {
+    const h = document.querySelector('#gate h2'), last = [...stage.querySelectorAll('.t-cover:last-child .body > :not([id=crowd]):not(.langs)')].pop();
+    if (h) h.style.top = (app.dataset.mode === 'live' || !last ? 60 : last.getBoundingClientRect().bottom - box.top + 14) + 'px';
+  }
+  document.addEventListener('wrap:card', () => { if (document.getElementById('gate')) requestAnimationFrame(ask); });
+  addEventListener('resize', () => requestAnimationFrame(ask));
   function dressGate(form) {
     const tiles = [...form.querySelectorAll('.blds .opt')];
     app.classList.add('gated');
+    app.classList.remove('picking');
+    form.classList.toggle('picked', !tiles.length); // only the name, to change it
+    if (tiles.length) { ask(); pillars(); hop(form, tiles); if (!came) fetch('/api/wrap').then((r) => r.json()).then(arrived).catch(() => {}); }
     tiles.forEach((b, i) => {
       b.style.setProperty('--c', [...SPICE, '#8a8f98'][i]);
       b.style.setProperty('--i', i);
       b.dataset.letter = 'PBRTH'[i];
       b.addEventListener('click', () => {
         const at = where(b);
+        form.classList.add('picked');
+        app.classList.add('picking');
         flood(DEEP[i], at.x, at.y, 460);
         if (P) P.look.dust = (i < 4 ? [SPICE[i], '#ffffff', SPICE[i], '#ffe9c9'] : ['#ffffff', '#c9ced8', '#8a8f98', '#ffffff']).flatMap(rgb);
         theme = 'gate';
         boom(at.x, at.y, { power: 1.35, shake: 10, light: .35, lines: false });
-        quiet(form, 500, .92);
         sound('choose', i);
       });
     });
@@ -1073,7 +1132,7 @@
     for (const m of list) {
       for (const n of m.addedNodes) if (n.id === 'gate') dressGate(n);
       for (const n of m.removedNodes) if (n.id === 'gate' && !document.getElementById('gate')) {
-        app.classList.remove('gated');
+        app.classList.remove('gated', 'picking');
         const name = cur?.node ? Object.keys(THEMES).find((k) => cur.node.classList.contains(k)) || 'black' : 'black';
         paint(name, .5, .92, 520);
         boom(.5, .9, { power: 1.7, shake: 12, light: .7, bits: 70 });

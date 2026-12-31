@@ -4,6 +4,7 @@
 // organiser hid is stored.
 //
 // Events:  join   phone -> server  { id, b, name }
+//          peek   phone -> server  who is in, for someone who has not come in yet
 //          me     server -> that phone  { p, name }
 //          crowd  server -> phones  { all?, add: [[p, b, name]], del: [p] }
 // p is a short public number for a phone. The id itself is never sent out,
@@ -43,6 +44,7 @@ class Crowd {
     this.touched = new Set();
     this.timer = null;
     room.on('join', (conn, j) => this.join(conn, j));
+    room.on('peek', (conn) => { if (!conn.tag) this.show(conn); });
     room.onClose((conn) => { if (conn.tag) this.touch(conn.tag.p); });
   }
 
@@ -69,9 +71,10 @@ class Crowd {
     const name = this.hidden.has(p) || rude(typed) ? '' : typed;
     conn.tag = { p, b: j.b, name, n: (old?.n || 0) + 1 };
     conn.emit('me', { p, name });
-    if (!old) conn.emit('crowd', { all: true, add: [...this.people().values()].map((t) => this.row(t)), del: [] });
+    if (!old) this.show(conn);
     this.touch(p);
   }
+  show(conn) { conn.emit('crowd', { all: true, add: [...this.people().values()].map((t) => this.row(t)), del: [] }); }
 
   // Many arrivals become one message.
   touch(p) {

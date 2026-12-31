@@ -79,26 +79,43 @@ header.dark #lang { background: rgba(0, 0, 0, .34); }
 .go.small { font: 700 14px/1.2 var(--body); box-shadow: none; }
 
 /* ---------- coming in ---------- */
-#gate { padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
-#gate .body { gap: 12px; padding-bottom: 14px; }
-#gate h2 { padding-right: 90px; font-size: clamp(30px, 10vw, 44px); animation: punch .5s var(--pop) .1s both; }
-#gate .swap { top: calc(18px + env(safe-area-inset-top)); right: 16px; background: rgba(255, 255, 255, .22); }
-#gate .blds { flex: 1; min-height: 246px; max-height: 380px; grid-template-rows: 1fr 1fr auto; gap: 10px; }
-#gate .opt { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0; padding: 10px 14px; border: 0; border-radius: 22px; background: var(--c); color: #fff; font-size: 16px; font-weight: 800; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .2); transition: transform .28s var(--pop), opacity .2s, filter .2s; animation: drop .55s var(--pop) both; animation-delay: calc(140ms + var(--i, 0) * 80ms); }
+/* The first thing anyone sees. The waiting screen stays behind it, with the
+   title and the time left, and in front stand four pillars, one for each
+   building. The more people from there have come in, the higher it stands
+   (--n, 0 to 1, from fx.js). Tap one and the way in opens under it. */
+.gated[data-mode=wait] #stage, .gated[data-mode=self] #stage, .gated:not([data-mode=live]) header { visibility: visible; }
+.gated #bar, .gated #back, .gated #lang, .gated #sound, .gated .t-cover .stack, .gated .t-cover .langs, .gated .t-cover #crowd { visibility: hidden; }
+#gate { --base: 126px; --grow: 76px; justify-content: flex-end; padding: 0; pointer-events: none; }
+#gate > * { pointer-events: auto; }
+#gate .body { flex: none; display: block; padding: 0; pointer-events: none; }
+#gate .body > * { pointer-events: auto; }
+#gate h2 { position: absolute; left: 22px; font-size: 30px; pointer-events: none; animation: punch .5s var(--pop) .5s backwards; }
+#gate .swap { top: calc(15px + env(safe-area-inset-top)); right: 18px; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(0, 0, 0, .34); font-size: 13px; font-weight: 800; }
+#gate .blds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 5px; align-items: end; padding: 0 8px; }
+#gate .opt { flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; height: calc(var(--base) + var(--n, 0) * var(--grow) + var(--hop, 0px)); min-width: 0; padding: 12px 2px 10px; border: 0; border-radius: 20px 20px 0 0; background: var(--c); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; box-shadow: inset 0 5px 0 rgba(255, 255, 255, .3); transition: height .5s var(--pop), transform .28s var(--pop), filter .2s; transform-origin: bottom; animation: stand .6s var(--pop) backwards; animation-delay: calc(120ms + var(--i, 0) * 90ms); }
 #gate .opt > b { display: none; }
-#gate .opt::before { content: attr(data-letter); position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font: 400 clamp(84px, 30vw, 132px)/1 var(--head); }
+#gate .opt::before { content: attr(data-letter); font: 400 64px/1 var(--head); letter-spacing: 0; }
+#gate .opt::after { content: attr(data-n); margin-top: auto; font: 400 20px/1 var(--head); letter-spacing: 0; }
 #gate .opt span { flex: none; }
 #gate .opt:nth-child(4) { color: #1d1000; }
-#gate .opt:last-child { flex-direction: row; align-items: center; justify-content: center; min-height: 46px; padding: 6px; background: #4a4f59; font-size: 15px; }
-#gate .opt:last-child::before { display: none; }
-#gate .opt.no { transform: scale(.88); opacity: 1; background: var(--c); filter: brightness(.55) saturate(.8); }
-#gate .opt[aria-pressed=true] { transform: scale(1.05) rotate(-2deg); z-index: 1; box-shadow: 0 0 0 5px #fff, inset 0 -6px 0 rgba(0, 0, 0, .2); }
+#gate .opt:last-child { flex-direction: row; justify-content: center; width: auto; height: calc(46px + env(safe-area-inset-bottom)); margin: 0 -8px; padding: 0 0 env(safe-area-inset-bottom); border-radius: 0; background: #353a44; box-shadow: none; font-size: 15px; letter-spacing: 0; }
+#gate .opt:last-child::before, #gate .opt:last-child::after { display: none; }
+#gate .opt.no { filter: brightness(.55) saturate(.8); }
+#gate .opt[aria-pressed=true]:not(:last-child) { transform: scaleX(1.06); z-index: 1; box-shadow: 0 0 0 5px #fff; }
+#gate .opt[aria-pressed=true]:last-child { background: #fff; color: #111; }
+#gate .nick, #gate > .go { display: none; }
+#gate.picked { --base: 82px; --grow: 16px; }
+.picking .t-cover .note { visibility: hidden; }
+#gate.picked h2 { display: none; }
+#gate.picked .opt:not(:last-child)::before { font-size: 46px; }
+#gate.picked .opt:not(:last-child)::after { display: none; }
+#gate.picked .opt:last-child { height: 40px; margin: 8px 8px 0; padding: 0; border-radius: 14px; }
+#gate.picked .nick { display: flex; gap: 6px; padding: 14px 16px 0; animation: rise .3s var(--slam) backwards; }
 #gate .nick label { font-size: 15px; font-weight: 800; }
 #gate .nick input { height: 54px; font-size: 20px; font-weight: 800; }
 #gate .nick .note { font-size: 13px; }
-#gate .go { min-height: 62px; font-size: 26px; background: #ffe100; color: #1d1000; }
-#gate .go:disabled { opacity: .32; background: #fff; }
-#gate .go:not(:disabled) { animation: beat 1s ease-out infinite; }
+#gate.picked > .go { display: block; width: auto; min-height: 62px; margin: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: #ffe100; color: #1d1000; font-size: 26px; animation: beat 1s ease-out infinite; }
+@keyframes stand { from { transform: translateY(110%); } to { transform: none; } }
 
 /* ---------- waiting ---------- */
 .on .stripes { display: none; }
@@ -391,8 +408,8 @@ html[lang=en] .t-quiz .opt { font-size: 17px; letter-spacing: 0; }
   .on .p-show .verdict { font-size: 30px; } .reveal { gap: 10px; } .chart { height: 60px; } .t-quiz.p-show .note { font-size: 14px; line-height: 1.45; }
   .cell { font-size: 18px; border-radius: 12px; } .grid { gap: 6px; }
   .bigpick .num { height: 130px; font-size: 84px; border-radius: 32px; }
-  #gate .body { gap: 8px; padding-bottom: 10px; } #gate h2 { font-size: 27px; } #gate .blds { min-height: 210px; } #gate .nick input { height: 48px; } #gate .go { min-height: 54px; font-size: 22px; }
-  #gate .opt::before { font-size: 74px; top: 42%; } #gate .opt { font-size: 14px; padding: 8px 12px; } #gate .opt:last-child { min-height: 40px; }
+  #gate { --base: 108px; --grow: 50px; } #gate h2 { font-size: 26px; } #gate .opt { font-size: 12px; } #gate .opt::before { font-size: 52px; } #gate .opt:last-child { height: 42px; font-size: 14px; }
+  #gate.picked { --base: 70px; --grow: 12px; } #gate.picked .opt:not(:last-child)::before { font-size: 36px; } #gate.picked .opt:last-child { height: 36px; } #gate.picked .nick { padding-top: 10px; } #gate .nick input { height: 48px; } #gate.picked > .go { min-height: 54px; margin-top: 10px; font-size: 22px; }
   [data-mode=wait] h1 { font-size: 34px; } [data-mode=wait] h1 span { display: inline-block; } [data-mode=wait] h1 span + span::before { content: none; }
   .t-farewell .lines { gap: 13px; } .t-farewell .lines h2 { font-size: 24px; }
 }
