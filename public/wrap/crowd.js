@@ -11,6 +11,7 @@
     enter: { ja: '入る', en: 'Come in' },
     save: { ja: '決定', en: 'Save' },
     anew: { ja: 'もう一度ニックネーム入れてもらってもいいですか？', en: 'Could you enter your nickname one more time?' },
+    bad: { ja: 'この名前は使えません。書き直してください。', en: "This name can't be used. Please change it." },
     you: { ja: 'あなた', en: 'You' },
     more: { ja: 'ほか{n}人', en: '+{n} more' },
     here: { ja: '{n}人', en: '{n}' },
@@ -89,7 +90,14 @@
     first = false;
     fit();
   });
-  live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); setTimeout(askName, 700); });
+  live.on('me', (x) => { me.p = x.p; keepName(x.name); drawMine(); if (x.bad) refused(); else setTimeout(askName, 700); });
+  let typed = '';
+  function refused() {
+    asked = false;
+    try { localStorage.removeItem(ASKED); } catch { /* private mode */ }
+    if (sheet || app.dataset.mode === 'live' || app.classList.contains('ten')) return;
+    over(UI.bad);
+  }
   // Someone who came in without a name is asked for it, once, while waiting. An
   // empty answer is fine. The show itself is never covered.
   let asked = false;
@@ -98,8 +106,12 @@
   const quietTime = () => app.dataset.mode === 'wait' && !app.classList.contains('ten') && !app.classList.contains('ny');
   function askName() {
     if (asked || sheet || !me.p || me.name || !quietTime()) return;
-    gate(true, true);
-    const n = sheet, watch = setInterval(() => { if (sheet !== n) clearInterval(watch); else if (!quietTime()) shut(); }, 300);
+    over(UI.anew);
+  }
+  function over(words) {
+    gate(true, words);
+    if (words === UI.bad) sheet.querySelector('input').value = typed;
+    const n = sheet, watch = setInterval(() => { if (sheet !== n) clearInterval(watch); else if (app.dataset.mode === 'live' || app.classList.contains('ten')) shut(); }, 300);
   }
   // Who is at the door already sees who is in.
   const peek = () => { if (opts && me.b === undefined && live.connected) live.emit('peek'); };
@@ -129,13 +141,13 @@
       !edit && el('button', { type: 'button', class: 'swap', lang: other, onclick: () => { keepName(input.value); shut(); opts.setLang(other); gate(); } }, other === 'en' ? 'English' : '日本語'),
       el('div', { class: 'body' },
         !edit && el('h2', null, L(opts.title)), list,
-        anew && el('p', { class: 'anew' }, L(UI.anew)),
+        anew && el('p', { class: 'anew' }, L(anew)),
         el('div', { class: 'nick' }, el('label', { for: 'nick' }, L(UI.name)), input, el('p', { class: 'note', id: 'nickhint' }, L(UI.hint)))),
       go);
     sheet.addEventListener('submit', (ev) => {
       ev.preventDefault();
       if (pick === undefined) return;
-      keepName([...input.value.trim()].slice(0, NAME_MAX).join(''));
+      keepName(typed = [...input.value.trim()].slice(0, NAME_MAX).join(''));
       const news = me.b === undefined;
       wasAsked();
       me.b = pick;

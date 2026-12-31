@@ -61,6 +61,7 @@ h2 { font-size: clamp(24px, 7.4vw, 36px); line-height: 1.24; letter-spacing: -.0
 #lang, #sound { flex: none; height: 32px; min-width: 0; margin: 0; padding: 0 12px; border-radius: 16px; background: rgba(0, 0, 0, .34); color: #fff; font-size: 13px; font-weight: 800; }
 #sound { width: 38px; padding: 0; display: grid; place-items: center; }
 #sound svg { width: 20px; height: 20px; }
+#sound.asleep { background: #ffe100; color: #1d1000; }
 header.dark #lang { background: rgba(0, 0, 0, .34); }
 #bar i { height: 5px; background: rgba(255, 255, 255, .3); }
 
@@ -147,6 +148,10 @@ html[lang=en] .left { flex-wrap: wrap; }
 html[lang=en] .left small { flex: 0 0 100%; margin: 0 0 .1em; font-size: 22px; }
 .on:not(.still) #crowd .chip:not(.mine) { display: none; }
 .chip.mine { min-height: 36px; padding: 4px 14px 4px 11px; border-radius: 18px; font-size: 16px; font-weight: 800; }
+/* An iPhone on silent: see sound.js. */
+#louder { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: #ffe100; color: #1d1000; font-size: 14px; font-weight: 800; white-space: nowrap; }
+#louder::after { content: "マナーモードでも鳴らす"; }
+[lang=en] #louder::after { content: "Play sound on silent"; }
 
 /* ---------- ten to one, and nothing else ---------- */
 .on #ten { background: none !important; }

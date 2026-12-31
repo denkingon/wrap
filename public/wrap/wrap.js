@@ -37,7 +37,7 @@
     people: { ja: '{n}人', en: '{n}' },
     game: { ja: '数字の勝負：いま勝っているのは', en: 'Number game: winning now' },
     quizRate: { ja: 'クイズの正解率', en: 'How the quizzes went' },
-    shareText: { ja: 'H Village Wrap 2026\nクイズは{total}問中{score}問正解でした。\n', en: 'H Village Wrap 2026\nMy quiz score: {score}/{total}\n' },
+    shareText: { ja: '2026イータまとめ\nクイズは{total}問中{score}問正解でした。\n', en: '2026イータまとめ\nMy quiz score: {score}/{total}\n' },
     at: { ja: '{d} {t}に、みんなで同時に始めます。', en: 'We all start together at {t}, {d}.' },
     remain: { ja: 'のこり', en: 'Time' },
     togo: { ja: 'あと', en: 'Starts in' },
@@ -202,7 +202,7 @@
         const res = await fetch('/api/wrap/media/' + x.id);
         if (res.ok) files.set(x.id, URL.createObjectURL(await res.blob()));
       } catch { /* shown straight from the server instead */ }
-      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id);
+      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id, x.silent);
     }
     loading = false;
   }
@@ -274,7 +274,9 @@
     n.replaceChildren(el('small', null, u('togo')), ...parts.map((x, i) => i >= from && el('span', null, el('b', null, x), L(UI.units)[i])).filter(Boolean));
   }
 
+  let retry = null, tries = 0;
   async function sync() {
+    clearTimeout(retry);
     const sent = Date.now();
     const has = Object.keys(answers).length > 0;
     try {
@@ -287,13 +289,19 @@
       const live = totals.live;
       if (totals.mine) { Object.assign(answers, totals.mine); store.set('answers', answers); }
       clockFrom(live, sent);
-    } catch { online = false; }
+      tries = 0;
+    } catch {
+      online = false;
+      // An answer that did not get through goes again, a little later each time.
+      if (has && tries < 8) retry = setTimeout(sync, Math.min(20000, 1500 * 1.7 ** tries++) * (.7 + Math.random() * .6));
+    }
   }
 
   // Totals for one question. Without a connection, there is nothing to show.
   const tally = (cid) => (online && totals ? totals.q[cid] : null);
   function winner() {
     const a = tally('num');
+    if (a && totals.won !== undefined) return totals.won || null; // settled for the show
     const i = a ? a.indexOf(1) : -1;
     return i < 0 ? null : i + 1;
   }
@@ -570,7 +578,7 @@
       const from = mode === 'live' ? startAt + now.from - offset : Date.now();
       const loud = btn(u('sound'), () => {}, 'solid small loud'); // any touch turns the sound on
       loud.hidden = true;
-      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id);
+      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id, finale.silent);
       setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
       return [closing.video, loud, nextBtn()];
     },
@@ -587,7 +595,7 @@
     },
     results() {
       const qs = quizzes();
-      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/';
+      const shareText = u('shareText', { total: qs.length, score: score() }) + location.origin + '/?2027'; // the address whose link card LINE has right
       const body = el('div', { class: 'body res' });
       if (now.k === 'end' && matching()) { pair.ask(); body.append(pair.box); }
       body.append(el('section', null,
@@ -712,7 +720,7 @@
     clearInterval(poll);
     if (c.type === 'results') {
       store.set('done', true);
-      poll = setInterval(async () => { if (!document.hidden) freshen(); }, 10000);
+      poll = setInterval(async () => { if (!document.hidden) freshen(); }, 30000); // the live connection brings most of it anyway
     }
   }
   function onTotals(t) {

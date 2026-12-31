@@ -88,7 +88,7 @@ function createServer(opts = {}) {
     room, crowd, store, words, open: () => (opts.wrapContent || wrapContent).live.match !== false && clock.over(), startAt: () => clock.startAt,
   });
   const clock = new ShowClock({
-    content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => wrap.results(),
+    content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs }, media, results: () => ({ ...wrap.results(), won: champ.number() }),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', solo: opts.solo ?? process.env.WRAP_SOLO === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
     saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), pairs.clear(), crowd.clear()]); },
   });

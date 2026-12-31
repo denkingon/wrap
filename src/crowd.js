@@ -5,7 +5,7 @@
 //
 // Events:  join   phone -> server  { id, b, name }
 //          peek   phone -> server  who is in, for someone who has not come in yet
-//          me     server -> that phone  { p, name }
+//          me     server -> that phone  { p, name, bad? }  bad: that name can't be used
 //          crowd  server -> phones  { all?, add: [[p, b, name]], del: [p] }
 // p is a short public number for a phone. The id itself is never sent out,
 // because votes are kept under it.
@@ -94,7 +94,7 @@ class Crowd {
     const typed = cleanName(j.name);
     const name = this.hidden.has(p) || rude(typed) ? '' : typed;
     conn.tag = { p, b: j.b, name, n: (old?.n || 0) + 1 };
-    conn.emit('me', { p, name });
+    conn.emit('me', typed && !name && !this.hidden.has(p) ? { p, name, bad: true } : { p, name });
     this.keep(p, j.b, name);
     if (!old) this.show(conn);
     this.touch(p);
