@@ -43,6 +43,7 @@ test('the smallest number that only one person picked wins, once the time is up'
   x.room.message(x.phones[1], fr('champ'));
   assert.deepEqual(x.phones[1].all('champ'), [[won], [won]]);
   assert.equal(x.phones[2].all('champ').length, 1);
+  assert.equal(x.champ.number(), won.n, 'the totals say the same');
   const again = new Champ({ room: new Room(() => []), store: {}, cards, people: () => x.people, clock: () => x.clock });
   again.load(x.kept.get('champ'));
   assert.deepEqual(again.won(), won);
