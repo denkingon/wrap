@@ -40,17 +40,22 @@
 
   // ---------- on and off ----------
   const WAVES = '<path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke-linejoin="round"/>';
-  const icon = () => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">${WAVES}${on ? '<path d="M15 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/>' : '<path d="m15.5 9.5 5 5m0-5-5 5"/>'}</svg>`;
-  const button = el('button', { id: 'sound', type: 'button', 'aria-label': '音 / Sound', onclick: () => turn(!on) });
-  function show() { button.innerHTML = icon(); button.setAttribute('aria-pressed', String(on)); }
+  const icon = () => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">${WAVES}${on && !asleep() ? '<path d="M15 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/>' : '<path d="m15.5 9.5 5 5m0-5-5 5"/>'}</svg>`;
+  const button = el('button', { id: 'sound', type: 'button', 'aria-label': '音 / Sound', onclick: () => { if (slept) { slept = false; wake(); } else turn(!on); } });
+  // After the page reloads itself for a new version, phones stay silent until the
+  // first touch. Then the switch is yellow and crossed out, and a tap on it wakes
+  // the sound instead of turning it off.
+  let slept = false;
+  const asleep = () => on && ctx?.state !== 'running';
+  button.addEventListener('pointerdown', () => { slept = asleep(); });
+  function show() { button.innerHTML = icon(); button.classList.toggle('asleep', asleep()); button.setAttribute('aria-pressed', String(on && !asleep())); }
   document.getElementById('lang')?.before(button);
   show();
   function turn(x) {
     on = x;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
     show();
-    if (on) { ask(); prepare(); unlock(); api.play('pop'); }
-    offer();
+    if (on) wake(); else offer();
     if (out) out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.04);
     const video = window.WRAP_FINALE?.video;
     if (video && !video.paused) video.muted = !on;
@@ -63,13 +68,14 @@
     if (asked || !on || !navigator.audioSession || !navigator.maxTouchPoints) louder.remove();
     else window.WRAP_CROWD?.box.append(louder);
   }
-  function ask() {
+  // Somebody asked for the sound: from now on it also plays on silent.
+  function wake() {
     asked = true;
     try { localStorage.setItem(LOUD, '1'); } catch { /* private mode */ }
-    offer();
+    offer(); prepare(); unlock(); api.play('pop');
   }
   function louden() {
-    ask(); prepare(); unlock();
+    wake();
     // Anew, so that the phone takes the sound as wanted. Then the music, to hear that it worked.
     ctx.suspend().then(() => ctx.resume()).then(() => { api.play('pop'); if (song) song.at = perf(); if (starts) waiting(); }).catch(() => {});
   }
@@ -80,6 +86,7 @@
     if (asked && navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* old iPhone */ }
     if (!ctx) {
       ctx = new AC({ latencyHint: 'interactive' });
+      ctx.onstatechange = show;
       const wall = ctx.createDynamicsCompressor(); // so that nothing distorts when everything goes off at once
       wall.threshold.value = -9; wall.knee.value = 6; wall.ratio.value = 14; wall.attack.value = 0.003; wall.release.value = 0.18;
       out = ctx.createGain();
