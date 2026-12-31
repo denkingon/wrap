@@ -727,6 +727,7 @@
     stage.append(node);
     if (mode === 'live' && now.phase === 'show' && grows(c)) swell(c, node);
     if (landing) land(node.querySelector('.emoji'), node);
+    if (mode === 'live' && finale && cards[pos + 1]?.type === 'finale') dim(node);
     tell(c, node, how);
     if (how === 'live' && old) node.scrollTop = old.scrollTop;
     const drop = () => olds.forEach((x) => x.remove());
@@ -752,6 +753,12 @@
     face.animate([{ transform: `${at} scale(${m.size / size})`, opacity: 0, easing: 'step-start' }, { transform: `${at} scale(${m.size / size})`, opacity: 1, offset: .001, easing: 'cubic-bezier(.55, .1, .85, .6)' }, { transform: 'none', opacity: 1 }], time);
     from.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, fill: 'forwards' }); // the mark itself is what grows
     disc.animate([{ clipPath: 'circle(0%)' }, { clipPath: 'circle(0%)', offset: .55, easing: 'cubic-bezier(.6, 0, .9, .5)' }, { clipPath: 'circle(75%)' }], time);
+  }
+  // The lights go down over the last second before the closing video, which begins black.
+  function dim(node) {
+    const dark = el('div', { class: 'dim', 'aria-hidden': 'true' });
+    node.append(dark);
+    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: startAt + now.to - 1000 - Date.now() - offset, fill: 'both', easing: 'ease-in' });
   }
   function land(face, node) {
     const m = middle(face.firstChild, node);
