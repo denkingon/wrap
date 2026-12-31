@@ -20,9 +20,10 @@
     ph: { ja: 'テキスト', en: 'Text' },
     send: { ja: '送る', en: 'Send' },
     off: { ja: 'いまは止まっています。', en: 'Paused right now.' },
+    bad: { ja: 'このテキストは送れません。書き直してください。', en: "This text can't be sent. Please change it." },
     lost: { ja: 'つながっていません。つながったら送れます。', en: 'Not connected. Try again in a moment.' },
   };
-  let opts = null, state = null, wanted = false;
+  let opts = null, state = null, wanted = false, bad = false;
   const L = (k, v = {}) => t(UI[k], opts.lang()).replace(/\{(\w+)\}/g, (_, n) => v[n]);
   const me = () => window.WRAP_CROWD.me.p;
 
@@ -74,8 +75,10 @@
     input.placeholder = L('ph');
     input.setAttribute('aria-label', L('ph'));
     go.textContent = L('send');
-    small.textContent = L('private', { n: them.length + 1 });
+    small.textContent = bad && !sent ? L('bad') : L('private', { n: them.length + 1 });
   }
+
+  input.addEventListener('input', () => { if (bad) { bad = false; draw(); } });
 
   const ask = () => { if (live.connected && me()) live.emit('pair'); };
   live.on('me', () => { if (wanted) ask(); });
@@ -85,6 +88,7 @@
     draw();
     if (!was && x?.with) document.dispatchEvent(new CustomEvent('wrap:match')); // for fx.js
   });
+  live.on('unsaid', () => { bad = true; go.disabled = false; draw(); input.focus(); });
   live.on('said', (m) => {
     if (!state?.with) return;
     state.msgs.push(m);
@@ -102,6 +106,6 @@
     // The results came up: get into the draw, or read what is there.
     ask() { wanted = true; if (!state?.with) ask(); },
     relang: draw,
-    reset() { state = null; wanted = false; input.value = ''; draw(); },
+    reset() { state = null; wanted = bad = false; input.value = ''; draw(); },
   };
 })();

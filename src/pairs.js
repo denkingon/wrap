@@ -6,7 +6,9 @@
 //
 // Events:  pair  phone -> server  (asks); server -> phone  the state, see view()
 //          say   phone -> server  text;   server -> the match  said [p, text, time]
+//                or, to the writer only, unsaid: it had an obscene word and was not sent
 const { clean } = require('./text');
+const { rude } = require('./rude');
 
 const KEY = 'matches';
 const CHAT = 'chat:';
@@ -107,6 +109,7 @@ class Pairs {
     const msgs = this.chats.get(k) || [];
     const s = clean(text, MAX_CHARS);
     if (!s || msgs.some((m) => m[0] === p)) return; // one each
+    if (rude(s)) return conn.emit('unsaid'); // still has the one to send
     const m = [p, s, Date.now()];
     this.chats.set(k, [...msgs, m]);
     this.store.put(CHAT + k, this.chats.get(k));
