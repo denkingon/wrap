@@ -87,7 +87,7 @@
     n.style.setProperty('--c', opts.buildings[x.b].color);
     n.textContent = x.name;
   }
-  const everyone = () => { const all = [...people].map(([p, x]) => ({ b: x.b, name: p === me.p ? me.name : x.name, me: p === me.p })); if (me.b !== undefined && !people.has(me.p)) all.push({ b: me.b, name: me.name, me: true }); return all; };
+  const everyone = () => { const all = [...people].map(([p, x]) => ({ p, b: x.b, name: p === me.p ? me.name : x.name, me: p === me.p })); if (me.b !== undefined && !people.has(me.p)) all.push({ p: me.p, b: me.b, name: me.name, me: true }); return all; };
   function drawTeam() {
     if (!opts || me.b === undefined) return;
     const n = everyone().filter((x) => x.b === me.b).length;

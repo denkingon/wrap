@@ -19,6 +19,7 @@ const { Words } = require('./words');
 const { Draws } = require('./draws');
 const { Shouts } = require('./shouts');
 const { Champ } = require('./champ');
+const { Cheer } = require('./cheer');
 const { Pairs } = require('./pairs');
 const { Record } = require('./record');
 const { ShowClock } = require('./show-clock');
@@ -89,13 +90,14 @@ function createServer(opts = {}) {
   const draws = new Draws({ room, store });
   const champ = new Champ({ room, store, cards: wrapContent.cards, people: () => wrap.people, clock: () => clock });
   const shouts = new Shouts({ room, store, words, cards: wrapContent.cards, first: (p) => champ.isWinner(p), said: (id, x) => record.shout(id, x) });
+  const cheer = new Cheer({ room, store, cards: (opts.wrapContent || wrapContent).cards, clock: () => clock });
   const pairs = new Pairs({
     room, crowd, store, words, open: () => (opts.wrapContent || wrapContent).live.match !== false && clock.over(), startAt: () => clock.startAt,
   });
   const clock = new ShowClock({
     content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs, record }, media, results: () => ({ ...wrap.results(), won: champ.number() }),
     trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
-    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), pairs.clear(), crowd.clear()]); },
+    saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), cheer.clear(), pairs.clear(), crowd.clear()]); },
   });
   app.get('/api/wrap/media/:id', async (req, res) => {
     const f = await media.read(req.params.id);
@@ -176,13 +178,14 @@ function createServer(opts = {}) {
     writes.stop();
     draws.stop();
     shouts.stop();
+    cheer.stop();
     pairs.stop();
     record.stop();
     for (const s of [wss, wrapWss]) { for (const ws of s.clients) ws.terminate(); s.close(); }
     return new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, hub, room, crowd, made, words, writes, draws, shouts, champ, pairs, record, game, hostKey, listen, close, joinUrl };
+  return { app, server, hub, room, crowd, made, words, writes, draws, shouts, champ, cheer, pairs, record, game, hostKey, listen, close, joinUrl };
 }
 
 if (require.main === module) {

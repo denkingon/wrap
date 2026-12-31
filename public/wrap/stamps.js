@@ -114,7 +114,7 @@
   // rises once more, large, on every phone. Not over the quiet cards.
   const TOGETHER = [new Map(), new Map(), new Map(), new Map()]; // by building: p -> when
   const NEED = 3, WITHIN = 2500, REST = () => (app.dataset.mode === 'wait' ? 5000 : 12000); // people, ms, ms until the next one
-  const QUIET = ['farewell', 'finale', 'unsent', 'draw', 'map', 'chart', 'dig', 'bow'];
+  const QUIET = ['farewell', 'finale', 'unsent', 'draw', 'map', 'chart', 'cheer', 'bow'];
   let rose = -Infinity;
   function together(b, p) {
     const now = performance.now(), who = TOGETHER[b];
