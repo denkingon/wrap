@@ -452,3 +452,4 @@ html[lang=en] .on [data-digits] h2 { margin-top: 30px; }
 .ny #sky { z-index: 2; }
 .on.asking[data-card=map] #sky { opacity: .35; }
 .kept { word-break: keep-all; overflow-wrap: anywhere; }
+#app:not([data-mode]) #back { visibility: hidden; } /* nothing is loaded yet */
