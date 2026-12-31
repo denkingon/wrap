@@ -279,7 +279,7 @@
   let hush = 0, hushTo = 0, hushFrom = 0, running = true, slow = 0, seen = 0, last = 0, odd = false;
   function beat(n) {
     kick = energy;
-    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % 8 === 0)) gust(undefined, .5 + energy * .5);
+    if (P && (energy > .7 ? n % 4 === 0 : pit.on && n % 24 === 0)) gust(undefined, .5 + energy * .5);
     scene?.beat?.(n);
     wave(n);
   }

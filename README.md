@@ -24,7 +24,10 @@ A live "wrapped"-style show for the projector, with phones for quizzes and polls
 - Realtime: the page keeps one WebSocket, `/api/wrap/ws` (`window.WRAP_LIVE`). Add new events to it with `room.on` / `room.broadcast`.
 - On Cloudflare the answers live in their own Durable Object. To start again from zero, change `WRAP_ROOM` in `worker/index.js`.
 - Every branch push gets its own preview URL (see the Cloudflare comment on the pull request). Previews do not share answers with production.
-- After changing text, run `scripts/wrap-font.sh <NotoSansJP-Black.ttf>` so the heading font has the new characters.
+- After changing text, run `scripts/wrap-font.sh <NotoSansJP-Black.ttf>` and `scripts/look-font.py` (how is written in it) so the heading fonts have the new characters.
+- The look sits on top of the page and can be taken off: `look.css`, `fx.js` (what happens when), `powder.js` (the spice powder, WebGL), `sound.js` with `fx.mp3` and `music.mp3`, `dela.woff2` (headings) and `phrase.js` (keeps Japanese phrases together at a line's end in Safari). They only listen to the page's `wrap:…` events. Take their lines out of `public/index.html` and everything works as before.
+- Most cards are calm on purpose. The big effects are for Start, a right answer, the title of the number game, the last card and midnight. Never more than two flashes in a second.
+- Stamps make a crowd rise at the bottom of the screen and cheer: the more people stamp, the bigger and louder. Sound starts after the first touch, and the button at the top turns it off. All music and sounds are made by the scripts in `sound/`, to be run in this order: `cheer.py`, `music.py`, `build.py`, `pack_music.py` (they need numpy, scipy, soundfile and ffmpeg).
 
 ## The live show
 
