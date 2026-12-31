@@ -98,7 +98,7 @@ class ShowClock {
     // Adding or removing a photo moves everything after it, so not mid-show.
     if (this.running()) return [409, { error: 'running' }];
     if (path === '/api/wrap/media' && method === 'POST') {
-      const r = await this.media.add(bytes, { secs: query.get('secs'), caption: query.get('caption') });
+      const r = await this.media.add(bytes, { secs: query.get('secs'), caption: query.get('caption'), finale: query.get('finale') === '1' });
       if (r.error) return [400, r];
       this.tell();
       return [200, r];

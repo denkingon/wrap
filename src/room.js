@@ -62,22 +62,26 @@ class Room {
   }
 }
 
-// Stamps: everyone has their own building's and the EXTRA ones. A phone sends
-// how many of each it tapped, own first. A few times a second all taps go out
+// Stamps: everyone has their own building's, the EXTRA ones, and those people
+// made (src/made.js). A phone sends how many of each it tapped, own first, and
+// then { id: how many } for the made ones. A few times a second all taps go out
 // together as [p, kind, n], where p says who (src/crowd.js) and kind is the
-// building's number or a name from EXTRA. Phones can only draw so many, so a big
+// building's number, a name from EXTRA or the id of a made one. Phones can only draw so many, so a big
 // crowd's taps are sampled and the messages stay small.
-const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat']; // same order as public/wrap/stamps.js
+const EXTRA = ['laugh', 'cry', 'mochu', 'pine', 'goat', 'sign']; // same order as public/wrap/stamps.js
 const STAMP_MAX = 10; // of one kind in one message
 const STAMP_EVERY = 200; // ms
 const STAMP_ROWS = 14; // in one message
+const STAMP_KINDS = 5; // made ones in one message
 
-function addStamps(room, every = STAMP_EVERY) {
+function addStamps(room, every = STAMP_EVERY, made = null) {
   let rows = null;
   const okay = (n) => Number.isInteger(n) && n >= 0 && n <= STAMP_MAX;
-  room.on('stamp', (conn, taps) => {
+  room.on('stamp', (conn, taps, more) => {
     const who = conn.tag;
-    if (!who || !Array.isArray(taps) || taps.length !== 1 + EXTRA.length || !taps.every(okay) || !taps.some(Boolean)) return;
+    if (!who || !Array.isArray(taps) || taps.length !== 1 + EXTRA.length || !taps.every(okay)) return;
+    const own = Object.entries(more && typeof more === 'object' ? more : {}).slice(0, STAMP_KINDS).filter(([id, n]) => n && okay(n) && made?.ok(id));
+    if (!taps.some(Boolean) && !own.length) return;
     if (!rows) {
       rows = new Map();
       setTimeout(() => {
@@ -90,13 +94,13 @@ function addStamps(room, every = STAMP_EVERY) {
         room.broadcast('stamps', all.slice(0, STAMP_ROWS));
       }, every);
     }
-    [who.b, ...EXTRA].forEach((kind, i) => {
-      if (!taps[i]) return;
+    for (const [kind, n] of [...[who.b, ...EXTRA].map((k, i) => [k, taps[i]]), ...own]) {
+      if (!n) continue;
       const key = who.p + ' ' + kind;
       const row = rows.get(key);
-      if (row) row[2] = Math.min(STAMP_MAX, row[2] + taps[i]);
-      else rows.set(key, [who.p, kind, taps[i]]);
-    });
+      if (row) row[2] = Math.min(STAMP_MAX, row[2] + n);
+      else rows.set(key, [who.p, kind, n]);
+    }
   });
 }
 

@@ -47,10 +47,23 @@
     <div class="stack" id="list"></div>
   </section>
   <section>
+    <h2>フィナーレの動画</h2>
+    <p class="note">最後に、音つきで流れます。1本だけ、20秒以内、12MBまで。新しく入れると前の動画と入れ替わります。</p>
+    <input type="file" id="finfile" accept="video/mp4,video/quicktime">
+    <label class="go" for="finfile">フィナーレの動画を選ぶ</label>
+    <div class="stack" id="fin"></div>
+  </section>
+  <section>
     <h2>名前</h2>
     <p class="note">いま開いている人のニックネームです。消すと全員の画面から消え、そのスマホからは名前を付けられなくなります。</p>
     <button class="go ghost" id="names">名前を全部かくす</button>
     <div class="stack" id="people"></div>
+  </section>
+  <section>
+    <h2>みんなが作ったスタンプ</h2>
+    <p class="note">消すと全員の画面から消え、同じ文字ではもう作れなくなります。</p>
+    <button class="go ghost" id="madeoff">スタンプ作りを止める</button>
+    <div class="stack" id="made"></div>
   </section>
   <section>
     <h2>みんなが書いた言葉</h2>
@@ -69,7 +82,7 @@
   const $ = (id) => document.getElementById(id);
   const key = decodeURIComponent(location.hash.slice(1));
   const say = (t) => { $('msg').textContent = t; };
-  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。' };
+  const ERR = { forbidden: 'このリンクでは操作できません。', running: 'いま流れているので変えられません。', 'too big': '大きすぎます（12MBまで）。', 'too many': '24個までです。', 'not a JPEG or MP4': 'この形式は使えません。', 'not a video': 'MP4の動画を選んでください。', 'too long': '20秒以内の動画にしてください。' };
   let info = null, skew = 0;
   async function api(method, path, body) {
     let r, j;
@@ -85,7 +98,7 @@
     $('when').textContent = info.startAt ? hm(info.startAt) : '未定';
     if (info.startAt && document.activeElement !== $('at')) $('at').value = local(info.startAt);
     clock();
-    $('list').replaceChildren(...info.media.map((x) => {
+    const rows = (list) => list.map((x) => {
       const row = document.createElement('div'); row.className = 'item';
       const pic = document.createElement(x.type === 'video/mp4' ? 'video' : 'img');
       pic.src = '/api/wrap/media/' + x.id + (x.type === 'video/mp4' ? '#t=0.1' : ''); pic.muted = true; pic.playsInline = true; pic.preload = 'metadata';
@@ -93,7 +106,9 @@
       const b = document.createElement('button'); b.textContent = '消す';
       twice(b, async () => { try { await api('DELETE', 'media/' + x.id); await show({ action: 'check' }, '消しました。'); } catch (e) { say(e.message); } });
       row.append(pic, t, b); return row;
-    }));
+    });
+    $('list').replaceChildren(...rows(info.media.filter((x) => !x.finale)));
+    $('fin').replaceChildren(...rows(info.media.filter((x) => x.finale)));
   }
   function clock() {
     if (!info) return;
@@ -154,6 +169,25 @@
       })]));
     } catch (e) { if (done) say(e.message); }
   }
+  let made = null;
+  async function stamps(o, done) {
+    try {
+      const was = JSON.stringify(made);
+      made = await api('POST', 'made', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(made) === was) return;
+      $('madeoff').textContent = made.off ? 'スタンプ作りを再開する' : 'スタンプ作りを止める';
+      $('made').replaceChildren(...made.list.map((s) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const who = crowd?.people.find((x) => x[0] === s.p)?.[2];
+        const t = document.createElement('span'); t.textContent = s.text + (who ? `（${who}）` : ''); if (s.hidden) t.style.cssText = 'opacity:.5;text-decoration:line-through';
+        const b = document.createElement('button'); b.textContent = s.hidden ? '戻す' : '消す';
+        b.addEventListener('click', () => stamps({ action: s.hidden ? 'show' : 'hide', id: s.id }, s.hidden ? '戻しました。' : '消しました。'));
+        row.append(t, b); return row;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('madeoff').addEventListener('click', () => stamps({ action: made?.off ? 'on' : 'off' }, made?.off ? 'スタンプ作りを再開しました。' : 'スタンプ作りを止めました。作ったスタンプも出なくなります。'));
   async function pairs(o, done) {
     try {
       chat = await api('POST', 'pairs', JSON.stringify(o));
@@ -163,7 +197,7 @@
     } catch (e) { if (done) say(e.message); }
   }
   $('pairs').addEventListener('click', () => pairs({ action: chat?.off ? 'on' : 'off' }, chat?.off ? 'チャットを再開しました。' : 'チャットを止めました。'));
-  const both = () => { words({ action: 'list' }); pairs({ action: 'list' }); };
+  const both = () => { stamps({ action: 'list' }); words({ action: 'list' }); pairs({ action: 'list' }); };
   setTimeout(both, 300);
   setInterval(() => { if (!document.hidden) both(); }, 5000);
 
@@ -177,9 +211,9 @@
       return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
     } finally { URL.revokeObjectURL(url); }
   }
-  const length = (file) => new Promise((r) => {
+  const length = (file, unknown = 6) => new Promise((r) => {
     const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
-    v.onloadedmetadata = () => r(v.duration); v.onerror = () => r(6); setTimeout(() => r(6), 5000);
+    v.onloadedmetadata = () => r(v.duration); v.onerror = () => r(unknown); setTimeout(() => r(unknown), 5000);
     v.src = URL.createObjectURL(file);
   });
   $('file').addEventListener('change', async () => {
@@ -196,6 +230,19 @@
     $('file').value = ''; $('cap').value = '';
     await show({ action: 'check' });
     say(bad.length ? bad.join(' / ') : '追加しました。');
+  });
+  $('finfile').addEventListener('change', async () => {
+    const f = $('finfile').files[0];
+    if (!f) return;
+    say('送っています…');
+    let done = 'フィナーレの動画を入れました。';
+    try {
+      if (f.size > 12 * 1024 * 1024) throw new Error(ERR['too big']);
+      await api('POST', 'media?' + new URLSearchParams({ finale: 1, secs: await length(f, 99) }), f);
+    } catch (e) { done = e.message; }
+    $('finfile').value = '';
+    await show({ action: 'check' });
+    say(done);
   });
   setInterval(clock, 1000);
   setInterval(() => { if (!document.hidden) api('POST', 'show', '{"action":"check"}').then((x) => { const same = JSON.stringify(x.media) === JSON.stringify(info?.media) && x.startAt === info?.startAt; info = x; skew = x.now - Date.now(); same ? clock() : draw(); }).catch(() => {}); }, 10000);

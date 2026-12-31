@@ -79,6 +79,7 @@
       "title": { "ja": "来年は、イータで何したい？", "en": "What should all of H Village do next year?" },
       "lead": { "ja": "イータ全員で", "en": "All of us:" },
       "ideas": [ { "ja": "富士山行く", "en": "climb Mt. Fuji" }, { "ja": "鍋", "en": "have hot pot" }, { "ja": "サッカー観戦", "en": "watch football" } ] },
+    { "type": "finale", "theme": "black" },
     { "type": "bow", "theme": "red", "emoji": "🙇",
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
     { "type": "pair", "theme": "purple" },

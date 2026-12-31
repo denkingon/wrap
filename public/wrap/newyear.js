@@ -21,6 +21,8 @@
 
   // s: { start: when the show begins, if waiting, at, now(), ready: not in the middle of the show, bar: the show is over, lang, colors }
   let s = null, timer = null, shown = '', number = '', closed = 0;
+  let told = 0; // the midnight already announced
+  const tell = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail })); // for fx.js
   const two = (x) => String(x).padStart(2, '0');
 
   function greet() {
@@ -46,6 +48,7 @@
       ten.style.background = TEN[big % TEN.length];
       ten.replaceChildren(big && el('b', { class: big === '10' ? 'two' : '' }, big));
       app.classList.toggle('ten', !!big);
+      if (big) tell('wrap:ten', { n: Number(big), for: begins > 0 ? 'show' : 'newyear' });
     }
     const counting = s.bar && left > 0 && left < 3600000;
     app.classList.toggle('until', counting);
@@ -58,6 +61,7 @@
       shown = want;
       full.className = want && 'hi';
       full.replaceChildren(...(want ? greet() : []));
+      if (want && told !== s.at) { told = s.at; tell('wrap:newyear', { late: -left }); }
     }
     const waits = [left, begins].filter((x) => x > 0).flatMap((x) => [x, x % 1000 || 1000]);
     if (waits.length) timer = setTimeout(draw, Math.min(...waits) + 5);

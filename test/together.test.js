@@ -164,11 +164,11 @@ test('people talk for the last 20 seconds of the pair card, not before', async (
     const { steps } = T.build(content.cards, [], secs);
     const s = steps.at(-1);
     assert.equal(content.cards[s.i].type, 'pair');
-    assert.equal(s.to - s.from, 27000);
+    assert.equal(s.to - s.from, 26000);
   }
   await withServer(async ({ base, admin }) => {
     const [a, b] = [await phone(base, 1, 0), await phone(base, 2, 1)];
-    await admin('show', { action: 'at', at: Date.now() - TOTAL + 26000 });
+    await admin('show', { action: 'at', at: Date.now() - TOTAL + 25000 });
     for (const x of [a, b]) x.send('pair');
     await nap(150);
     a.send('say', '早い');

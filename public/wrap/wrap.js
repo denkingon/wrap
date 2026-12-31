@@ -51,6 +51,7 @@
     writeHint: { ja: 'いくつでも選べます。自分で書いてもOK。', en: 'Tap as many as you like, or write your own.' },
     toPair: { ja: 'ペアとのチャットを見る', en: 'See your chat' },
     prefs: { ja: '都道府県', en: 'prefectures' },
+    sound: { ja: '音を出す', en: 'Turn on sound' },
     loadFail: { ja: '読み込めませんでした。もう一度開いてください。', en: 'Could not load. Please open the page again.' },
   };
 
@@ -109,7 +110,7 @@
   const sock = window.WRAP_LIVE;
   let mode = 'self'; // 'self', 'wait' or 'live'
   let now = { k: 'none' }; // where the show is
-  let line = null, media = [], shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
+  let line = null, media = [], photos = [], finale = null, shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
   const asking = () => mode === 'live' && now.phase === 'ask';
   const showing = () => mode === 'live' && now.phase === 'show';
   const onPair = () => mode === 'live' && now.k === 'live' && cards[now.i].type === 'pair';
@@ -123,7 +124,13 @@
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
     } else if (bestTrip === Infinity) offset = info.now - Date.now();
     trial = info.trial;
-    if (JSON.stringify(info.media) !== JSON.stringify(media)) { media = info.media || []; preload(); line = null; }
+    if (JSON.stringify(info.media) !== JSON.stringify(media)) {
+      media = info.media || [];
+      photos = media.filter((x) => !x.finale);
+      finale = media.find((x) => x.finale) || null;
+      preload();
+      line = null;
+    }
     if (!line && cards) line = T.build(cards, media, content.live.secs);
     const sameStart = startAt === info.startAt;
     startAt = info.startAt;
@@ -145,6 +152,7 @@
   // Photos are fetched ahead, a little apart from the other phones, and played
   // from memory so that every phone shows them on time.
   const files = new Map();
+  const closing = window.WRAP_FINALE;
   let loading = false;
   async function preload() {
     if (loading) return;
@@ -156,12 +164,13 @@
         const res = await fetch('/api/wrap/media/' + x.id);
         if (res.ok) files.set(x.id, URL.createObjectURL(await res.blob()));
       } catch { /* shown straight from the server instead */ }
+      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id);
     }
     loading = false;
   }
   // After the show, those who had a pair can still read what was said.
   const pairOpen = () => mode === 'live' || (now.k === 'end' && pair.has() && Date.now() + offset < startAt + 24 * 3600e3);
-  const hidden = (c) => (c.type === 'photos' && !media.length) || (c.type === 'start' && mode !== 'live') || (c.type === 'pair' && !pairOpen());
+  const hidden = (c) => (c.type === 'photos' && !photos.length) || (c.type === 'finale' && !finale) || (c.type === 'start' && mode !== 'live') || (c.type === 'pair' && !pairOpen());
 
   let awake = null;
   async function keepAwake(on) {
@@ -290,9 +299,10 @@
   }
   const offlineNote = () => !online && el('p', { class: 'err' }, u('offline'));
 
-  function answer(cid, v) {
+  function answer(cid, v, node) {
     if (answers[cid] !== undefined) return;
     answers[cid] = v;
+    document.dispatchEvent(new CustomEvent('wrap:answer', { detail: { id: cid, node } })); // before the card is drawn again
     store.set('answers', answers);
     if (mode === 'live') { // the result comes for everyone at once
       sync();
@@ -320,7 +330,7 @@
       const tag = open ? (i === mine ? u('you') : null) : [i === c.answer && u('correct'), i === mine && u('you')].filter(Boolean).join(' / ');
       const b = el('button', { class: 'opt ' + cls, disabled: !free, onclick: () => {
         list.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('no', x !== b); });
-        answer(c.id, i);
+        answer(c.id, i, b);
       } },
       counts && el('i', { class: 'fill', style: `--p:${pct(counts[i], total)}%` }),
       el('b', { style: `background:${COLORS[i]}` }, 'ABCDE'[i]),
@@ -437,13 +447,13 @@
       const open = mode === 'live' ? asking() : mine === undefined && !seen.has(c.id);
       const all = JAPAN.choices(c), k = JAPAN.PREFS.length;
       if (open) {
-        const list = el('div', { class: 'prefs ' + lang }, all.map((x, i) => el('button', {
+        const buttons = all.map((x, i) => el('button', {
           class: i === mine ? 'yes' : mine !== undefined ? 'no' : null, disabled: mine !== undefined,
-          style: i < k ? `--c:var(--r${JAPAN.REGIONS.findLastIndex((r) => r <= i)})` : null,
-          onclick: () => { list.querySelectorAll('button').forEach((b, j) => { b.disabled = true; b.className = i === j ? 'yes' : 'no'; }); answer(c.id, i); },
-        }, L(x))));
+          style: i < k ? `--c:var(--r${JAPAN.REGIONS.filter((r) => r <= i).length - 1})` : null,
+          onclick: () => { buttons.forEach((b, j) => { b.disabled = true; b.className = i === j ? 'yes' : 'no'; }); answer(c.id, i, buttons[i]); },
+        }, L(x)));
         // The card's own places (the dorm, abroad) come first.
-        list.prepend(el('div', null, [...list.children].slice(k)));
+        const list = el('div', { class: 'prefs ' + lang }, el('div', null, buttons.slice(k)), buttons.slice(0, k));
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), list, status(c))];
       }
       const counts = tally(c.id);
@@ -476,9 +486,9 @@
           el('div', { class: 'bigpick' }, el('div', { class: 'num' }, mine)), status(c))];
       }
       if (mine === undefined && !showing()) {
-        const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', onclick: () => {
+        const grid = el('div', { class: 'grid' }, Array.from({ length: c.max }, (_, i) => el('button', { class: 'cell', onclick: (ev) => {
           grid.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j !== i) x.style.opacity = '.4'; });
-          answer(c.id, i + 1);
+          answer(c.id, i + 1, ev.currentTarget);
         } }, i + 1)));
         return [el('div', { class: 'body' }, kicker(c.kicker), h2(c.title), note(c.note), grid, status(c))];
       }
@@ -493,7 +503,7 @@
         a && mode !== 'live' && el('p', { class: 'note' }, u('numLater')), offlineNote()), nextBtn()];
     },
     photos(c) {
-      const x = media[Math.min(shot, media.length - 1)];
+      const x = photos[Math.min(shot, photos.length - 1)];
       const src = files.get(x.id) || '/api/wrap/media/' + x.id;
       let pic;
       if (x.type === 'video/mp4') {
@@ -503,7 +513,15 @@
         pic.play().catch(() => {});
       } else pic = el('img', { src, alt: x.caption || '' });
       return [el('div', { class: 'shot' }, pic), x.caption && el('div', { class: 'cap' }, el('p', null, x.caption)),
-        mode !== 'live' && btn(u('next'), () => { if (shot < media.length - 1) { shot++; render('fwd'); } else go(1); })];
+        mode !== 'live' && btn(u('next'), () => { if (shot < photos.length - 1) { shot++; render('fwd'); } else go(1); })];
+    },
+    finale() {
+      const from = mode === 'live' ? startAt + now.from - offset : Date.now();
+      const loud = btn(u('sound'), () => {}, 'solid small loud'); // any touch turns the sound on
+      loud.hidden = true;
+      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id);
+      setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
+      return [closing.video, loud, nextBtn()];
     },
     farewell(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(h2(x), i)))), nextBtn()];
@@ -565,6 +583,7 @@
     const c = cards[pos];
     const olds = [...stage.querySelectorAll('.card')]; // two if the last change is still sliding
     const old = olds.at(-1);
+    if (c.type !== 'finale') closing.stop();
     const node = el('section', { class: `card t-${c.type} ${c.theme}${c.tape ? ' tape' : ''}` });
     node.append(...draw[c.type](c).filter(Boolean));
     if (mode === 'live' && trial) node.append(trialBtn());
@@ -572,11 +591,24 @@
     if (how === 'back') node.classList.add('inback');
     if (how === 'live') { node.classList.add('calm'); node.querySelectorAll('.rise').forEach((n) => n.classList.remove('rise')); }
     stage.append(node);
+    tell(c, node, how);
     if (how === 'live' && old) node.scrollTop = old.scrollTop;
     const drop = () => olds.forEach((x) => x.remove());
     if (how === 'fwd') setTimeout(drop, 430); else drop();
     olds.forEach((x) => { x.inert = true; });
     chrome();
+  }
+  // For the effects (fx.js), every time a card is drawn. `how` is 'live' or
+  // 'stay' when it is the same card again. Times are in ms, by the shared clock.
+  function tell(c, node, how) {
+    const live = mode === 'live';
+    const phase = live ? now.phase : (c.choices || c.type === 'map') && answers[c.id] === undefined ? 'ask' : 'show';
+    const t = live ? Date.now() + offset - startAt : null;
+    document.dispatchEvent(new CustomEvent('wrap:card', { detail: {
+      node, how, mode, phase, type: c.type, id: c.id, mine: answers[c.id], hit: score(),
+      right: c.type === 'quiz' && phase === 'show' ? answers[c.id] === c.answer : undefined,
+      t, since: live ? t - now.from : null, left: live ? now.to - t : null,
+    } }));
   }
   // Everything around the card.
   function chrome() {
@@ -643,7 +675,7 @@
   // While someone types, the page is only as tall as what the keyboard leaves.
   const view = window.visualViewport;
   function typing() {
-    const on = document.activeElement?.tagName === 'INPUT' && stage.contains(document.activeElement);
+    const on = document.activeElement?.tagName === 'INPUT' && (stage.contains(document.activeElement) || !!document.activeElement.closest('#maker'));
     app.classList.toggle('typing', on);
     app.style.height = on && view ? view.height + 'px' : '';
     app.style.transform = on && view && view.offsetTop ? `translateY(${view.offsetTop}px)` : '';
@@ -657,18 +689,19 @@
     try {
       content = await (await fetch('/wrap/content.json')).json();
       cards = content.cards.filter((c) => c.type !== 'building'); // asked on the way in
+      // Before the first tick: that may already draw one of these cards.
+      writing.start({ cards, lang: () => lang });
+      pair.start({
+        lang: () => lang, buildings: content.buildings,
+        answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.type === 'map' ? L(JAPAN.choices(c)[v]) : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
+        onNews() { if (!stage.firstChild) return; chrome(); if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
+      });
       line = T.build(cards, media, content.live.secs);
       tick();
     } catch {
       stage.textContent = u('loadFail');
       return;
     }
-    writing.start({ cards, lang: () => lang });
-    pair.start({
-      lang: () => lang, buildings: content.buildings,
-      answerText(q) { const c = card(q), v = answers[q]; return !c || v === undefined ? '' : c.type === 'map' ? L(JAPAN.choices(c)[v]) : c.choices ? L(c.choices[v]) : (lang === 'ja' ? '数字の' : 'Number ') + v; },
-      onNews() { chrome(); if (mode === 'self' && (cards[pos].type === 'results' || pos === 0)) render('live'); },
-    });
     render();
     crowd.start({
       id, b: answers.bld, buildings: content.buildings, title: content.cards.find((c) => c.type === 'building').title,

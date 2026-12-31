@@ -21,7 +21,7 @@
     here: { ja: 'いま見ています', en: 'Here now' },
     away: { ja: 'いまは見ていません', en: 'Not here right now' },
     private: { ja: '{n}人だけに見えます。1日で消えます。', en: 'Only the {n} of you can see this. Gone in a day.' },
-    soon: { ja: 'このあと{s}秒だけ、話せます。', en: 'You get {s} seconds to talk.' },
+    soon: { ja: 'このあと{s}秒だけ、\n話せます。', en: 'You get\n{s} seconds to talk.' },
     over: { ja: '時間になりました。', en: 'Time’s up.' },
     ph: { ja: 'メッセージ', en: 'Message' },
     send: { ja: '送る', en: 'Send' },
