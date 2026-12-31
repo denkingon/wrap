@@ -14,7 +14,7 @@
     },
     {
       "type": "stat",
-      "label": { "ja": "「自由広場」で発言した人", "en": "People who posted in the Free Plaza chat" },
+      "label": { "ja": "「自由広場」で発言した人", "en": "People who posted in the 自由広場 chat" },
       "value": 135,
       "unit": { "ja": "人", "en": "people" },
       "theme": "pink"
