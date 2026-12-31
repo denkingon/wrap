@@ -12,7 +12,7 @@ const { publicId } = require('./crowd');
 const PREFIX = 'rec:';
 // Read out as they are. Not the texts of matched people (src/pairs.js): only they may read them.
 const ROWS = ['guest:', 'write:', 'draw:', 'shouts:', 'made:', 'words:', PREFIX];
-const ONES = ['champ', 'crowd', 'startAt', 'writesHidden', 'drawsHidden', 'madeOff', 'dig', 'media'];
+const ONES = ['champ', 'crowd', 'startAt', 'writesHidden', 'drawsHidden', 'madeOff', 'cheer', 'media'];
 const PART = 25; // people in one stored value
 const MANY = 300; // rows that are written without waiting
 const VOTES = 'wrap:'; // wrap:<device id>. The id goes out as its public number only.
