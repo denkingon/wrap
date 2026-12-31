@@ -46,6 +46,12 @@
     <label class="go" for="file">写真・動画を選んで追加</label>
     <div class="stack" id="list"></div>
   </section>
+  <section>
+    <h2>名前</h2>
+    <p class="note">いま開いている人のニックネームです。消すと全員の画面から消え、そのスマホからは名前を付けられなくなります。</p>
+    <button class="go ghost" id="names">名前を全部かくす</button>
+    <div class="stack" id="people"></div>
+  </section>
 </main>
 <script>
 (function () {
@@ -97,6 +103,29 @@
   twice($('set'), () => { const t = new Date($('at').value).getTime(); if (t) show({ action: 'at', at: t }, '開始時刻を変えました。'); });
   twice($('now'), () => show({ action: 'now' }, 'まもなく始まります。'));
   twice($('planned'), () => show({ action: 'planned' }, 'もとの予定に戻しました。'));
+
+  const COLORS = ['#ff4a3d', '#1fae5f', '#7a5cff', '#ffb800', '#8a8f98'];
+  let crowd = null;
+  async function names(o, done) {
+    try {
+      const was = JSON.stringify(crowd);
+      crowd = await api('POST', 'crowd', JSON.stringify(o));
+      if (done) say(done);
+      if (JSON.stringify(crowd) === was) return;
+      $('names').textContent = crowd.off ? '名前をまた出す' : '名前を全部かくす';
+      $('people').replaceChildren(...crowd.people.map(([p, b, name]) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const c = document.createElement('i'); c.style.cssText = `width:18px;height:18px;border-radius:50%;flex:none;background:${COLORS[b]}`;
+        const t = document.createElement('span'); t.textContent = name;
+        const x = document.createElement('button'); x.textContent = '消す';
+        twice(x, () => names({ action: 'remove', p }, '名前を消しました。'));
+        row.append(c, t, x); return row;
+      }));
+    } catch (e) { if (done) say(e.message); }
+  }
+  $('names').addEventListener('click', () => names({ action: 'names', on: !!crowd?.off }, crowd?.off ? '名前を出しました。' : '名前をかくしました。'));
+  names({ action: 'list' });
+  setInterval(() => { if (!document.hidden) names({ action: 'list' }); }, 5000);
 
   async function shrink(file) {
     const url = URL.createObjectURL(file);

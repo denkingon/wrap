@@ -17,7 +17,7 @@ async function sha256(text) {
 }
 
 class ShowClock {
-  // opts: { content, room, media, results(), trial, keyHash, saved, save(v), reset() }
+  // opts: { content, room, crowd, media, results(), trial, keyHash, saved, save(v), reset() }
   // saved: a start time set from /admin; it wins over the one in content.json.
   constructor(opts) {
     Object.assign(this, opts);
@@ -70,6 +70,11 @@ class ShowClock {
       else if (b?.action !== 'check') return [400, { error: 'bad request' }];
       if (v !== undefined) { this.saved = v; await this.save(v); this.tell(); this.changed(); }
       return [200, { ...this.info(), planned: this.planned, here: this.room.size }];
+    }
+    if (path === '/api/wrap/crowd' && method === 'POST') {
+      let b = null;
+      try { b = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* handled there */ }
+      return this.crowd.admin(b);
     }
     // Adding or removing a photo moves everything after it, so not mid-show.
     if (this.running()) return [409, { error: 'running' }];

@@ -6,6 +6,7 @@ import gameMod from '../src/game.js';
 import hubMod from '../src/hub.js';
 import wrapMod from '../src/wrap.js';
 import roomMod from '../src/room.js';
+import crowdMod from '../src/crowd.js';
 import clockMod from '../src/show-clock.js';
 import mediaMod from '../src/media.js';
 import show from '../content/show.json';
@@ -15,6 +16,7 @@ const { Game } = gameMod;
 const { Hub } = hubMod;
 const { Wrap } = wrapMod;
 const { Room, addStamps, PING, PONG } = roomMod;
+const { Crowd } = crowdMod;
 const { ShowClock } = clockMod;
 const { Media, ranged, MAX_BYTES } = mediaMod;
 
@@ -22,6 +24,7 @@ const SNAPSHOT_KEY = 'snapshot';
 const PUBLIC_URL_KEY = 'publicUrl';
 const PERSON_PREFIX = 'wrap:';
 const START_KEY = 'startAt';
+const CROWD_KEY = 'crowd';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
 const WRAP_ROOM = 'wrap-2026';
 const WRAP_WS = '/api/wrap/ws';
@@ -65,9 +68,10 @@ export class ShowRoom extends DurableObject {
     // The Wrap's realtime room. Its sockets can hibernate, so phones left open cost nothing.
     this.room = new Room(() => ctx.getWebSockets());
     addStamps(this.room);
+    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v) });
     this.media = new Media(ctx.storage);
     this.clock = new ShowClock({
-      content: wrapContent, room: this.room, media: this.media, results: () => this.wrap.results(),
+      content: wrapContent, room: this.room, crowd: this.crowd, media: this.media, results: () => this.wrap.results(),
       trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
       saved: null,
       save: (v) => (v ? ctx.storage.put(START_KEY, v) : ctx.storage.delete(START_KEY)),
@@ -84,6 +88,7 @@ export class ShowRoom extends DurableObject {
       if (pu && !env.PUBLIC_URL) this.publicUrl = pu;
       const people = await ctx.storage.list({ prefix: PERSON_PREFIX });
       this.clock.saved = (await ctx.storage.get(START_KEY)) || null;
+      this.crowd.load(await ctx.storage.get(CROWD_KEY));
       await this.media.load();
       this.wrap.load([...people].map(([k, v]) => [k.slice(PERSON_PREFIX.length), v]));
     });
@@ -91,8 +96,8 @@ export class ShowRoom extends DurableObject {
 
   // Only the Wrap's sockets arrive here; the live show's use their own listeners.
   webSocketMessage(ws, data) { this.room.message(ws, data); }
-  webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } this.room.close(); }
-  webSocketError() { this.room.close(); }
+  webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } this.room.close(ws); }
+  webSocketError(ws) { this.room.close(ws); }
 
   scheduleSave() {
     if (this.saveTimer) return;
