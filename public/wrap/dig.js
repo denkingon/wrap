@@ -1,8 +1,9 @@
-// A card of type "dig": everyone taps and digs one hole in the courtyard, until
-// a hot spring comes up and everyone sits in it. How deep the hole is follows
-// the shared clock, a layer a bar of the music, so that every phone shows the
-// same place and nobody can hold it up. The taps throw the earth about and are
-// counted, for everyone together and for each building.
+// A card of type "dig": everyone taps. Each building digs its own hole, straight
+// down from its house; at the bottom the four holes become one, and together
+// they get through the last rock, until a hot spring comes up and everyone sits
+// in it. How deep they are follows the shared clock, a layer a bar of the music,
+// so that every phone shows the same place and nobody can hold it up. The taps
+// throw the earth about, put a building a little ahead, and are counted.
 // Server side: src/dig.js. Words: content.json.
 (function () {
   'use strict';
@@ -12,7 +13,7 @@
   const LAYER = 300, ROCK = 210; // px
   const SEND = 500; // ms between two messages
   const MOST = 14; // taps in one message, as in src/dig.js
-  const HARD = 1200; // ms the rock is called hard
+  const JOIN = 1300; // ms for the word that the holes have met
   const UP = 250, OUT = 1750, BATH = 3700; // ms into the last part: the water comes, is out, is a bath
   const COLORS = ['#ff4a3d', '#1fae5f', '#7a5cff', '#ffb800', '#8a8f98'];
   const INK = '#1d1000', YELLOW = '#ffe100';
@@ -32,11 +33,10 @@
   let g = canvas.getContext('2d');
   const before = el('span'), count = el('b', null, '0'), after = el('span');
   const total = el('p', { class: 'sum' }, before, count, after);
-  const parts = COLORS.map((x) => el('i', { style: `background:${x}` })), share = el('div', { class: 'share', 'aria-hidden': 'true' }, parts); // whose taps they are
   const finger = el('i', { 'aria-hidden': 'true' }), order = el('span');
   const call = el('p', { class: 'call' }, finger, order);
   const words = el('div', { class: 'words' });
-  const box = el('div', { class: 'dig' }, canvas, words, total, share, call);
+  const box = el('div', { class: 'dig' }, canvas, words, total, call);
 
   let c = null, L = null, names = [], still = false, phase = 'title', from = 0, k = 1, W = 390, H = 592;
   let layers = 3, down = 1, sum = 0, people = 0, by = [0, 0, 0, 0, 0], mine = 0, unsent = 0, waiting = null, ready = false, running = false;
@@ -58,7 +58,9 @@
   // An iPhone keeps a canvas's memory until it is made empty.
   function tidy() { for (const s of sheets.values()) s.width = s.height = 0; sheets.clear(); }
   const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
-  const LEFT = () => W * .15, RIGHT = () => W * .85;
+  const CAVE = [.03, .97]; // where the four holes are one
+  const HOUSE = [[.02, .225, .30], [.265, .21, .36], [.515, .22, .33], [.76, .22, .38]]; // the four buildings: x, width, height. Each digs under itself.
+  const middle = (b) => (HOUSE[b][0] + HOUSE[b][1] / 2) * W;
   function stones(x, r, w, h, n, tones) {
     for (let i = 0; i < n; i++) {
       const X = r() * w, Y = 26 + r() * (h - 30), s = 4 + r() * r() * 17, q = r() * 6.3;
@@ -87,17 +89,25 @@
       wavy(x, seeded(i * 77 + 9), W); x.lineWidth = 6; x.strokeStyle = mix(base, '#ffffff', .55); x.stroke();
     });
   }
-  // The hole through it: the wall behind, darker, with ragged sides.
+  // What has been dug out of it: the wall behind, darker, with ragged sides. Four
+  // holes; in the rock, and in the last earth once they have met ('open'), one.
   function hole(i) {
-    const rock = i >= layers, h = rock ? ROCK : LAYER;
+    const open = i === 'open', rock = i === layers, h = rock ? ROCK : LAYER;
     return sheet('h' + i, W, h + 2, (x) => {
-      const r = seeded(i * 31 + 5), dark = rock ? '#241d2b' : GROUND[i][1], sides = [[], []];
-      for (let Y = 0; Y <= h + 2; Y += 15) { sides[0].push([LEFT() + (r() - .5) * 13, Y]); sides[1].push([RIGHT() + (r() - .5) * 13, Y]); }
-      sides[0][0][0] = sides[0].at(-1)[0] = LEFT(); sides[1][0][0] = sides[1].at(-1)[0] = RIGHT();
-      x.beginPath(); for (const p of sides[0]) x.lineTo(...p); x.lineTo(LEFT(), h + 2); x.lineTo(RIGHT(), h + 2); for (const p of sides[1].reverse()) x.lineTo(...p); x.closePath();
-      x.fillStyle = dark; x.fill(); x.clip();
-      stones(x, r, W, h, 26, [mix(dark, '#000000', .16), mix(dark, '#ffffff', .08)]);
-      for (const [a, b] of [[LEFT() - 8, LEFT() + 34], [RIGHT() + 8, RIGHT() - 34]]) { const s = x.createLinearGradient(a, 0, b, 0); s.addColorStop(0, 'rgba(0,0,0,.42)'); s.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = s; x.fillRect(Math.min(a, b), 0, 42, h + 2); }
+      const r = seeded((open ? 9 : i) * 31 + 5), dark = rock ? '#241d2b' : GROUND[open ? layers - 1 : i][1];
+      const cuts = rock || open ? [CAVE] : HOUSE.map(([a, w]) => [a + .012, a + w - .012]);
+      for (const [a, b] of cuts.map((q) => q.map((v) => v * W))) {
+        x.save(); x.beginPath();
+        const roof = []; if (open) for (let X = a; X <= b; X += 15) roof.push([X, 12 + r() * 24]); else roof.push([a, 0], [b, 0]);
+        for (const q of roof) x.lineTo(...q);
+        for (let Y = open ? 45 : 15; Y < h - 8; Y += 15) x.lineTo(b + (r() - .5) * 9, Y);
+        x.lineTo(b, h + 2); x.lineTo(a, h + 2);
+        for (let Y = h - 15; Y > (open ? 40 : 8); Y -= 15) x.lineTo(a + (r() - .5) * 9, Y);
+        x.closePath(); x.fillStyle = dark; x.fill(); x.clip();
+        stones(x, r, W, h, 22, [mix(dark, '#000000', .16), mix(dark, '#ffffff', .08)]);
+        for (const [m, z] of [[a - 6, a + 26], [b + 6, b - 26]]) { const q = x.createLinearGradient(m, 0, z, 0); q.addColorStop(0, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(Math.min(m, z), 0, 32, h + 2); }
+        x.restore();
+      }
     });
   }
   // The hard rock at the bottom.
@@ -111,7 +121,6 @@
   }
   const pickBy = (r, a) => a[Math.floor(r() * a.length)];
   // The courtyard and its four buildings on the last night of the year. y: where the ground is.
-  const HOUSE = [[.02, .225, .30], [.265, .21, .36], [.515, .22, .33], [.76, .22, .38]]; // x, width, height
   function houses() {
     const h = Math.round(H * .4);
     return sheet('houses', W, h, (x) => {
@@ -207,37 +216,42 @@
     g.fillStyle = 'rgba(0,0,0,.62)'; pill(x - w / 2, y - px * .75, w, px * 1.5, px * .75);
     g.fillStyle = '#fff'; g.fillText(text, x, y + .5);
   }
-  // Others who are digging right now, each in a place of their own.
-  const PLACES = [.27, .73, .36, .64, .205, .795, .43, .57, .315, .685];
-  const crew = []; // { p, b, at: last seen, hit }
+  // Others who are digging right now, each under their own building.
+  const SLOTS = [[.2, 0], [.8, 0], [.5, 7], [.0, 14], [1, 14]]; // places in a hole: across, and how far back
+  const crew = [[], [], [], []]; // of each hole: { p, b, at: last seen, hits }
+  const side = (p, b) => (b >= 0 && b < 4 ? b : [...String(p)].reduce((n, x) => n + x.charCodeAt(0), 0) % 4); // everybody else helps somewhere
+  const mySide = () => side(crowd.me.p, crowd.me.b);
   function seen(rows) {
     const t = performance.now();
     for (const [p, b, n] of rows) {
       if (p === crowd.me.p) continue;
-      let x = crew.find((y) => y && y.p === p);
+      const d = side(p, b), row = crew[d], m = Math.min(n, 5);
+      let x = row.find((y) => y && y.p === p);
       if (!x) {
-        let i = PLACES.findIndex((_, j) => !crew[j]);
-        if (i < 0) { i = 0; for (let j = 1; j < PLACES.length; j++) if (crew[j].at < crew[i].at) i = j; if (t - crew[i].at < 900) continue; }
-        x = crew[i] = { p, b, at: t, came: t, hits: [] };
+        let i = SLOTS.findIndex((_, j) => !row[j] && !(j === 2 && d === mySide())); // that one is mine
+        if (i < 0) { i = 0; for (let j = 1; j < SLOTS.length; j++) if (row[j] && row[j].at < row[i].at) i = j; if (t - row[i].at < 900) continue; }
+        x = row[i] = { p, b, at: t, came: t, hits: [] };
       }
-      x.at = t; x.b = b;
-      for (let i = 0; i < Math.min(n, 5); i++) x.hits.push(t + (i + Math.random()) * (SEND / Math.min(n, 5)));
+      x.at = t; x.b = b; x.hits = Array.from({ length: m * 3 }, (_, j) => t + (j + Math.random()) * (SEND / m)); // and on, until the next message
     }
   }
-  function team(y, tones, names) {
-    const real = performance.now(), R = clamp(W * .046, 15, 19);
-    crew.forEach((x, i) => {
-      if (!x) return;
-      if (real - x.at > 2600) { crew[i] = null; return; }
-      while (x.hits.length && x.hits[0] < real) { x.hits.shift(); x.last = real; if (Math.random() < .6) dirt(PLACES[i] * W, y, 2, tones, .8); }
-      const s = (real - (x.last || -1e9)) / 170, hit = s < 1 ? Math.sin(s * 3.14) : 0, come = pop((real - x.came) / 320);
-      const X = PLACES[i] * W, Y = y - R * come - Math.abs(hit) * 7 - (i % 3) * 3;
-      ball(X, Y, R * come, COLORS[x.b] || COLORS[4], { hat: 'helmet', hit, lean: (i % 2 ? -1 : 1) * hit * .2 });
-      const name = crowd.nameOf(x.p);
-      if (names && name && i < 6) tag(name, X, Y - R * 2.5, 11);
-    });
-    const r = clamp(W * .064, 21, 27), hit = clamp(swing);
-    ball(W / 2, y - r - hit * 9, r, COLORS[crowd.me.b] || YELLOW, { hat: 'helmet', hit: Math.sin(hit * 3.14), lean: Math.sin(hit * 3.14) * .22, me: true });
+  // ys: where the bottom of each hole is.
+  function team(ys, tones, names) {
+    const real = performance.now(), R = clamp(W * .037, 12, 16), tags = [];
+    for (let d = 0; d < 4; d++) for (let j = SLOTS.length - 1; j >= 0; j--) {
+      const x = crew[d][j];
+      if (!x) continue;
+      if (real - x.at > 2600) { crew[d][j] = null; continue; }
+      const [u, back] = SLOTS[j], X = (HOUSE[d][0] + HOUSE[d][1] * (.17 + u * .66)) * W;
+      while (x.hits.length && x.hits[0] < real) { x.hits.shift(); x.last = real; if (Math.random() < .5) dirt(X, ys[d], 2, tones, .7); }
+      const s = (real - (x.last || -1e9)) / 170, hit = s < 1 ? Math.sin(s * 3.14) : 0, come = pop((real - x.came) / 320), Y = ys[d] - R * come - back - Math.abs(hit) * 7;
+      ball(X, Y, R * come, COLORS[x.b] || COLORS[4], { hat: 'helmet', hit, lean: (j % 2 ? -1 : 1) * hit * .2 });
+      const name = names && j < 2 && crowd.nameOf(x.p);
+      if (name) tags.push([name, middle(d) + (j ? 1 : -1) * W * .022, Y - R * (j ? 3.7 : 2.4), 11]);
+    }
+    const r = clamp(W * .056, 18, 24), hit = clamp(swing), d = mySide();
+    ball(middle(d), ys[d] - r - hit * 9, r, COLORS[crowd.me.b] || YELLOW, { hat: 'helmet', hit: Math.sin(hit * 3.14), lean: Math.sin(hit * 3.14) * .22, me: true });
+    for (const x of tags) if (x[2] > H * .6 - 74) tag(...x); // not into the words above
   }
 
   // ---------- digging ----------
@@ -257,42 +271,56 @@
       if (i < layers) { const s = earth(i); g.drawImage(s, 0, y - EDGE, W, s.height / k); } else { const s = rock(); g.drawImage(s, 0, rest - cam - EDGE, W, s.height / k); }
     }
   }
-  function shaft(cam, D) {
+  // deep: how deep each building is. open: they have met.
+  function shaft(cam, deep, open) {
     for (let i = 0; i <= layers; i++) {
-      const h = i < layers ? LAYER : ROCK, top = i * LAYER, y = top - cam, to = Math.min(h, D - top);
-      if (to <= 0 || y > H || y + h < 0) continue;
-      const s = hole(i);
-      g.drawImage(s, 0, 0, s.width, Math.max(1, to * k), 0, y, W, to + .6);
+      const h = i < layers ? LAYER : ROCK, top = i * LAYER, y = top - cam;
+      if (y > H || y + h < 0) continue;
+      const s = hole(i), cut = (a, w, to) => { if (to > 0) g.drawImage(s, a * k, 0, w * k, Math.max(1, to * k), a, y, w, to + .6); };
+      if (i === layers) { cut(0, W, Math.min(h, deep[0] - top)); continue; }
+      HOUSE.forEach(([a, w], b) => cut((a - .008) * W, (w + .016) * W, Math.min(h, deep[b] - top)));
+      if (open && i === layers - 1) { const o = hole('open'); g.drawImage(o, 0, y, W, o.height / k); }
     }
+  }
+  // More taps than the others: a little ahead of them.
+  const lead = [0, 0, 0, 0];
+  function ahead(t, dt, end) {
+    const mean = (by[0] + by[1] + by[2] + by[3]) / 4, much = clamp(t / 1500) * clamp((end - t) / 700);
+    return lead.map((x, b) => { lead[b] = x + ((mean ? clamp((by[b] / mean - 1) * 48, -36, 36) : 0) - x) * Math.min(1, dt * 3); return lead[b] * much; });
   }
   let done = 0, rising = false;
   function digging(t, dt) {
     const D = depth(t), F = H * .6 + (1 - out(t / 700)) * H * .13, end = layers * BAR;
     const wobble = still ? 0 : jolt;
-    const cam = D - F + (still ? 0 : kick), i = at(D);
+    const cam = D - F + (still ? 0 : kick), i = at(D), open = t > end, deep = ahead(t, dt, end).map((x) => Math.max(0, D + x)), ys = deep.map((x) => x - cam);
     g.save();
     if (wobble > .2) g.translate(rnd(-wobble, wobble), rnd(-wobble, wobble) * .6);
     if (cam < 4) sky(-cam, t);
     ground(cam);
     if (cam < 4) { g.fillStyle = '#fff'; g.fillRect(-9, -cam - 7, W + 18, 12); } // snow in the yard
-    shaft(cam, D);
+    shaft(cam, deep, open);
     const tones = i < layers ? [GROUND[i][0], mix(GROUND[i][0], GROUND[i][1], .35), mix(GROUND[i][0], '#ffffff', .4)] : ['#8c829e', '#574f66', '#ffb84a', '#fff1c2'];
-    // The bottom of the hole: loose earth.
+    // At the bottom: loose earth.
     const r = seeded(Math.floor(t / 130));
     g.fillStyle = i < layers ? GROUND[i][0] : '#4a4356';
-    for (let q = 0; q < 9; q++) { g.beginPath(); g.ellipse(LEFT() + (q + .5) * (RIGHT() - LEFT()) / 9, D - cam + 7, 24, 8 + r() * 9, 0, 0, 7); g.fill(); }
+    for (let q = 0; q < 12; q++) { const b = Math.floor(q / 3), X = open ? (CAVE[0] + (q + .5) * (CAVE[1] - CAVE[0]) / 12) * W : middle(b) + (q % 3 - 1) * W * .06; g.beginPath(); g.ellipse(X, ys[b] + 7, open ? 22 : W * .037, 8 + r() * 8, 0, 0, 7); g.fill(); }
     if (t > end) cracks(D - cam, (t - end) / (down - end));
-    if (i > done && i < layers) { done = i; dirt(W / 2, D - cam, 26, tones, 1.5); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); } // through to the next layer
-    if (t > end && !rising) { rising = true; jolt = 12; sound('hit'); if (down - t > 1500) sound('rise', (down - t) / 1000); }
-    team(D - cam + 2, tones, true);
+    if (i > done && i < layers) { done = i; HOUSE.forEach((_, b) => dirt(middle(b), ys[b], 9, tones, 1.3)); sound('hit'); buzz(30); jolt = Math.max(jolt, 7); } // through to the next layer
+    if (open && !rising) { // the walls between them fall
+      rising = true; jolt = 14; sound('hit'); buzz([40, 40, 60]);
+      for (let b = 0; b < 3; b++) for (let q = 0; q < 5; q++) dirt((HOUSE[b][0] + HOUSE[b][1] + .018) * W, ys[b] - 20 - q * 48, 7, [GROUND[layers - 1][0], mix(GROUND[layers - 1][0], '#ffffff', .4), GROUND[layers - 1][1]], 1.1);
+      if (down - t > 1500) sound('rise', (down - t) / 1000); }
+    team(ys.map((y) => y + 2), tones, true);
     loose(dt);
+    HOUSE.forEach(([, w], b) => { line(L(names[b]), middle(b), ys[b] + 30, w * W - 4, 14, '#fff'); line(by[b].toLocaleString('en-US'), middle(b), ys[b] + 53, w * W - 4, 25, YELLOW); });
+    if (open && t < end + 260) { g.globalAlpha = (1 - (t - end) / 260) * .85; g.fillStyle = '#fff'; g.fillRect(-20, 0, W + 40, H); g.globalAlpha = 1; }
     if (t > end) jolt = Math.max(jolt, 2 + (t - end) / (down - end) * 7);
     g.restore();
     // How far it still is, always in the same place.
     if (t > 250) {
-      const q = clamp((t - end) / (down - end)), hard = t > end && t < end + HARD, u = pop((hard ? t - end : t > end ? t - end - HARD : t - 250) / 280);
+      const q = clamp((t - end) / (down - end)), met = open && t < end + JOIN, u = pop((met ? t - end : open ? t - end - JOIN : t - 250) / 280);
       const n = t < end ? Math.ceil(100 - 90 * D / (layers * LAYER)) : Math.max(1, Math.ceil(10 * (1 - q)));
-      line(hard ? L(c.rock) : L(c.left).replace('{n}', n), W / 2 + (still || t < end ? 0 : rnd(-1, 1) * q * 5), Math.max(F - 118, 200), W - 44, (60 + q * 16) * (.5 + .5 * u), hard ? '#fff' : YELLOW);
+      line(met ? L(c.met) : L(c.left).replace('{n}', n), W / 2 + (still || t < end ? 0 : rnd(-1, 1) * q * 5), Math.max(F - 118, 200), W - 44, (60 + q * 16) * (.5 + .5 * u), met ? '#fff' : YELLOW);
     }
   }
   function cracks(y, u) {
@@ -337,12 +365,14 @@
     if (jolt > .2 && !still) { g.save(); g.translate(rnd(-jolt, jolt), rnd(-jolt, jolt) * .6); } else g.save();
     if (cam < H * .1) sky(y0, t);
     if (!inBath) {
-      ground(cam); shaft(cam, deep);
-      // The water rises through the hole.
+      ground(cam); shaft(cam, [deep, deep, deep, deep], true);
+      // The water rises, through all four holes.
       const top = t < UP ? H * .6 : H * (.6 - .22 * Math.sin(u * 3.14));
-      water(LEFT() + 6, RIGHT() - 6, top, t);
+      const lid = (layers - 1) * LAYER - cam + 26, wide = CAVE.map((x) => x * W);
+      if (top < lid) HOUSE.forEach(([a, w]) => water((a + .02) * W, (a + w - .02) * W, top, t, Math.min(H, lid + 14)));
+      if (lid < H) water(wide[0] + 5, wide[1] - 5, Math.max(top, lid), t, H, top >= lid);
       if (t > UP && u > .02 && u < .97) { for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.5)'; const X = ((i * 97 + 31) % W); g.fillRect(X, ((i * 211 + t * 2.4) % (H + 220)) - 220, 3, 190); } }
-      if (!burst) drops(W / 2, top, 3, .8, 5);
+      if (!burst) drops(middle(Math.floor(rnd(0, 4))), top, 4, .8, 2);
     } else {
       if (!burst) { burst = true; sound('drop'); sound('blast'); jolt = 18; buzz([60, 40, 90, 40, 60]); drops(W / 2, y0, 120, 1.9, 2.4); }
       yard(t, dt, y0);
@@ -352,13 +382,16 @@
     g.restore();
     if (t < 260) { g.globalAlpha = 1 - t / 260; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   }
-  function water(a, b, top, t) {
-    const s = g.createLinearGradient(0, top, 0, H); s.addColorStop(0, '#8df0ff'); s.addColorStop(.35, '#22c6ea'); s.addColorStop(1, '#0a86c9');
-    g.fillStyle = s; g.fillRect(a, top, b - a, H - top + 4);
+  function water(a, b, top, t, to = H, foam = true) {
+    const s = g.createLinearGradient(0, top, 0, H + 1); s.addColorStop(0, '#8df0ff'); s.addColorStop(.35, '#22c6ea'); s.addColorStop(1, '#0a86c9');
+    g.fillStyle = s; g.fillRect(a, top, b - a, to - top + 4);
     g.fillStyle = 'rgba(255,255,255,.6)';
-    for (let i = 0; i < 16; i++) { const X = a + ((i * 53) % (b - a)), Y = top + ((i * 137 - t * 1.1) % (H - top) + (H - top)) % (H - top); g.beginPath(); g.ellipse(X, Y, 4, 15, 0, 0, 7); g.fill(); }
+    const deep = Math.max(1, to - top), n = Math.round((b - a) / 24);
+    for (let i = 0; i < n; i++) { const X = a + 6 + ((i * 53) % (b - a - 12)), Y = top + ((i * 137 - t * 1.1) % deep + deep) % deep; g.beginPath(); g.ellipse(X, Y, 4, 15, 0, 0, 7); g.fill(); }
+    if (!foam) return;
     g.fillStyle = '#fff';
-    for (let i = 0; i <= 10; i++) { g.beginPath(); g.arc(a + (b - a) * i / 10, top + Math.sin(t / 60 + i * 2) * 7, 17 + Math.sin(t / 90 + i) * 5, 0, 7); g.fill(); }
+    const m = Math.max(3, Math.round((b - a) / 27));
+    for (let i = 0; i <= m; i++) { g.beginPath(); g.arc(a + (b - a) * i / m, top + Math.sin(t / 60 + i * 2) * 7, 15 + Math.sin(t / 90 + i) * 5, 0, 7); g.fill(); }
   }
   // The courtyard with the bath in the middle of the four buildings.
   let POOL = { x: 195, y: 440, a: 170, b: 78 };
@@ -443,12 +476,12 @@
   function waitingUp(t) {
     const y = H * .73;
     // One picture a frame for what comes, so that nothing stops later.
-    for (let i = 0; i <= layers; i++) { const n = sheets.size; if (i < layers) earth(i); else rock(); hole(i); if (sheets.size > n) break; }
+    for (let i = 0; i <= layers; i++) { const n = sheets.size; if (i < layers) earth(i); else rock(); hole(i); if (i === layers) hole('open'); if (sheets.size > n) break; }
     sky(y, t);
     g.save(); g.translate(0, y); g.drawImage(earth(0), 0, -EDGE, W, LAYER + EDGE + 2); g.restore();
     g.fillStyle = '#fff'; g.fillRect(0, y - 7, W, 12);
     swing = Math.max(0, 1 - (t % BEAT) / 230) * .6;
-    team(y - 4, ['#fff', '#d4e8ff']);
+    team([y - 4, y - 4, y - 4, y - 4], ['#fff', '#d4e8ff']);
   }
 
   // ---------- each frame ----------
@@ -495,7 +528,6 @@
   function write() {
     const [a, z] = L(phase === 'show' ? c.dug : c.count).replace('{p}', Math.max(people, mine ? 1 : 0)).split('{n}');
     before.textContent = a; after.textContent = z;
-    by.forEach((n, i) => { parts[i].style.flexGrow = n; });
     count.textContent = shown().toLocaleString('en-US'); total.hidden = phase === 'show' && !shown();
   }
   let wet = 0; // splashes nobody else has seen yet
@@ -518,7 +550,7 @@
       write();
       swing = 1; kick = Math.min(26, kick + 9); jolt = Math.min(9, jolt + 3.2);
       const i = at(depth(ms())), tones = i < layers ? [GROUND[i][0], mix(GROUND[i][0], '#ffffff', .4), GROUND[i][1]] : ['#ffb84a', '#fff1c2', '#8c829e'];
-      dirt(W / 2 + rnd(-30, 30), H * .6, 6, tones);
+      dirt(middle(mySide()) + rnd(-20, 20), H * .6, 6, tones);
       dirt(x, Math.max(y, H * .6), 4, tones, .8);
       const many = mine % 25 === 0;
       pluses.push({ x: many ? W / 2 : x + rnd(-12, 12), y: many ? H * .74 : y - 26, t: many ? -.35 : 0, size: many ? 64 : 26 + Math.min(16, mine / 6), text: many ? L(c.mine).replace('{n}', mine) : '+1', c: many ? '#fff' : YELLOW });
@@ -547,7 +579,7 @@
       from = performance.now() - o.since;
       layers = c.layers; names = o.names; down = c.secs[1] * 1000;
       if (news && phase !== 'show') { burst = rising = false; landed = 0; done = phase === 'ask' ? at(depth(o.since)) : 0; bits = []; steam = []; }
-      if (news && phase === 'title') { sum = mine = unsent = wet = people = 0; by = [0, 0, 0, 0, 0]; crew.length = 0; }
+      if (news && phase === 'title') { sum = mine = unsent = wet = people = 0; by = [0, 0, 0, 0, 0]; crew.forEach((x) => { x.length = 0; }); lead.fill(0); }
       if (news && phase === 'show') { gather(); burst = o.since > OUT + 400; flush(); if (o.since < 600) { sound('hit'); sound('roll', 1.4); } }
       if (news && room.connected) room.emit('dig', 0); // how many so far
       box.className = 'dig ' + phase;
@@ -556,7 +588,7 @@
       write();
       ready = false;
       if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
-      document.fonts?.load?.(face(40), 'あとm連打！').catch(() => {});
+      document.fonts?.load?.(face(40), 'あとつながった連打！').catch(() => {});
       return box;
     },
   };

@@ -95,7 +95,7 @@
       "count": { "ja": "みんなで{n}回", "en": "{n} taps together" },
       "mine": { "ja": "{n}回！", "en": "{n}!" },
       "left": { "ja": "あと{n}m", "en": "{n} m to go" },
-      "rock": { "ja": "かたい！！", "en": "Solid rock!" },
+      "met": { "ja": "つながった！", "en": "Connected!" },
       "out": { "ja": "出た！！！", "en": "WATER!" },
       "end": { "ja": "みんなで掘り当てた！", "en": "We found it!" },
       "dug": { "ja": "{p}人で{n}回", "en": "{p} people, {n} taps" } },
