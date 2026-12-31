@@ -7,6 +7,7 @@ const LIST = 'media';
 const MAX_BYTES = 12 * 1024 * 1024;
 const MAX_ITEMS = 24;
 const MAX_VIDEO_SECS = 10;
+const MAX_FINALE_SECS = 20; // the closing video, one at most, plays in full
 const PHOTO_SECS = 5;
 
 function sniff(b) {
@@ -21,21 +22,26 @@ class Media {
   async load() { this.items = (await this.store.get(LIST)) || []; }
 
   // Returns { item } or { error }.
-  async add(bytes, { secs, caption } = {}) {
+  async add(bytes, { secs, caption, finale } = {}) {
     if (!bytes || bytes.length > MAX_BYTES) return { error: 'too big' };
-    if (this.items.length >= MAX_ITEMS) return { error: 'too many' };
+    if (!finale && this.items.filter((x) => !x.finale).length >= MAX_ITEMS) return { error: 'too many' };
     const type = sniff(bytes);
     if (!type) return { error: 'not a JPEG or MP4' };
     const video = type === 'video/mp4';
+    if (finale && !video) return { error: 'not a video' };
+    if (finale && !(secs > 0 && secs <= MAX_FINALE_SECS + 0.5)) return { error: 'too long' };
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
     const item = {
       id, type, size: bytes.length,
-      secs: video ? Math.min(MAX_VIDEO_SECS, Math.max(3, Number(secs) || 6)) : PHOTO_SECS,
+      secs: finale ? Number(secs) : video ? Math.min(MAX_VIDEO_SECS, Math.max(3, Number(secs) || 6)) : PHOTO_SECS,
       caption: String(caption || '').trim().slice(0, 60),
+      ...(finale && { finale: true }),
     };
     for (let i = 0; i * CHUNK < bytes.length; i++) await this.store.put(`media:${id}:${i}`, bytes.slice(i * CHUNK, (i + 1) * CHUNK));
+    const before = finale && this.items.find((x) => x.finale);
     this.items = [...this.items, item];
     await this.store.put(LIST, this.items);
+    if (before) await this.remove(before.id);
     return { item };
   }
 

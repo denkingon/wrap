@@ -19,7 +19,10 @@
     const parts = [];
     cards.forEach((c, i) => {
       if (c.type === 'photos') {
-        (media || []).forEach((x, m) => parts.push({ i, m, phase: 'show', secs: x.secs, media: true }));
+        (media || []).filter((x) => !x.finale).forEach((x, m) => parts.push({ i, m, phase: 'show', secs: x.secs, media: true }));
+      } else if (c.type === 'finale') {
+        const x = (media || []).find((y) => y.finale);
+        if (x) parts.push({ i, phase: 'show', secs: x.secs, fixed: true }); // to the end, never squeezed
       } else if (SECS[c.type]) { // cover, building and results are outside the show
         const [ask, show] = Array.isArray(SECS[c.type]) ? SECS[c.type] : [0, SECS[c.type]];
         if (ask) parts.push({ i, phase: 'ask', secs: ask });
@@ -27,13 +30,15 @@
       }
     });
     // Whatever the number of photos, stretch or squeeze to about the target.
-    const sum = (want) => parts.reduce((t, p) => t + (!!p.media === want ? p.secs : 0), 0);
-    const inMedia = sum(true);
+    const sum = (test) => parts.reduce((t, p) => t + (test(p) ? p.secs : 0), 0);
+    const inMedia = sum((p) => p.media);
+    const fixed = sum((p) => p.fixed);
     const mk = inMedia ? Math.min(1, (target * MEDIA_SHARE) / inMedia) : 1;
-    const ck = Math.min(1.15, Math.max(0.8, (target - inMedia * mk) / sum(false)));
+    const ck = Math.min(1.15, Math.max(0.8, (target - fixed - inMedia * mk) / sum((p) => !p.media && !p.fixed)));
     let at = 0;
     const steps = parts.map((p) => {
-      const ms = Math.round(p.secs * (p.media ? mk : ck)) * 1000;
+      // Even seconds, so that music at 120 beats a minute changes with the cards.
+      const ms = p.fixed ? Math.ceil((p.secs - 0.1) / 2) * 2000 : Math.max(1, Math.round((p.secs * (p.media ? mk : ck)) / 2)) * 2000;
       const s = { i: p.i, m: p.m, phase: p.phase, from: at, to: at + ms };
       at = s.to;
       return s;

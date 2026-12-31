@@ -80,6 +80,7 @@
     { "type": "write", "id": "wish", "theme": "green",
       "title": { "ja": "来年は、何したい？", "en": "What do you want to do next year?" },
       "ideas": [ { "ja": "鍋", "en": "Hot pot" }, { "ja": "サッカー観戦", "en": "Watch football" } ] },
+    { "type": "finale", "theme": "black" },
     { "type": "bow", "theme": "red", "emoji": "🙇",
       "title": { "ja": "2027年も、\nよろしくお願いします。", "en": "See you in 2027." } },
     { "type": "pair", "theme": "purple" },
