@@ -400,6 +400,10 @@
     stat(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c), rise(h2(c.title), 5), c.note && rise(note(c.note), 8)), nextBtn()];
     },
+    chart(c) {
+      const top = c.hours.indexOf(Math.max(...c.hours));
+      return [el('div', { class: 'body' }, rise(h2(c.title), 0), rise(el('div', { class: 'num' }, L(c.big)), 2), chart(c.hours, top), rise(el('p', { class: 'say' }, L(c.note)), 8)), nextBtn()];
+    },
     people(c) {
       return [el('div', { class: 'body' }, kicker(c.kicker), bigNumber(c),
         rise(h2(c.title), 5),
@@ -426,7 +430,6 @@
         el('div', null, el('p', { class: 'verdict' }, u(r.mine === undefined ? 'late' : hit ? 'right' : 'wrong')),
           r.counts && el('p', { class: 'count' }, u('rate', { p: pct(r.counts[c.answer], r.total) }) + (lang === 'ja' ? '・' : ' · ') + u('answered', { n: r.total }))),
         r.list,
-        c.chart && chart(c.chart, 22),
         note(c.explain), offlineNote()].filter(Boolean);
       body.classList.add('reveal');
       body.append(...parts);

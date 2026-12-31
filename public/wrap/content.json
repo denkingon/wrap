@@ -38,13 +38,11 @@
         { "ja": "ジェンガ", "en": "Jenga" }, { "ja": "電動ドリル", "en": "Power drill" }, { "ja": "つまようじ", "en": "Toothpicks" },
         { "ja": "関数電卓", "en": "Scientific calculator" }, { "ja": "裁縫道具", "en": "Sewing kit" }, { "ja": "黒いサングラス2つ", "en": "Two black sunglasses" },
         { "ja": "赤い絵の具", "en": "Red paint" }, { "ja": "強い懐中電灯", "en": "A strong torch" }, { "ja": "麻紐", "en": "Hemp string" } ] },
-    { "type": "quiz", "id": "hour", "theme": "purple",
-      "title": { "ja": "自由広場LINEが\nいちばんにぎやかなのは？", "en": "When is the Free Plaza LINE group busiest?" },
-      "choices": [
-        { "ja": "昼12時台", "en": "12 noon" }, { "ja": "夜8時台", "en": "8 PM" },
-        { "ja": "夜10時台", "en": "10 PM" }, { "ja": "深夜0時台", "en": "Midnight" } ],
-      "answer": 2, "chart": [75, 19, 24, 7, 6, 1, 9, 6, 21, 67, 64, 114, 94, 79, 121, 95, 80, 91, 104, 116, 153, 143, 167, 66],
-      "explain": { "ja": "夜10時台が167件。\n朝5時台は、1年でたった1件。", "en": "167 messages at 10 PM. Just one, all year, at 5 AM." } },
+    { "type": "chart", "theme": "purple",
+      "title": { "ja": "自由広場LINEが\nいちばんにぎやかなのは", "en": "The Free Plaza LINE group is busiest at" },
+      "big": { "ja": "夜10時台", "en": "10 PM" },
+      "hours": [75, 19, 24, 7, 6, 1, 9, 6, 21, 67, 64, 114, 94, 79, 121, 95, 80, 91, 104, 116, 153, 143, 167, 66],
+      "note": { "ja": "夜10時台が167件。\n朝5時台は、1年でたった1件。", "en": "167 messages at 10 PM. Just one, all year, at 5 AM." } },
     { "type": "quiz", "id": "bug", "theme": "yellow", "icons": ["bug"],
       "title": { "ja": "投稿された一枚の虫の写真。\nQ.その虫が特定されるのにかかった時間は？", "en": "Someone posted a photo of a bug.\nQ. How long until it was identified?" },
       "choices": [

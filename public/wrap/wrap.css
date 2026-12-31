@@ -86,6 +86,9 @@ h2 { font-size: clamp(22px, 6.6vw, 32px); line-height: 1.32; white-space: pre-li
 .chart i { flex: 1; min-height: 3px; border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .45); transform-origin: bottom; animation: up .6s var(--ease) both; animation-delay: calc(var(--i) * 22ms); }
 .chart i.hi { background: #ffd23f; }
 .axis { display: flex; justify-content: space-between; font-size: 12px; opacity: .85; margin-top: 5px; }
+.t-chart .num { font-size: clamp(54px, 18vw, 84px); }
+.t-chart .chart { height: min(26vh, 200px); margin-top: 6px; }
+.t-chart .say { white-space: pre-line; font-size: 17px; font-weight: 700; line-height: 1.6; }
 .opts.big .opt > span:not(.pct) { font-size: 34px; line-height: 1.1; }
 /* Messages as they were posted that day: no names, only the time. */
 .talk { display: grid; gap: 7px 10px; padding: 12px; border-radius: 16px; background: #8cabd9; color: #111; }
