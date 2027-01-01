@@ -195,7 +195,7 @@
     me, box,
     everyone, // [{ b, name, me }], whoever has come in, still there or not
     building: (b) => L(opts.buildings[b]),
-    nameOf: (p) => people.get(p)?.name || '',
+    nameOf: (p) => (p === me.p && me.name) || people.get(p)?.name || '',
     buildingOf: (p) => (p === me.p ? me.b : people.get(p)?.b),
     isHere: (p) => people.has(p),
     onChange(fn) { watchers.push(fn); },
