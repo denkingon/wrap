@@ -12,6 +12,7 @@
   const music = () => window.WRAP_SOUND;
   let url = null, playing = false, onBlocked = () => {}, clock = null;
   const OWN_SONG = 45; // seconds: a longer one has a song of its own, and the show's rests meanwhile
+  let bytes = 0; // the size of the file
   let voice = null; // null: a video without sound. { buffer }, and { failed } if it could not be read.
 
   // ---------- its sound ----------
@@ -70,7 +71,7 @@
   function sing() {
     if (!voice?.buffer && !voice?.failed) return;
     const own = (voice.buffer?.duration || video.duration || 0) > OWN_SONG;
-    music()?.film(voice.buffer || loud() ? clock : null, voice.buffer, own); // the music makes room only for something to hear
+    music()?.film(voice.buffer || loud() ? clock : null, voice.buffer, own, bytes); // the music makes room only for something to hear
     if (voice.failed) play();
   }
   // Only when nothing else worked does the <video> make the sound. It would also
@@ -109,9 +110,10 @@
   window.WRAP_FINALE = {
     video,
     // Give it the video as early as possible.
-    src(u, silent) {
+    src(u, silent, size) {
       if (u === url || playing) return;
       url = u;
+      bytes = size;
       video.src = u;
       if (silent) voice = null; else listen(u);
     },

@@ -20,6 +20,7 @@
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
   let on = read() !== '0', asked = read(LOUD) === '1';
+  const CHEERS = 0.5; // the crowd under everything else: at 1 it was too loud
   let ctx = null, out = null, buses = null;
   const files = { fx: null, music: null, cheer: null }; // { buffer, shift }
   // `ran`: it has been heard. `lost`: it stopped since, so the music is no longer
@@ -65,12 +66,20 @@
     [0, 0, 12, 1.05], // the winner
     [12, 16, 8, 0.63], [20, -14, 8, 0.72], [28, -14, 8, 0.81], // those who left, and next year
     [36, 24, 8, 0.75], [44, 24, 8, 0.84], [52, -8, 8, 1.07], // the sheep
-    [60, 32, 16, 1.12], [76, 48, 5, 1.18], // the last chorus, up to the video
+    [60, 32, 16, 1.12], [76, 48, 8, 1.18], // the last chorus, up to the video
   ];
   // Alone, and after the show: [bar of the song, bars, loudness], round and round.
   const PARTS = {
     calm: [[-14, 8, 0.76]], verse: [[16, 16, 0.73]], near: [[24, 8, 0.84]], rise: [[-14, 6, 0.89], [-8, 8, 1.01]], chorus: [[32, 16, 1.06], [48, 8, 1.05]],
     whole: [[-16, 16, 0.91], [0, 16, 1], [16, 16, 0.82], [32, 16, 1], [48, 14, 0.99]],
+  };
+  // The closing videos have the song in them. From `at` seconds on, a little before
+  // its sound fades, the song here takes over: at the same place (the video's
+  // seconds + `song`) and as loud (`level`). It then goes on through the end and the
+  // results. By the size of the file; with another video the song begins anew.
+  const CLOSING = {
+    11513006: { at: 53.4, song: -19.8201, level: 1.25 }, // finale_v29
+    11835644: { at: 55, song: 38.3516, level: 1.48 }, // finale_v32, in its last, black bar
   };
   let whole = false;
   let tuneUrl = null, tuneTries = 0, tuneAt = 0, swap = null, during = false;
@@ -176,7 +185,7 @@
     out = ctx.createGain();
     out.connect(wall).connect(ctx.destination);
     const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); return g; };
-    buses = { fx: bus(0.9), crowd: bus(1), music: bus(1), film: bus(1) };
+    buses = { fx: bus(0.9), crowd: bus(CHEERS), music: bus(1), film: bus(1) };
     buses.tone = ctx.createBiquadFilter();
     buses.tone.type = 'lowpass';
     buses.tone.frequency.value = 20000;
@@ -370,14 +379,14 @@
   function mix(slow = 0.1) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    const under = film && (film.n || !film.buffer); // the closing video is heard over the music and the crowd
+    const under = film && !film.over && (film.n || !film.buffer); // the closing video is heard over the music and the crowd
     buses.music.gain.setTargetAtTime((1 - level * 0.4) * (!under ? 1 : film.alone ? 0 : 0.25), t, slow);
-    buses.crowd.gain.setTargetAtTime(!under ? 1 : film.alone ? 0 : 0.5, t, slow);
+    buses.crowd.gain.setTargetAtTime(!under && !(film?.over && film.link) ? CHEERS : film.alone ? 0 : CHEERS / 2, t, slow); // and the crowd waits until its pictures are over
   }
   // The sound of the closing video (finale.js), at the place where the show is.
   let film = null; // { at(): seconds into it, buffer, n, g, alone: it brings its own song }. Without a buffer the video is heard by itself.
   function reel() {
-    if (!film?.buffer || film.n) return;
+    if (!film?.buffer || film.n || film.over) return;
     const f = film, t = ctx.currentTime, into = f.at() + 0.03 + (ctx.outputLatency || ctx.baseLatency || 0.02);
     if (into > f.buffer.duration - 0.3) return;
     f.n = ctx.createBufferSource(); f.g = ctx.createGain();
@@ -386,6 +395,7 @@
     const n = f.n;
     n.onended = () => { if (f.n === n) { f.n = null; if (f.alone) encore(f); mix(0.4); } };
     n.start(t + 0.03, into);
+    f.zero = t + 0.03 - into;
     mix(0.15);
   }
   function cut(secs) {
@@ -395,20 +405,38 @@
     g.gain.setTargetAtTime(0, t, secs / 3);
     n.stop(t + secs * 2);
   }
-  function soundtrack(at, buffer, alone) {
+  function soundtrack(at, buffer, alone, size) {
     cut(0.2);
     if (!at && film?.alone) encore(film);
-    film = at ? { at, buffer, n: null, alone } : null;
+    film = at ? { at, buffer, n: null, alone, link: CLOSING[size] } : null;
     mix(0.3);
     tick();
   }
 
+  // The song takes over from the video (CLOSING), in step to the sample.
+  function takeOver() {
+    const f = film, t = ctx.currentTime;
+    if (!whole || !f?.n || f.over || !f.link || f.zero + f.link.at - t > 1) return;
+    const from = Math.max(f.zero + f.link.at, t + 0.1), secs = 0.4;
+    f.over = true;
+    f.g.gain.setValueAtTime(1, from);
+    f.g.gain.linearRampToValueAtTime(0, from + secs);
+    if (song) { song.g.disconnect(); song.n.stop(t); song = null; } // it was not heard
+    alone = true;
+    part = 'whole';
+    bed = { perf: perf() + (from - t) * 1000, pos: from - f.zero + f.link.song, level: f.link.level };
+    list = [['main', bed.level]];
+    resting = 0;
+    mix(0.02);
+    perform(bed.level, 20000, from, secs);
+  }
   // A video with a song of its own is over: the song begins again, once.
   function encore(f) {
     if (!whole || f.over) return;
     f.over = true;
     alone = true;
     part = 'whole';
+    bed = null;
     fade(0.05);
   }
 
@@ -445,6 +473,8 @@
     if (lost) { lost = false; fade(0.05); cut(0.05); } // back in step with the show
     reel();
     fetchTune();
+    if (film?.alone && !film.over) swap?.(); // nobody hears the change under a video with its own song
+    takeOver();
     if (!files.music) return;
     if (tuneUrl && tuneTries < 2 && !during && !song && LOOPS === usual.loops) return; // the right song is on its way: not another one first
     const p = due();
@@ -465,7 +495,7 @@
     if (song?.name === name && song.gain === gain && song.tone === tone) return;
     buses.tone.frequency.cancelScheduledValues(t);
     buses.tone.frequency.setTargetAtTime(tone, t, 0.05);
-    if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.setTargetAtTime(gain, t, 0.12); return; }
+    if (song?.name === name) { Object.assign(song, { gain, tone }); song.g.gain.cancelScheduledValues(t); song.g.gain.setTargetAtTime(gain, t, 0.12); return; }
     fade(0.25);
     if (whole) { perform(gain, tone); return; }
     const { buffer, shift } = files.music, start = LOOPS[name][0] + shift;
@@ -484,15 +514,22 @@
   // Together with the others it follows SCORE by the show's clock, alone the part
   // that fits the card. Each piece is laid down before the last one ends, on the beat.
   let alone = true, part = 'whole', shared = null, laid = []; // laid: { bar, bars, at, end, n, g, gain, i }
-  function perform(gain, tone) {
+  let bed = null; // after a closing video: the song was at `pos` seconds at the time `perf`
+  function perform(gain, tone, from, secs) {
     const hub = ctx.createGain(), t = ctx.currentTime;
-    hub.gain.value = 0;
-    hub.gain.setTargetAtTime(gain, t, 0.03);
+    hub.gain.value = from ? gain : 0;
+    if (!from) hub.gain.setTargetAtTime(gain, t, 0.03);
     hub.connect(buses.tone);
     const mine = laid = [];
     song = { name: 'whole', gain, tone, g: hub, n: { stop(at) { for (const x of mine) try { x.n.stop(at); } catch { /* over */ } } } };
     const late = ctx.outputLatency || ctx.baseLatency || 0.02;
-    if (alone) lay(PARTS[part][0], t + 0.05, 0, 0);
+    if (alone && bed) {
+      const at = from || t + 0.05, list = PARTS.whole, all = list.reduce((a, x) => a + x[1], 0);
+      const pos = from ? bed.pos : bed.pos + (perf() - bed.perf) / 1000 + late + 0.05;
+      const bar = ((((pos + 1 - DROP) / BAR - list[0][0]) % all) + all) % all + list[0][0]; // the parts follow each other as in the song
+      const i = list.findIndex((x) => bar < x[0] + x[1]), into = (bar - list[i][0]) * BAR;
+      lay(list[i], at - into, into, i, secs);
+    } else if (alone) lay(PARTS[part][0], t + 0.05, 0, 0);
     else { const x = scored((perf() - shared) / 1000 + late + 0.05); lay(x.p, t + 0.05 - x.into, x.into, x.i); }
     ahead();
   }
@@ -508,13 +545,13 @@
     const over = bar - SCORE[last][0] - SCORE[last][2]; // the show became longer
     return { i: null, p: [32, 8, 1.12], into: (over % 8) * BAR };
   }
-  function lay(p, at, into, i) {
+  function lay(p, at, into, i, secs = 0.02) {
     const [bar, bars, gain, low, high] = p, end = at + bars * BAR, from = Math.max(at + into, ctx.currentTime + 0.02);
     const { buffer, shift } = files.music, n = ctx.createBufferSource(), g = ctx.createGain();
     n.buffer = buffer;
     g.gain.setValueAtTime(0, 0);
     g.gain.setValueAtTime(0, from - 0.01);
-    g.gain.linearRampToValueAtTime(gain, from + 0.01);
+    g.gain.linearRampToValueAtTime(gain, from - 0.01 + secs);
     g.gain.setValueAtTime(gain, end - 0.01);
     g.gain.linearRampToValueAtTime(0, end + 0.01);
     let last = n;
@@ -543,6 +580,7 @@
   function turn(name) {
     if (part === name) return;
     part = name;
+    bed = null;
     if (!alone || song?.name !== 'whole' || !laid.length) return;
     const t = ctx.currentTime, x = laid.find((y) => t < y.end) || laid[laid.length - 1];
     const cut = x.at + Math.ceil((t + 0.1 - x.at) / (2 * BAR)) * 2 * BAR;
@@ -562,6 +600,7 @@
     if (shared === null || Math.abs(start - shared) > 250) {
       if (whole && (shared !== null || alone)) fade(0.3);
       alone = false;
+      bed = null;
       shared = start;
     }
   }
@@ -576,6 +615,7 @@
 
   // What plays on which card.
   function pick({ type, phase, mode }) {
+    if (whole && bed && type === 'results') return ['main', bed.level]; // the ending: as loud as before
     if (whole) return ['main', mode === 'wait' ? 0.45 : mode === 'live' ? 0.62 : type === 'results' ? 0.5 : 0.55]; // SCORE has the rest
     if (mode === 'wait') return ['wait', 0.4];
     if (type === 'cheer') return phase === 'title' ? ['main', 0.1, 350] : ['main', 0.85]; // everybody makes noise
@@ -611,7 +651,7 @@
     if (d.type === 'quiz' && d.phase === 'show' && d.mode === 'live' && d.since < 900) rest(2000 - d.since, 0.12);
     else if (d.type === 'cheer' && d.phase === 'title' && d.since < 3900) rest(4000 - d.since, 0.2); // ready, in silence
     else if (d.held) rest(2650, 0.06);
-    else if (d.since < -200) rest(-d.since, 0.06); // the end stands there first (fx.js)
+    else if (d.since < -200 && !whole) rest(-d.since, 0.06); // the end stands there first (fx.js)
     else tick();
   }
 

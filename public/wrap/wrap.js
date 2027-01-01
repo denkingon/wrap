@@ -10,7 +10,6 @@
   const UI = {
     start: { ja: 'はじめる', en: 'Start' },
     resume: { ja: 'つづきから', en: 'Continue' },
-    again: { ja: 'もう一度見る', en: 'Watch again' },
     newOne: { ja: 'まだの問題に答える', en: 'Answer the one you missed' },
     toResults: { ja: 'みんなの結果を見る', en: 'See everyone’s results' },
     next: { ja: 'つぎへ', en: 'Next' },
@@ -204,6 +203,26 @@
   // Photos are fetched ahead, a little apart from the other phones, and played
   // from memory so that every phone shows them on time.
   const files = new Map();
+  // A cut-out that became a JPEG (src/media.js) is black where it was see-through.
+  // From the edge of the picture up to the white line around it, that goes again.
+  async function cutOut(src) {
+    const img = el('img', { src });
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight, canvas = el('canvas', { width: w, height: h }), g = canvas.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const pixels = g.getImageData(0, 0, w, h), d = pixels.data, seen = new Uint8Array(w * h), todo = [];
+    const look = (x, y) => { const i = y * w + x; if (x >= 0 && y >= 0 && x < w && y < h && !seen[i]) { seen[i] = 1; todo.push(i); } };
+    for (let x = 0; x < w; x++) { look(x, 0); look(x, h - 1); }
+    for (let y = 0; y < h; y++) { look(0, y); look(w - 1, y); }
+    for (let i; (i = todo.pop()) !== undefined;) {
+      const light = d[i * 4 + 1], x = i % w, y = (i - x) / w;
+      if (light > 235) continue; // the line
+      d.set([255, 255, 255, Math.max(0, light - 32) * 1.25], i * 4); // the edge of the line is white, and half there
+      look(x - 1, y); look(x + 1, y); look(x, y - 1); look(x, y + 1);
+    }
+    g.putImageData(pixels, 0, 0);
+    return URL.createObjectURL(await new Promise((r) => canvas.toBlob(r)));
+  }
   const closing = window.WRAP_FINALE;
   let loading = false;
   async function preload() {
@@ -214,9 +233,9 @@
       files.set(x.id, null);
       try {
         const res = await fetch('/api/wrap/media/' + x.id);
-        if (res.ok) files.set(x.id, URL.createObjectURL(await res.blob()));
+        if (res.ok) { const url = URL.createObjectURL(await res.blob()); files.set(x.id, x.flat ? await cutOut(url) : url); }
       } catch { /* shown straight from the server instead */ }
-      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id, x.silent);
+      if (x === finale) closing.src(files.get(x.id) || '/api/wrap/media/' + x.id, x.silent, x.size);
     }
     loading = false;
   }
@@ -511,8 +530,7 @@
           trialBtn(),
           !self ? null : finished ? btn(u('toResults'), () => jump(cards.length - 1))
             : btn(saved > 0 ? u('resume') : u('start'), () => jump(open > 0 ? open : Math.max(1, saved))),
-          self && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid'),
-          self && finished && !(open > 0) && btn(u('again'), () => jump(1), 'ghost solid')),
+          self && finished && open > 0 && btn(u('newOne'), () => jump(open), 'solid')),
       ];
     },
     start(c) {
@@ -654,13 +672,15 @@
       const from = mode === 'live' ? startAt + now.from - offset : Date.now();
       const loud = btn(u('play'), () => {}, 'solid small loud'); // any touch starts it (finale.js)
       loud.hidden = true;
-      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id, finale.silent);
+      if (finale) closing.src(files.get(finale.id) || '/api/wrap/media/' + finale.id, finale.silent, finale.size);
       setTimeout(() => { if (cards[pos].type === 'finale') closing.start(() => Math.max(0, (Date.now() - from) / 1000), (no) => { loud.hidden = !no; }); });
       return [closing.video, loud, nextBtn()];
     },
     farewell(c) {
-      const pic = c.photo && media.find((x) => x.place === c.photo); // from /admin
-      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' + (pic.type === 'image/jpeg' ? '' : ' shape') + (pic.type === 'image/webp' ? ' strip' : '') }, icon(c.photo), el('img', { src: files.get(pic.id) || '/api/wrap/media/' + pic.id, alt: '' }))), nextBtn()];
+      const pic = c.photo && media.filter((x) => x.place === c.photo).pop(); // from /admin, the newest
+      const src = pic && (files.get(pic.id) || '/api/wrap/media/' + pic.id), whole = pic && (!pic.flat || files.get(pic.id)), img = pic && el('img', { alt: '', ...(whole && { src }) });
+      if (pic && !whole) cutOut(src).then((url) => { files.set(pic.id, url); return url; }, () => src).then((url) => { img.src = url; });
+      return [el('div', { class: 'body' }, kicker(c.kicker), el('div', { class: 'lines' }, c.lines.map((x, i) => rise(el('h2', null, L(x), x.icon && !pic && icon(x.icon)), i))), pic && el('figure', { class: 'left-behind' + (pic.type === 'image/jpeg' && !pic.flat ? '' : ' shape') + (pic.type === 'image/webp' ? ' strip' : '') }, icon(c.photo), img)), nextBtn()];
     },
     unsent(c) {
       const since = mode === 'live' ? Math.max(0, Date.now() + offset - startAt - now.from) : 0;
@@ -703,7 +723,6 @@
         return el('div', { class: 'stack', style: 'gap:5px' }, el('p', { style: 'font-size:14px' }, L(c.title).replace(/\n/g, lang === 'ja' ? '' : ' ')), row(L(c.choices[c.answer]), p, p + '%', false, '#14783f'));
       })));
 
-      body.append(btn(u('again'), () => (solo ? show('now') : jump(0)), 'ghost'));
       return [body];
     },
   };

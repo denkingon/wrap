@@ -95,7 +95,7 @@ class Pairs {
   // What one person may see of their match.
   view(p) {
     const k = this.of.get(p);
-    const quiet = (x) => this.crowd.off || this.crowd.hidden.has(x.p);
+    const quiet = (x) => this.crowd.off || this.crowd.hidden.has(x.p) || this.crowd.masked();
     return {
       run: this.run, with: this.groups[k].filter((x) => x.p !== p).map((x) => ({ p: x.p, b: x.b, name: quiet(x) ? '' : x.name })),
       off: this.off, msgs: this.off ? [] : (this.chats.get(k) || []).map((m) => { const x = this.words?.get('pair', m[1]); return x ? [...m, x] : m; }),

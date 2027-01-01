@@ -73,7 +73,7 @@ function createServer(opts = {}) {
   const room = new Room(() => wrapWss.clients);
   const kept = new Map();
   const store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); }, list: async ({ prefix }) => new Map([...kept].filter(([k]) => k.startsWith(prefix))) };
-  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {}, store, moved: () => clock.changed() });
+  const crowd = new Crowd({ room, buildings: wrapContent.buildings.length, save: async () => {}, store, moved: () => clock.changed(), masked: () => !!(opts.wrapContent || wrapContent).live.maskNames && clock.over() });
   const media = new Media(store);
   const made = new Made({ room, store });
   const record = new Record({
