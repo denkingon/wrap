@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const WebSocket = require('ws');
 const { Room, addStamps, EXTRA } = require('../src/room');
-const { Crowd, GUEST_PREFIX, cleanName, publicId } = require('../src/crowd');
+const { Crowd, GUEST_PREFIX, cleanName, publicId, MASK } = require('../src/crowd');
 const { Made, SHAPES, COLORS, MAX_CHARS } = require('../src/made');
 const { createServer } = require('../src/server');
 const content = require('../public/wrap/content.json');
@@ -62,6 +62,23 @@ test('names are short, plain and may be empty', () => {
   assert.equal(cleanName('e' + '\u0301\u0302\u0303\u0304\u0305\u0306'.repeat(20)).length <= 3, true);
   assert.equal(cleanName('😀'.repeat(20)), '😀'.repeat(10));
   for (const x of [null, 5, {}, '   ']) assert.equal(cleanName(x), '');
+});
+
+test('crowd: once the show is over other people are masked, and nothing stored changes', async () => {
+  const [a, b] = [fake(), fake()], kept = new Map();
+  let over = false;
+  const room = new Room(() => [a, b]);
+  const crowd = new Crowd({ room, buildings: 5, save: async () => {}, store: { put: (k, v) => kept.set(k, v) }, every: 5, masked: () => over });
+  room.message(a, fr('join', { id: id(1), b: 0, name: 'さむ' }));
+  over = true;
+  room.message(b, fr('join', { id: id(2), b: 1 }));
+  const p = publicId(id(1)), q = publicId(id(2));
+  assert.deepEqual(b.last('crowd').add, [[p, 0, MASK], [q, 1, '']]);
+  room.message(a, fr('join', { id: id(1), b: 0, name: 'さむ' }));
+  assert.deepEqual(a.last('me'), { p, name: 'さむ' }, 'your own stays readable');
+  assert.equal(kept.get('guest:' + p).name, 'さむ');
+  assert.deepEqual((await crowd.admin({ action: 'list' }))[1].people, [[p, 0, 'さむ']]);
+  crowd.stop();
 });
 
 test('crowd: arrivals, two tabs, leaving, and hiding a name for good', async () => {

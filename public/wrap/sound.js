@@ -20,6 +20,7 @@
   const CLICK = 0.1; // both files begin with a click here: decoders add different delays
 
   let on = read() !== '0', asked = read(LOUD) === '1';
+  const CHEERS = 0.5; // the crowd under everything else: at 1 it was too loud
   let ctx = null, out = null, buses = null;
   const files = { fx: null, music: null, cheer: null }; // { buffer, shift }
   // `ran`: it has been heard. `lost`: it stopped since, so the music is no longer
@@ -184,7 +185,7 @@
     out = ctx.createGain();
     out.connect(wall).connect(ctx.destination);
     const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); return g; };
-    buses = { fx: bus(0.9), crowd: bus(1), music: bus(1), film: bus(1) };
+    buses = { fx: bus(0.9), crowd: bus(CHEERS), music: bus(1), film: bus(1) };
     buses.tone = ctx.createBiquadFilter();
     buses.tone.type = 'lowpass';
     buses.tone.frequency.value = 20000;
@@ -380,7 +381,7 @@
     const t = ctx.currentTime;
     const under = film && !film.over && (film.n || !film.buffer); // the closing video is heard over the music and the crowd
     buses.music.gain.setTargetAtTime((1 - level * 0.4) * (!under ? 1 : film.alone ? 0 : 0.25), t, slow);
-    buses.crowd.gain.setTargetAtTime(!under && !(film?.over && film.link) ? 1 : film.alone ? 0 : 0.5, t, slow); // and the crowd waits until its pictures are over
+    buses.crowd.gain.setTargetAtTime(!under && !(film?.over && film.link) ? CHEERS : film.alone ? 0 : CHEERS / 2, t, slow); // and the crowd waits until its pictures are over
   }
   // The sound of the closing video (finale.js), at the place where the show is.
   let film = null; // { at(): seconds into it, buffer, n, g, alone: it brings its own song }. Without a buffer the video is heard by itself.

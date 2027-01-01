@@ -15,6 +15,7 @@ const { rude } = require('./rude');
 const ID_RE = /^[A-Za-z0-9-]{16,40}$/;
 const NAME_MAX = 10;
 const JOIN_MAX = 20; // name changes per connection
+const MASK = '■□■'; // instead of a name once the show is over: the same for everyone, so it says nothing
 const GUEST_PREFIX = 'guest:'; // + p -> { b, name, t }
 const GUESTS_MAX = 600; // more than the village; past it people show only while connected
 
@@ -38,9 +39,10 @@ function publicId(id) {
 }
 
 class Crowd {
-  // opts: { room, buildings: how many, save({ off, hidden }), store, moved(): someone came in, every }
-  constructor({ room, buildings, save, store, moved, every = 500 }) {
-    Object.assign(this, { room, buildings, save, store, moved, every });
+  // opts: { room, buildings: how many, save({ off, hidden }), store, moved(): someone came in, every,
+  //   masked(): phones may no longer see other people's names. What is stored and what /admin reads stays as it is. }
+  constructor({ room, buildings, save, store, moved, every = 500, masked = () => false }) {
+    Object.assign(this, { room, buildings, save, store, moved, every, masked });
     this.guests = new Map(); // p -> { b, name, t }
     this.off = false; // all names hidden
     this.hidden = new Set(); // phones that may not show a name
@@ -88,7 +90,8 @@ class Crowd {
     const all = [...this.people().values()], on = [...this.online().values()];
     return { all: all.length, named: all.filter((t) => t.name).length, online: on.length, tabs: this.room.size - this.door(), door: this.door(), onlineNamed: on.filter((t) => t.name).length, early: [...this.guests].filter(([, g]) => !g.t).length, asked: this.asked, off: this.off, removed: this.hidden.size };
   }
-  row(t) { return [t.p, t.b, this.off || this.hidden.has(t.p) ? '' : t.name]; }
+  // Each phone keeps its own name from 'me', so it is masked for the others only.
+  row(t) { return [t.p, t.b, this.off || this.hidden.has(t.p) || !t.name ? '' : this.masked() ? MASK : t.name]; }
 
   join(conn, j) {
     if (!j || typeof j.id !== 'string' || !ID_RE.test(j.id)) return;
@@ -163,4 +166,4 @@ class Crowd {
   }
 }
 
-module.exports = { Crowd, GUEST_PREFIX, cleanName, publicId, NAME_MAX };
+module.exports = { Crowd, GUEST_PREFIX, cleanName, publicId, NAME_MAX, MASK };

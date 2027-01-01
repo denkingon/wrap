@@ -119,7 +119,7 @@ export class ShowRoom extends DurableObject {
       writes: () => [...this.writes.qs].flatMap(([id, q]) => [...q.people].map(([p, texts]) => [id, p, texts])), draws: () => this.draws.all,
     });
     addStamps(this.room, undefined, this.made, (p, kind, n) => this.record.stamp(p, kind, n));
-    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v), store: ctx.storage, moved: () => this.clock.changed() });
+    this.crowd = new Crowd({ room: this.room, buildings: wrapContent.buildings.length, save: (v) => ctx.storage.put(CROWD_KEY, v), store: ctx.storage, moved: () => this.clock.changed(), masked: () => !!wrapContent.live.maskNames && this.clock.over() });
     this.media = new Media(ctx.storage);
     this.words = new Words({
       store: ctx.storage, cards: wrapContent.cards,
