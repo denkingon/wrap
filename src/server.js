@@ -96,7 +96,7 @@ function createServer(opts = {}) {
   });
   const clock = new ShowClock({
     content: opts.wrapContent || wrapContent, room, desks: { crowd, made, writes, draws, shouts, pairs, record }, media, results: () => ({ ...wrap.results(), won: champ.number() }),
-    trial: opts.trial ?? process.env.WRAP_TRIAL === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
+    trial: opts.trial ?? process.env.WRAP_TRIAL === '1', solo: opts.solo ?? process.env.WRAP_SOLO === '1', keyHash: opts.keyHash || process.env.KEY_HASH,
     saved: null, save: async () => {}, reset: async () => { wrap.people.clear(); await Promise.all([words.clear(), writes.clear(), draws.clear(), shouts.clear(), champ.clear(), cheer.clear(), pairs.clear(), crowd.clear()]); },
   });
   app.get('/api/wrap/media/:id', async (req, res) => {

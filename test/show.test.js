@@ -142,6 +142,16 @@ test('the unsent messages are over before their card is, with many photos too', 
   }
 });
 
+test('a solo room waits until its person starts it, whatever the real start time is', async () => {
+  await withServer({ trial: true, solo: true }, async (call, base) => {
+    const live = (await (await fetch(base)).json()).live;
+    assert.equal(live.solo, true);
+    assert.ok(live.startAt - live.now > 30 * 864e5);
+    const r = (await call('POST', '/show', '{"action":"now"}')).json;
+    assert.ok(Math.abs(r.startAt - r.now - 10000) < 200);
+  });
+});
+
 test('a song for the whole Wrap is no photo: the show stays as long as it was', async () => {
   const { Media } = require('../src/media');
   const T = require('../public/wrap/timeline.js');

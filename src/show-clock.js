@@ -9,6 +9,7 @@
 const T = require('../public/wrap/timeline.js');
 
 const TOTALS_EVERY = 700;
+const SOLO_WAITS = Date.parse('2099-01-01T00:00:00Z');
 const LEAD = 10000; // "start now" gives phones this long to hear about it
 
 async function sha256(text) {
@@ -17,12 +18,13 @@ async function sha256(text) {
 }
 
 class ShowClock {
-  // opts: { content, room, media, results(), desks, trial, keyHash, saved, save(v), reset(), saveRun(r) }
+  // opts: { content, room, media, results(), desks, trial, solo, keyHash, saved, save(v), reset(), saveRun(r) }
   // desks: what /admin can look after at /api/wrap/<name>, each with admin(body).
   // saved: a start time set from /admin; it wins over the one in content.json.
   constructor(opts) {
     Object.assign(this, opts);
-    this.planned = Date.parse(this.content.live?.startAt) || 0;
+    // solo: one person's own room (previews only). It waits until they press start.
+    this.planned = this.solo ? SOLO_WAITS : Date.parse(this.content.live?.startAt) || 0;
     this.timer = null;
     this.room.on('sync', (conn, sent) => conn.emit('sync', { ...this.info(), sent: typeof sent === 'number' ? sent : undefined }));
     this.room.onOpen(() => this.changed());
@@ -31,7 +33,7 @@ class ShowClock {
 
   get startAt() { return this.saved || this.planned; }
   info() {
-    return { now: Date.now(), v: this.content.live?.v, startAt: this.startAt, trial: !!this.trial, media: this.media.items, run: this.run };
+    return { now: Date.now(), v: this.content.live?.v, startAt: this.startAt, trial: !!this.trial, solo: this.solo ? true : undefined, media: this.media.items, run: this.run };
   }
   line() { return T.build(this.content.cards, this.media.items, this.content.live?.secs); }
   at(time = Date.now()) { return T.at(this.line(), this.startAt, time); }

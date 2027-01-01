@@ -46,6 +46,13 @@ const CROWD_KEY = 'crowd';
 const RUN_KEY = 'trialRun';
 // The self-paced Wrap lives in its own object. Rename to start again from zero votes.
 const WRAP_ROOM = 'wrap-2026-show';
+// Previews to send to friends: every phone has a room of its own, named by a
+// cookie that index.html sets, so nobody lands in the middle of another's show.
+const isSolo = (env) => env.WRAP_TRIAL === '1' && env.WRAP_SOLO === '1';
+function wrapRoom(request, env) {
+  const own = isSolo(env) && /(?:^|;\s*)wraproom=([0-9a-f]{32})(?:;|$)/.exec(request.headers.get('Cookie') || '');
+  return own ? 'solo-' + own[1] : WRAP_ROOM;
+}
 const WRAP_WS = '/api/wrap/ws';
 const MEDIA_PATH = '/api/wrap/media/';
 
@@ -137,7 +144,7 @@ export class ShowRoom extends DurableObject {
     });
     this.clock = new ShowClock({
       content: wrapContent, room: this.room, desks: { crowd: this.crowd, made: this.made, writes: this.writes, draws: this.draws, shouts: this.shouts, pairs: this.pairs, record: this.record }, media: this.media, results: () => ({ ...this.wrap.results(), won: this.champ.number() }),
-      trial: env.WRAP_TRIAL === '1', keyHash: env.KEY_HASH,
+      trial: env.WRAP_TRIAL === '1', solo: isSolo(env), keyHash: env.KEY_HASH,
       saved: null,
       saveRun: (r) => ctx.storage.put(RUN_KEY, r),
       save: (v) => (v ? ctx.storage.put(START_KEY, v) : ctx.storage.delete(START_KEY)),
@@ -277,7 +284,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return new Response('ok');
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) {
-      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' || url.pathname.startsWith('/api/wrap/') ? WRAP_ROOM : 'main'));
+      const stub = env.SHOW.get(env.SHOW.idFromName(url.pathname === '/api/wrap' || url.pathname.startsWith('/api/wrap/') ? wrapRoom(request, env) : 'main'));
       if (request.method === 'GET' && url.pathname.startsWith(MEDIA_PATH)) return media(stub, request, url.pathname.slice(MEDIA_PATH.length));
       return stub.fetch(request);
     }

@@ -134,7 +134,7 @@
   const sock = window.WRAP_LIVE;
   let mode = 'self'; // 'self', 'wait' or 'live'
   let now = { k: 'none' }; // where the show is
-  let line = null, media = [], photos = [], finale = null, shot = 0, startAt = 0, trial = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
+  let line = null, media = [], photos = [], finale = null, shot = 0, startAt = 0, trial = false, solo = false, offset = 0, bestTrip = Infinity, timer = null, here = 0;
   const asking = () => mode === 'live' && now.phase === 'ask';
   const showing = () => mode === 'live' && now.phase === 'show';
 
@@ -169,6 +169,7 @@
       if (trip <= bestTrip) { bestTrip = trip; offset = info.now - (sent + trip / 2); }
     } else if (bestTrip === Infinity) offset = info.now - Date.now();
     trial = info.trial;
+    solo = !!info.solo;
     if (JSON.stringify(info.media) !== JSON.stringify(media)) {
       media = info.media || [];
       photos = media.filter((x) => !x.finale && !x.place);
@@ -498,7 +499,9 @@
   }
   const answeredText = (cid) => { const a = tally(cid); const n = a ? sum(a) : 0; return n ? u('answered', { n }) + (lang === 'ja' ? '。' : '.') : ''; };
   const show = (action) => fetch('/api/wrap/show', { method: 'POST', body: JSON.stringify({ action }) }).catch(() => {});
-  const trialBtn = () => trial && sock && (mode === 'live'
+  // Alone in a room of one's own: one button starts it, and nothing covers the show.
+  const idle = () => solo && mode === 'wait' && now.left > 864e5;
+  const trialBtn = () => trial && sock && (solo ? mode !== 'live' && btn(u('start'), () => show('now')) : mode === 'live'
     ? btn(u('trialStop'), () => show('planned'), 'ghost small')
     : mode === 'wait' ? btn(u('trialStart'), () => show('now'), 'solid')
       : btn(u('trialBack'), () => show('planned'), 'ghost'));
@@ -510,14 +513,14 @@
       const open = missed(saved);
       const finished = store.get('done');
       const n = totals ? totals.people : 0;
-      const wait = mode === 'wait', self = !wait && !unsure();
+      const wait = mode === 'wait', self = !wait && !unsure() && !solo;
       const d = new Date(startAt);
       return [
         el('div', { class: 'stripes', 'aria-hidden': 'true' }, [62, 100, 44, 82].map((h, i) => el('i', { style: `height:${h}%;background:${content.buildings[i].color};--i:${i}` }))),
         el('div', { class: 'body' },
           rise(el('h1', null, el('span', null, 'H Village'), el('span', null, 'Wrap 2026')), 0),
-          wait && rise(el('div', { class: 'left', id: 'left', role: 'timer', 'aria-live': 'off' }), 1),
-          (wait || self) && rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, wait
+          wait && !idle() && rise(el('div', { class: 'left', id: 'left', role: 'timer', 'aria-live': 'off' }), 1),
+          ((wait && !solo) || self) && rise(el('p', { class: 'note', style: 'font-size:17px;opacity:1' }, wait
             ? u('at', { d: `${d.getMonth() + 1}/${d.getDate()}`, t: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }) : u('cover')), 2),
           self && rise(el('div', { class: 'langs', role: 'group', 'aria-label': '言語 / Language' }, [['ja', '日本語'], ['en', 'English']].map(([k, name]) =>
             el('button', { lang: k, 'aria-pressed': String(lang === k), onclick: () => setLang(k) }, name))), 3),
@@ -741,7 +744,7 @@
     if (c.type !== 'finale') closing.stop();
     const node = el('section', { class: `card t-${c.type} ${c.theme}${c.tape ? ' tape' : ''}` });
     node.append(...draw[c.type](c).filter(Boolean));
-    if (mode === 'live' && trial) node.append(trialBtn());
+    if (mode === 'live' && trial && !solo) node.append(trialBtn());
     const landing = how === 'fwd' && old && c.type === 'bow' && grows(cards[pos - 1]) && old.classList.contains('t-quiz') && !still.matches;
     if (how === 'fwd' && !landing) node.classList.add('in');
     if (how === 'back') node.classList.add('inback');
@@ -789,7 +792,7 @@
     document.dispatchEvent(new CustomEvent('wrap:card', { detail: {
       node, how, mode, phase, type: c.type, id: c.id, mine: answers[c.id], hit: score(),
       right: c.type === 'quiz' && phase === 'show' ? answers[c.id] === c.answer : undefined,
-      t, since: live ? t - now.from : null, left: live ? now.to - t : mode === 'wait' ? startAt - Date.now() - offset : null,
+      t, since: live ? t - now.from : null, left: live ? now.to - t : mode === 'wait' ? Math.min(startAt - Date.now() - offset, 864e5) : null,
     } }));
   }
   // Everything around the card.

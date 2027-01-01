@@ -23,7 +23,8 @@
   // Each preview gets its own Durable Object data, separate from production.
   "previews": {
     // A trial button on the cover, and /admin without a key. Never in production.
-    "vars": { "WRAP_TRIAL": "1" },
+    // WRAP_SOLO: every phone gets its own room and starts by itself.
+    "vars": { "WRAP_TRIAL": "1", "WRAP_SOLO": "1" },
     "durable_objects": {
       "bindings": [{ "name": "SHOW", "class_name": "ShowRoom" }]
     },
